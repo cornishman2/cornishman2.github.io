@@ -356,7 +356,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.928
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.929
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <button id="hc-toggle-btn" type="button" onclick="toggleHighContrast()"
@@ -1477,7 +1477,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '1.928';         // change whenever you publish (also the header)
+const APP_VERSION = '1.929';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-11-06';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -3312,7 +3312,7 @@ function journeysCardHtml() {
                     <label class="flex items-start gap-2"><input type="checkbox" class="journeys-show-cb mt-1 h-4 w-4" ${showJourneys ? 'checked' : ''} onchange="journeysSetShow(this.checked)">
                         <span>Show journeys on the maps</span></label>
                     <label class="flex items-start gap-2"><input type="checkbox" class="mt-1 h-4 w-4" ${journeyLockOn() ? 'checked' : ''} onchange="journeySetLock('trekta_journey_lock', this.checked)">
-                        <span>Pocket lock during journeys, after 30 seconds without a touch. It keeps the screen awake so the journey isn't interrupted.</span></label>
+                        <span>Pocket lock during journeys, after 30 seconds without a touch and a 10-second countdown you can cancel. It keeps the screen awake so the journey isn't interrupted.</span></label>
                     <label class="flex items-start gap-2 ml-6"><input type="checkbox" class="mt-1 h-4 w-4" ${journeyLockSlowOn() ? 'checked' : ''} ${journeyLockOn() ? '' : 'disabled'} onchange="journeySetLock('trekta_journey_lock_slow', this.checked)">
                         <span>…on walks, runs and bike rides too (uses more battery on long days out)</span></label>
                     <div class="pt-2 font-semibold text-gray-700">Keep journeys for</div>
@@ -6398,12 +6398,63 @@ function pocketLock(on) {
 }
 ['pointerdown', 'keydown', 'input', 'wheel'].forEach(t => document.addEventListener(t, () => { if (!pocketLocked) pocketLastTouch = Date.now(); }, { capture: true, passive: true }));
 document.addEventListener('visibilitychange', () => { if (!document.hidden) pocketLastTouch = Date.now(); });
+// V1.929: before locking by itself, a 10-second countdown you can cancel
+const POCKET_COUNTDOWN_MS = 10000;
+let pocketCountdown = null;          // { kind, key, endsAt, timer }
+let pocketSkip = null;               // { kind, key }: "not this route / journey"
+function pocketBuzzOn() { try { return localStorage.getItem('trekta_pocket_buzz') !== '0'; } catch (e) { return true; } }
+function setPocketBuzzOn(on) { try { localStorage.setItem('trekta_pocket_buzz', on ? '1' : '0'); } catch (e) {} }
+/** What would lock the screen right now, if anything: the route or the journey being recorded. */
+function pocketAutoReason() {
+    if (isAnyRouteRecording()) return isPocketAutoLockEnabled() ? { kind: 'route', key: String(activeRouteId) } : null;
+    let j = false; try { j = journeyLockWanted(); } catch (e) {}
+    return j ? { kind: 'journey', key: String(journeyLiveDet.pts && journeyLiveDet.pts[0] ? journeyLiveDet.pts[0][0] : '') } : null;
+}
+function pocketCountdownEnd() {
+    if (!pocketCountdown) return;
+    clearInterval(pocketCountdown.timer); pocketCountdown = null;
+    const el = document.getElementById('pocket-countdown'); if (el) el.remove();
+}
+function pocketCountdownCancel(forWhole) {
+    const c = pocketCountdown; pocketCountdownEnd();
+    if (forWhole && c) pocketSkip = { kind: c.kind, key: c.key };
+    pocketLastTouch = Date.now();
+    showMessage(forWhole ? `The screen won't lock by itself until this ${c && c.kind === 'route' ? 'route' : 'journey'} ends.` : 'Not locking now. It will ask again after 30 seconds without a touch.', 'info');
+}
+function pocketCountdownStart(reason) {
+    pocketCountdownEnd();
+    const el = document.createElement('div');
+    el.id = 'pocket-countdown';
+    el.setAttribute('role', 'alertdialog'); el.setAttribute('aria-label', 'Pocket lock countdown');
+    el.style.cssText = 'position:fixed;left:10px;right:10px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:99999;background:#111827;color:#fff;border-radius:16px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.45);font-family:Arial,sans-serif;';
+    el.innerHTML = `<div style="display:flex;align-items:center;gap:12px;">
+            <div id="pocket-countdown-n" style="flex:none;width:52px;height:52px;border-radius:50%;border:3px solid #22c55e;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700;">10</div>
+            <div style="flex:1;font-size:16px;font-weight:700;line-height:1.25;"><i class="fas fa-lock"></i> Pocket lock in <span id="pocket-countdown-s">10</span> seconds</div></div>
+        <div style="display:flex;gap:8px;margin-top:12px;">
+            <button type="button" onclick="pocketCountdownCancel(false)" style="flex:1;height:46px;border-radius:12px;background:#16a34a;color:#fff;font-weight:700;font-size:15px;border:0;">Not now</button>
+            <button type="button" onclick="pocketCountdownCancel(true)" style="flex:1;height:46px;border-radius:12px;background:#374151;color:#fff;font-weight:700;font-size:14px;border:0;">Not this ${reason.kind === 'route' ? 'route' : 'journey'}</button></div>`;
+    document.body.appendChild(el);
+    pocketCountdown = { kind: reason.kind, key: reason.key, endsAt: Date.now() + POCKET_COUNTDOWN_MS, timer: 0 };
+    try { if (pocketBuzzOn() && navigator.vibrate) navigator.vibrate(200); } catch (e) {}
+    const tick = () => {
+        const c = pocketCountdown; if (!c) return;
+        const now = pocketAutoReason();
+        if (!now || now.kind !== c.kind || document.hidden || pocketLocked) { pocketCountdownEnd(); return; }   // the route or journey ended
+        const left = Math.max(0, Math.ceil((c.endsAt - Date.now()) / 1000));
+        const n = document.getElementById('pocket-countdown-n'), s = document.getElementById('pocket-countdown-s');
+        if (n) n.textContent = left; if (s) s.textContent = left;
+        if (Date.now() >= c.endsAt) { pocketCountdownEnd(); pocketLock(true); }
+    };
+    pocketCountdown.timer = setInterval(tick, 250);
+}
 setInterval(() => {
-    if (pocketLocked || document.hidden) return;
-    const routeLock = isPocketAutoLockEnabled() && isAnyRouteRecording();
-    let journeyLock = false; try { journeyLock = !isAnyRouteRecording() && journeyLockWanted(); } catch (e) {}   // V1.928
-    if (!routeLock && !journeyLock) { pocketLastTouch = Date.now(); return; }
-    if (Date.now() - pocketLastTouch >= POCKET_AUTO_MS) pocketLock(true);
+    if (pocketLocked || document.hidden) { pocketCountdownEnd(); return; }
+    if (pocketCountdown) return;                       // only the countdown's own buttons stop it now
+    const reason = pocketAutoReason();
+    if (!reason) { pocketLastTouch = Date.now(); return; }
+    if (pocketSkip && pocketSkip.kind === reason.kind && pocketSkip.key === reason.key) { pocketLastTouch = Date.now(); return; }
+    pocketSkip = null;
+    if (Date.now() - pocketLastTouch >= POCKET_AUTO_MS) pocketCountdownStart(reason);
 }, 2000);
 
 function isAnyRouteRecording() {
@@ -17234,7 +17285,12 @@ return `
   <label class="flex items-start gap-3 cursor-pointer">
     <input type="checkbox" class="mt-1 h-5 w-5" ${isPocketAutoLockEnabled() ? 'checked' : ''} onchange="setPocketAutoLockEnabled(this.checked)">
     <span><span class="font-semibold text-gray-800">Lock automatically after 30 seconds without a touch</span>
-      <span class="block text-sm text-gray-600">Only while a route is recording.</span></span>
+      <span class="block text-sm text-gray-600">Only while a route is recording. A 10-second countdown comes first, with <strong>Not now</strong> and <strong>Not this route</strong> buttons.</span></span>
+  </label>
+  <label class="flex items-start gap-3 cursor-pointer mt-3">
+    <input type="checkbox" class="mt-1 h-5 w-5" ${pocketBuzzOn() ? 'checked' : ''} onchange="setPocketBuzzOn(this.checked)">
+    <span><span class="font-semibold text-gray-800">Buzz when the countdown starts</span>
+      <span class="block text-sm text-gray-600">One short vibration (Android phones; iPhones don't let web apps vibrate).</span></span>
   </label>
 </div>
 
