@@ -356,7 +356,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.933
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.934
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <button id="hc-toggle-btn" type="button" onclick="toggleHighContrast()"
@@ -1477,7 +1477,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '1.933';         // change whenever you publish (also the header)
+const APP_VERSION = '1.934';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-11-06';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -4324,7 +4324,7 @@ function tourTabText(page) {
 function tourShowTabPhase(step) {
     const tab = TOUR_TAB_OF[step.page];
     tourState.pendingTab = tab;
-    tourState.el = tourTabButton(tab);
+    tourState.el = tourTabButton(tab); tourState.resolve = () => tourTabButton(tab);
     tourState.cardText = tourTabText(step.page);
     tourPlace(); tourDrawCard(); tourSpeak(tourState.cardText); tourArmAuto(tourState.cardText);
 }
@@ -4536,7 +4536,7 @@ function tourBuildLayer() {
     el.style.cssText = 'position:fixed;inset:0;z-index:100001;';
     el.innerHTML = `<div id="tour-spot" style="position:fixed;border-radius:14px;box-shadow:0 0 0 9999px rgba(15,23,42,.62);outline:3px solid #facc15;transition:all .35s ease;pointer-events:none;"></div>
         <div id="tour-tabglow" style="position:fixed;display:none;border-radius:12px;border:3px solid #facc15;background:rgba(250,204,21,.22);box-shadow:0 0 14px 3px rgba(250,204,21,.8);pointer-events:none;z-index:100002;"></div>
-        <div id="tour-card" role="dialog" aria-live="polite" style="position:fixed;left:12px;right:12px;max-width:420px;margin:0 auto;background:#fff;border-radius:16px;padding:14px;box-shadow:0 12px 36px rgba(0,0,0,.35);font-family:Arial,sans-serif;transition:top .35s ease;"></div>`;
+        <div id="tour-card" role="dialog" aria-live="polite" style="position:fixed;left:12px;right:12px;max-width:420px;margin:0 auto;background:#fff;border-radius:16px;padding:14px;box-shadow:0 12px 36px rgba(0,0,0,.35);font-family:Arial,sans-serif;transition:top .35s ease, opacity .2s ease;"></div>`;
     // touches on the page do nothing during a tour (so nothing gets changed by accident)
     ['pointerdown', 'click', 'touchstart', 'wheel'].forEach(t => el.addEventListener(t, e => {
         if (e.target.closest('#tour-card')) return;
@@ -4548,10 +4548,11 @@ function tourBuildLayer() {
     }, { passive: false }));
     document.body.appendChild(el);
     window.addEventListener('resize', tourPlace); window.addEventListener('scroll', tourPlace, true);
-    clearInterval(window._tourGlowTimer); window._tourGlowTimer = setInterval(() => { if (tourState) tourPlaceTabGlow(); else clearInterval(window._tourGlowTimer); }, 500);
+    clearInterval(window._tourGlowTimer); window._tourGlowTimer = setInterval(() => { if (tourState) tourPlace(); else clearInterval(window._tourGlowTimer); }, 500);
 }
 function tourShowStep() {
     if (!tourState) return;
+    { const c = document.getElementById('tour-card'); if (c) c.style.opacity = '0'; }   // hidden while the page changes
     clearTimeout(tourState.timer); tourStopVoice();
     const step = tourCurrentStep();
     // moving to another tab: first show which tab to tap
@@ -4559,11 +4560,11 @@ function tourShowStep() {
     tourState.tabDone = false;
     if (step.setup) { try { step.setup(); } catch (e) {} if (!step.page || step.page === currentPage) render(); }
     if (step.page) tourGoPage(step.page);
-    tourState.el = null;
+    tourState.el = null; tourState.resolve = null;
     setTimeout(() => {
         if (!tourState) return;
         const t = step.target ? step.target() : null;
-        tourState.el = t || null;
+        tourState.el = t || null; tourState.resolve = step.target || null;   // found again if the page redraws
         if (t) t.scrollIntoView({ block: 'center', behavior: 'instant' });
         setTimeout(() => { tourPlace(); tourDrawCard(); tourSpeak(step.text); tourArmAuto(step.text); }, 260);
     }, step.page ? 450 : 50);
@@ -4571,6 +4572,7 @@ function tourShowStep() {
 function tourPlace() {
     const spot = document.getElementById('tour-spot'), card = document.getElementById('tour-card');
     if (!spot || !card || !tourState) return;
+    if ((!tourState.el || !tourState.el.isConnected) && tourState.resolve) { try { tourState.el = tourState.resolve() || null; } catch (e) { tourState.el = null; } }
     const t = tourState.el, vh = window.innerHeight;
     if (t && t.isConnected) {
         const r = t.getBoundingClientRect(), pad = 6;
@@ -4587,6 +4589,7 @@ function tourPlace() {
 }
 function tourDrawCard() {
     const card = document.getElementById('tour-card'); if (!card || !tourState) return;
+    card.style.opacity = '1';
     const tour = TOURS[tourState.id], n = tour.steps.length, i = tourState.i, last = i === n - 1;
     const b = (on, html, bg, fg, extra) => `<button type="button" onclick="${on}" style="height:44px;border-radius:12px;border:0;font-weight:700;font-size:15px;background:${bg};color:${fg};${extra || ''}">${html}</button>`;
     card.innerHTML = `
