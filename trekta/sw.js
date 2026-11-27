@@ -1,5 +1,6 @@
-const CACHE_NAME = "trekta-cache-v47"; // <-- bump this on every deployment
+const CACHE_NAME = "trekta-cache-v60"; // <-- bump this on every deployment
 const TILE_CACHE = "trekta-tiles-v3";  // OpenFreeMap pictures you have viewed, kept for use without signal (v2 held MapTiler pictures and is removed)
+const OFFLINE_CACHE = "trekta-offline-areas-v1";  // V1.919: areas you saved for offline use - never trimmed
 const TILE_CACHE_MAX = 4000;            // about 100-200 MB; the oldest are removed first
 
 // Since V1.872 every library is built into index.html, so this list is
@@ -40,7 +41,7 @@ self.addEventListener("activate", (event) => {
     (async () => {
       const keys = await caches.keys();
       await Promise.all(
-        keys.map((key) => (key !== CACHE_NAME && key !== TILE_CACHE ? caches.delete(key) : Promise.resolve()))
+        keys.map((key) => (key !== CACHE_NAME && key !== TILE_CACHE && key !== OFFLINE_CACHE ? caches.delete(key) : Promise.resolve()))
       );
       await self.clients.claim();
     })()
@@ -90,13 +91,27 @@ async function trimTileCache() {
   } catch (e) { /* ignore */ }
   trimming = false;
 }
+// V1.919: a saved area may have been stored under an older map version; find the same square by its z/x/y
+let offlineIndex = null, offlineIndexAt = 0;
+async function offlineByXYZ(url) {
+  const m = url.match(/\/(\d+)\/(\d+)\/(\d+)\.pbf/); if (!m) return null;
+  const off = await caches.open(OFFLINE_CACHE);
+  if (!offlineIndex || Date.now() - offlineIndexAt > 60000) {
+    offlineIndex = new Map(); offlineIndexAt = Date.now();
+    for (const req of await off.keys()) { const k = req.url.match(/\/(\d+)\/(\d+)\/(\d+)\.pbf/); if (k) offlineIndex.set(k[1] + "/" + k[2] + "/" + k[3], req); }
+  }
+  const req = offlineIndex.get(m[1] + "/" + m[2] + "/" + m[3]);
+  return req ? off.match(req) : null;
+}
 async function tileStaleWhileRevalidate(event) {
   const cache = await caches.open(TILE_CACHE);
-  const cached = await cache.match(event.request);
+  const off = await caches.open(OFFLINE_CACHE);
+  const inOffline = await off.match(event.request);
+  const cached = inOffline || (await cache.match(event.request));
   const refresh = fetch(event.request).then(async (resp) => {
     if (resp && (resp.ok || resp.type === "opaque")) {
-      await cache.put(event.request, resp.clone());
-      trimTileCache();
+      if (inOffline) await off.put(event.request, resp.clone());   // keep saved areas up to date
+      else { await cache.put(event.request, resp.clone()); trimTileCache(); }
     }
     return resp;
   }).catch(() => null);
@@ -105,7 +120,9 @@ async function tileStaleWhileRevalidate(event) {
     return cached;
   }
   const fresh = await refresh;
-  return fresh || new Response("", { status: 504, statusText: "Offline" });
+  if (fresh) return fresh;
+  const older = await offlineByXYZ(event.request.url).catch(() => null);
+  return older || new Response("", { status: 504, statusText: "Offline" });
 }
 
 self.addEventListener("fetch", (event) => {
