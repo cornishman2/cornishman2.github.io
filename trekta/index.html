@@ -356,7 +356,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.930
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.931
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <button id="hc-toggle-btn" type="button" onclick="toggleHighContrast()"
@@ -1477,7 +1477,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '1.930';         // change whenever you publish (also the header)
+const APP_VERSION = '1.931';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-11-06';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -4297,6 +4297,214 @@ function getNavTabForPage(page) {
     return 'More';
 }
 
+
+// =====================================================================
+// V1.931: GUIDED TOURS - a highlighted button, a caption, and the phone's own voice reading it.
+// Tours run on a practice map, so nothing of yours is changed. "Play all" runs hands-free.
+// =====================================================================
+let tourState = null;      // { id, i, auto, queue, prevOpenId, timer }
+function tourMuted() { try { return localStorage.getItem('trekta_tour_mute') === '1'; } catch (e) { return false; } }
+function tourSetMuted(on) { try { localStorage.setItem('trekta_tour_mute', on ? '1' : '0'); } catch (e) {} if (on) tourStopVoice(); else if (tourState) tourSpeak(tourCurrentStep().text); tourDrawCard(); }
+function tourDone() { try { return JSON.parse(localStorage.getItem('trekta_tours_done') || '[]') || []; } catch (e) { return []; } }
+function tourMarkDone(id) { const d = tourDone(); if (!d.includes(id)) { d.push(id); try { localStorage.setItem('trekta_tours_done', JSON.stringify(d)); } catch (e) {} } }
+function tourVisible(sel) { return [...document.querySelectorAll(sel)].find(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; }) || null; }
+function tourGoPage(p) { if (currentPage !== p) { currentPage = p; render(); } window.scrollTo(0, 0); }
+
+const TOURS = {
+    start: { title: 'Getting Started', mins: 2, icon: 'fa-flag-checkered', steps: [
+        { text: "Welcome to Trekta. This two-minute tour shows you the basics. It uses a practice map, so nothing of yours is changed. Tap Next when you're ready, or the cross to stop at any time." },
+        { page: 'Home', target: () => { const b = document.querySelector('[onclick="toggleMapCard(\'__tour\')"]'); return b ? b.closest('.rounded-xl') : null; },
+          text: "This is My Maps. The map at the top is the open map: everything you log goes into it. For this tour it's a practice map called Tour Map." },
+        { page: 'Home', target: () => document.querySelector('div[onclick^="newMapPanelOpen ?"]'),
+          text: "Tap Create New Map to start a map for a trip, a town or a day out. If you name it after a place, Trekta saves that area so the map works with no signal." },
+        { page: 'Home', target: () => document.getElementById('active-maps-list'),
+          text: "Your other maps are listed below. Tap the three dots on a map to rename it, copy it, put it in a folder or archive it. You can search and sort them too." },
+        { page: 'Compass', target: () => tourVisible('#place-map-container'),
+          text: "This is the Map tab. It shows your places and routes, with your position as a blue dot. Pinch to zoom, and use the buttons on the map for full screen and more." },
+        { page: 'Compass', target: () => { const b = document.querySelector('[onclick^="qlP=\'\';quickSaveFormPlace"]'); return (b && b.closest('.rounded-xl')) || tourVisible('#map-canvas-controls'); },
+          text: "To save where you are, use Quick Log. Pick a type, add a name if you like, then tap Quick Save. The star buttons save it with a rating in one tap, and the camera buttons take a photo first." },
+        { page: 'Compass', target: () => document.querySelector('div[onclick="toggleMapRouting()"]'),
+          text: "To record a walk, a ride or a drive, open Routing Controls and tap Start Routing. Trekta also records journeys by itself when you travel with it open." },
+        { page: 'Places', target: () => document.getElementById('places-list'),
+          text: "The Places tab lists everything you've logged, newest first, each in its own colour. Tap a place to edit it, add photos, or navigate back to it." },
+        { page: 'Places', target: () => tourVisible('nav .nav-btn[data-page="Explore"]') || tourVisible('.nav-btn[data-page="Explore"]'),
+          text: "Explore lets you look anywhere in the world, search for places, add them to your map, and save areas to use with no signal." },
+        { page: 'Places', target: () => tourVisible('nav .nav-btn[data-page="More"]') || tourVisible('.nav-btn[data-page="More"]'),
+          text: "That's the basics. More guided tours are in More, under Guided tours, along with Settings, Export and Help. Enjoy exploring!" }
+    ] }
+};
+const TOUR_ORDER = ['start'];
+const TOUR_COMING = [['Places in depth', 'logging, photos, editing, navigating'], ['Routes & Journeys', 'recording, pocket lock, tidy, automatic journeys'], ['Explore & Offline', 'searching, saving areas'], ['Sharing & Reports', 'PDF report, ZIP, GPX, QR'], ['Make it yours', 'settings and Sunlight mode']];
+
+function tourCurrentStep() { const t = TOURS[tourState.id]; return t.steps[tourState.i]; }
+// --- the practice map ---
+function tourMakePracticeMap() {
+    const c = (typeof currentUserCoords !== 'undefined' && currentUserCoords) || (typeof lastKnownMapCoords !== 'undefined' && lastKnownMapCoords) || { lat: 51.5079, lon: -0.1281 };
+    const at = (dn, de) => `${(c.lat + dn / 111132).toFixed(6)}, ${(c.lon + de / (111320 * Math.cos(c.lat * Math.PI / 180))).toFixed(6)}`;
+    const now = Date.now();
+    const pl = (id, name, type, dn, de, status, mins) => ({ id: '__tp' + id, description: name, type, status, coordinates: at(dn, de), accuracy: 'N/A', time: now - mins * 60000, notes: '', photos: [], rating: '' });
+    const pts = []; for (let i = 0; i <= 20; i++) pts.push({ time: now - (20 - i) * 60000, lat: c.lat + (i * 9) / 111132, lon: c.lon + Math.sin(i / 3) * 40 / (111320 * Math.cos(c.lat * Math.PI / 180)), accuracy: 5 });
+    return { id: '__tour', name: 'Tour Map', description: 'A practice map for the guided tour', status: 'Open', mapType: 'General', creationDate: now, dateLastChanged: now,
+        targets: [pl(1, 'Corner Café', 'Café', 60, 40, 'Visited', 5), pl(2, 'Old Church', 'Church', 150, -60, 'Not visited', 30), pl(3, 'Viewpoint', 'Viewpoint', 190, 30, 'To return', 60), pl(4, 'Train Station', 'Train Station', -80, 120, 'Visited', 90)],
+        tracks: [{ id: '__tr1', name: 'Morning walk', type: 'Footpath', createdAt: now - 20 * 60000, isRecording: false, isVisible: true, color: '#16a34a', points: pts }] };
+}
+function tourStart(id, auto, queue) {
+    if (!TOURS[id]) return;
+    if (tourState) tourEnd(false);
+    try { if (isAnyRouteRecording()) { showMessage('Stop recording the route before starting a tour.', 'error'); return; } } catch (e) {}
+    try { localStorage.setItem('trekta_tour_offered', '1'); } catch (e) {}
+    const prevOpen = maps.find(m => m.status === 'Open');
+    if (prevOpen) prevOpen.status = 'Active';
+    maps.push(tourMakePracticeMap());
+    tourState = { id, i: 0, auto: !!auto, queue: queue || [], prevOpenId: prevOpen ? prevOpen.id : null, timer: 0, prevPage: currentPage, prevExpanded: new Set(expandedMapIds) };
+    expandedMapIds.delete('__tour'); expandedMapIds.add('__seen___tour');
+    render();
+    tourBuildLayer();
+    tourShowStep();
+}
+/** Put everything back as it was: your open map, your page. Nothing from the tour is kept. */
+function tourEnd(finished) {
+    if (!tourState) return;
+    const st = tourState; tourState = null;
+    clearTimeout(st.timer); tourStopVoice();
+    maps = maps.filter(m => m.id !== '__tour');
+    if (st.prevOpenId) { const m = maps.find(x => x.id === st.prevOpenId); if (m) m.status = 'Open'; }
+    expandedMapIds = st.prevExpanded || expandedMapIds;
+    const el = document.getElementById('tour-layer'); if (el) el.remove();
+    window.removeEventListener('resize', tourPlace); window.removeEventListener('scroll', tourPlace, true);
+    if (finished) tourMarkDone(st.id);
+    if (finished && st.queue && st.queue.length) { const next = st.queue[0]; setTimeout(() => tourStart(next, st.auto, st.queue.slice(1)), 600); return; }
+    currentPage = finished ? 'Tours' : (st.prevPage || 'Home'); render(); window.scrollTo(0, 0);
+    if (finished) showMessage('Tour finished. Well done!', 'success');
+}
+function tourBuildLayer() {
+    let el = document.getElementById('tour-layer'); if (el) el.remove();
+    el = document.createElement('div'); el.id = 'tour-layer';
+    el.style.cssText = 'position:fixed;inset:0;z-index:100001;';
+    el.innerHTML = `<div id="tour-spot" style="position:fixed;border-radius:14px;box-shadow:0 0 0 9999px rgba(15,23,42,.62);outline:3px solid #facc15;transition:all .35s ease;pointer-events:none;"></div>
+        <div id="tour-card" role="dialog" aria-live="polite" style="position:fixed;left:12px;right:12px;max-width:420px;margin:0 auto;background:#fff;border-radius:16px;padding:14px;box-shadow:0 12px 36px rgba(0,0,0,.35);font-family:Arial,sans-serif;transition:top .35s ease;"></div>`;
+    // touches on the page do nothing during a tour (so nothing gets changed by accident)
+    ['pointerdown', 'click', 'touchstart', 'wheel'].forEach(t => el.addEventListener(t, e => { if (!e.target.closest('#tour-card')) { e.preventDefault(); e.stopPropagation(); } }, { passive: false }));
+    document.body.appendChild(el);
+    window.addEventListener('resize', tourPlace); window.addEventListener('scroll', tourPlace, true);
+}
+function tourShowStep() {
+    if (!tourState) return;
+    clearTimeout(tourState.timer); tourStopVoice();
+    const step = tourCurrentStep();
+    if (step.page) tourGoPage(step.page);
+    tourState.el = null;
+    setTimeout(() => {
+        if (!tourState) return;
+        const t = step.target ? step.target() : null;
+        tourState.el = t || null;
+        if (t) t.scrollIntoView({ block: 'center', behavior: 'instant' });
+        setTimeout(() => { tourPlace(); tourDrawCard(); tourSpeak(step.text); tourArmAuto(step.text); }, 260);
+    }, step.page ? 450 : 50);
+}
+function tourPlace() {
+    const spot = document.getElementById('tour-spot'), card = document.getElementById('tour-card');
+    if (!spot || !card || !tourState) return;
+    const t = tourState.el, vh = window.innerHeight;
+    if (t && t.isConnected) {
+        const r = t.getBoundingClientRect(), pad = 6;
+        const top = Math.max(4, r.top - pad), bottom = Math.min(vh - 4, r.bottom + pad);
+        spot.style.left = Math.max(4, r.left - pad) + 'px'; spot.style.top = top + 'px';
+        spot.style.width = Math.min(window.innerWidth - 8, r.width + pad * 2) + 'px'; spot.style.height = Math.max(20, bottom - top) + 'px';
+        const ch = card.offsetHeight || 200;
+        card.style.top = ((vh - bottom) >= ch + 16 ? bottom + 12 : Math.max(12, top - ch - 12)) + 'px';
+    } else {
+        spot.style.left = '50%'; spot.style.top = '50%'; spot.style.width = '0px'; spot.style.height = '0px';
+        card.style.top = Math.max(12, (vh - (card.offsetHeight || 200)) / 2) + 'px';
+    }
+}
+function tourDrawCard() {
+    const card = document.getElementById('tour-card'); if (!card || !tourState) return;
+    const tour = TOURS[tourState.id], n = tour.steps.length, i = tourState.i, last = i === n - 1;
+    const b = (on, html, bg, fg, extra) => `<button type="button" onclick="${on}" style="height:44px;border-radius:12px;border:0;font-weight:700;font-size:15px;background:${bg};color:${fg};${extra || ''}">${html}</button>`;
+    card.innerHTML = `
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+            <i class="fas ${tour.icon}" style="color:#15803d;"></i>
+            <div style="flex:1;font-size:13px;font-weight:700;color:#15803d;">${escapeHtml(tour.title)} · ${i + 1} of ${n}${tourState.auto ? ' · playing' : ''}</div>
+            <button type="button" onclick="tourSetMuted(!tourMuted())" title="${tourMuted() ? 'Turn the voice on' : 'Turn the voice off'}" style="width:38px;height:38px;border-radius:10px;border:1px solid #d1d5db;background:#fff;color:#374151;"><i class="fas ${tourMuted() ? 'fa-volume-mute' : 'fa-volume-up'}"></i></button>
+            <button type="button" onclick="tourEnd(false)" title="Stop the tour" style="width:38px;height:38px;border-radius:10px;border:1px solid #d1d5db;background:#fff;color:#374151;"><i class="fas fa-times"></i></button>
+        </div>
+        <div style="height:4px;background:#e5e7eb;border-radius:4px;margin-bottom:10px;"><div style="height:4px;width:${Math.round((i + 1) / n * 100)}%;background:#22c55e;border-radius:4px;"></div></div>
+        <div style="font-size:17px;line-height:1.4;color:#111827;">${escapeHtml(tourCurrentStep().text)}</div>
+        <div style="display:flex;gap:8px;margin-top:12px;">
+            ${i > 0 ? b('tourBack()', '<i class="fas fa-arrow-left"></i>', '#f3f4f6', '#374151', 'width:56px;') : ''}
+            ${tourState.auto ? b('tourState.auto=false;clearTimeout(tourState.timer);tourDrawCard()', '<i class="fas fa-pause mr-1"></i> Pause', '#f3f4f6', '#374151', 'flex:1;') : ''}
+            ${b('tourNext()', last ? (tourState.queue && tourState.queue.length ? 'Next tour <i class="fas fa-arrow-right"></i>' : 'Finish <i class="fas fa-check"></i>') : 'Next <i class="fas fa-arrow-right"></i>', '#16a34a', '#fff', 'flex:1;')}
+        </div>`;
+    tourPlace();
+}
+function tourNext() { if (!tourState) return; const n = TOURS[tourState.id].steps.length; if (tourState.i >= n - 1) { tourEnd(true); return; } tourState.i++; tourShowStep(); }
+function tourBack() { if (!tourState || tourState.i === 0) return; tourState.i--; tourShowStep(); }
+// --- the voice: the phone's own text-to-speech, best English voice it has ---
+let tourVoice = null;
+function tourPickVoice() {
+    try {
+        const vs = speechSynthesis.getVoices() || []; if (!vs.length) return null;
+        const score = v => (v.lang === 'en-GB' ? 4 : /^en/i.test(v.lang) ? 2 : 0) + (/natural|neural|google|enhanced|premium/i.test(v.name) ? 2 : 0) + (v.localService ? 1 : 0);
+        return vs.slice().sort((a, b) => score(b) - score(a))[0];
+    } catch (e) { return null; }
+}
+try { if ('speechSynthesis' in window) { tourVoice = tourPickVoice(); speechSynthesis.onvoiceschanged = () => { tourVoice = tourPickVoice(); }; } } catch (e) {}
+function tourStopVoice() { try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) {} }
+function tourSpeak(text) {
+    if (tourMuted() || !('speechSynthesis' in window)) return;
+    try {
+        speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        if (tourVoice) { u.voice = tourVoice; u.lang = tourVoice.lang; } else u.lang = 'en-GB';
+        u.rate = 1; u.pitch = 1;
+        u.onend = () => { if (tourState && tourState.auto && tourState.speaking === u) tourState.timer = setTimeout(tourNext, 1200); };
+        if (tourState) tourState.speaking = u;
+        speechSynthesis.speak(u);
+    } catch (e) {}
+}
+/** Play all: move on after the voice has finished, or after reading time when the voice is off. */
+function tourArmAuto(text) {
+    if (!tourState || !tourState.auto) return;
+    if (!tourMuted() && 'speechSynthesis' in window) { tourState.timer = setTimeout(() => { if (tourState && tourState.auto && !speechSynthesis.speaking) tourNext(); }, 4000 + text.length * 90); return; }
+    tourState.timer = setTimeout(tourNext, 2500 + text.length * 55);
+}
+function tourPlayAll() { const list = TOUR_ORDER.slice(); tourStart(list[0], true, list.slice(1)); }
+// --- the Guided tours page, and the first-time welcome ---
+function renderToursPage() {
+    const done = tourDone();
+    return `
+    <div class="p-4 space-y-3">
+        <h2 class="text-3xl font-bold text-primary mb-1">Guided tours</h2>
+        <p class="text-sm text-gray-600">Short tours of Trekta. Each one highlights the buttons in turn while your phone reads out what they do. They use a practice map, so nothing of yours is changed.</p>
+        <button type="button" onclick="tourPlayAll()" class="w-full py-3 rounded-xl text-white font-bold shadow" style="background:#15803d;"><i class="fas fa-play mr-1"></i> Play all tours, hands-free</button>
+        ${TOUR_ORDER.map(id => { const t = TOURS[id]; const ok = done.includes(id); return `
+        <button type="button" onclick="tourStart('${id}')" class="w-full flex items-center gap-4 bg-white rounded-xl shadow border border-gray-100 p-4 text-left">
+            <span class="flex-none w-12 h-12 rounded-full text-white flex items-center justify-center" style="background:${ok ? '#16a34a' : '#0369a1'};"><i class="fas ${ok ? 'fa-check' : t.icon} text-xl"></i></span>
+            <span class="flex-1 min-w-0"><span class="block text-lg font-bold text-gray-800">${escapeHtml(t.title)}</span>
+                <span class="block text-sm text-gray-500">${t.steps.length} steps · about ${t.mins} min${ok ? ' · watched' : ''}</span></span>
+            <i class="fas fa-play text-gray-400"></i></button>`; }).join('')}
+        ${TOUR_COMING.map(([t, s]) => `<div class="w-full flex items-center gap-4 bg-gray-50 rounded-xl border border-dashed border-gray-300 p-4">
+            <span class="flex-none w-12 h-12 rounded-full bg-gray-200 text-gray-500 flex items-center justify-center"><i class="fas fa-hourglass-half text-xl"></i></span>
+            <span class="flex-1 min-w-0"><span class="block text-lg font-bold text-gray-500">${t}</span><span class="block text-sm text-gray-500">Coming soon · ${s}</span></span></div>`).join('')}
+        <label class="flex items-center gap-3 bg-white rounded-xl border border-gray-100 p-4 shadow">
+            <input type="checkbox" class="h-5 w-5" ${tourMuted() ? '' : 'checked'} onchange="tourSetMuted(!this.checked)">
+            <span><span class="font-semibold text-gray-800">Read the tours aloud</span>
+                <span class="block text-sm text-gray-600">Uses your phone's own voice, so it works with no signal.${'speechSynthesis' in window ? '' : ' This browser has no voice, so the captions are shown on their own.'}</span></span></label>
+    </div>`;
+}
+function tourWelcomeHtml() {
+    let offered = true; try { offered = localStorage.getItem('trekta_tour_offered') === '1'; } catch (e) {}
+    if (offered) return '';
+    return `<div class="rounded-xl p-4 mb-6 shadow text-white" style="background:linear-gradient(135deg,#15803d,#0f766e);">
+        <div class="text-lg font-bold"><i class="fas fa-hand-sparkles mr-1"></i> New to Trekta?</div>
+        <p class="text-sm mt-1" style="opacity:.95;">Take the 2-minute guided tour. Your phone reads it out as it shows you each button.</p>
+        <div class="flex gap-2 mt-3">
+            <button type="button" onclick="tourStart('start')" class="flex-1 py-2 rounded-lg font-bold" style="background:#fff;color:#15803d;"><i class="fas fa-play mr-1"></i> Start the tour</button>
+            <button type="button" onclick="try{localStorage.setItem('trekta_tour_offered','1')}catch(e){};showMessage('The tours are in More → Guided tours whenever you want them.','info');render()" class="px-4 py-2 rounded-lg font-semibold" style="background:rgba(255,255,255,.18);color:#fff;">Not now</button>
+        </div></div>`;
+}
+
 function renderMorePage() {
     const item = (page, icon, title, sub, colour) => `
         <button type="button" onclick="currentPage='${page}';render();window.scrollTo(0,0);"
@@ -4314,6 +4522,7 @@ function renderMorePage() {
     return `
     <div class="p-4 space-y-3">
         <h2 class="text-3xl font-bold text-primary mb-2">More</h2>
+        ${item('Tours', 'fa-play-circle', 'Guided tours', 'Spoken tours of Trekta, step by step', 'bg-green-700')}
         ${item('Settings', 'fa-cog', 'Settings', 'Profile, quick buttons, photos, route colours, about', 'bg-slate-600')}
         ${item('Export', 'fa-file-export', 'Export &amp; Import', 'Backups, sharing, GPX, reports', 'bg-emerald-600')}
         ${item('Help', 'fa-question-circle', 'Help', 'How to use Trekta', 'bg-sky-600')}
@@ -4327,6 +4536,7 @@ function renderHelpPage() {
     <div class="p-4 space-y-4">
 
       <h2 class="text-3xl font-bold text-primary mb-2">Help &amp; Getting Started</h2>
+      <button type="button" onclick="tourStart('start')" class="w-full py-3 rounded-xl text-white font-bold shadow" style="background:#15803d;"><i class="fas fa-play-circle mr-1"></i> Take the spoken Getting Started tour</button>
       <p class="text-sm text-gray-500 mb-2">Trekta – Map Your World</p>
       <p class="text-sm text-gray-700 mb-4">
         Trekta is a personal mapping and journey-logging app. Record routes, log places of interest, and build maps of anywhere you explore. Your maps, places, routes and photos are stored only on your device and work without signal; map pictures are downloaded when you view an area.
@@ -8158,6 +8368,7 @@ function flushMapsSave() {
     if (_mapsSaveTimer) { clearTimeout(_mapsSaveTimer); _mapsSaveTimer = null; }
     _mapsSaveChain = _mapsSaveChain.then(async () => {
         if (!_mapsIdbReady) return _mapsLastSaveOk;
+        if (tourState) { _mapsDirty = true; return _mapsLastSaveOk; }   // V1.931: never save during a tour (the practice map is temporary)
         if (!_mapsDirty) return _mapsLastSaveOk;
         _mapsDirty = false;
         const savedAt = Date.now();
@@ -8739,6 +8950,9 @@ switch (currentPage) {
     case 'More':
         contentHtml = renderMorePage();
         break;
+    case 'Tours':
+        contentHtml = renderToursPage();
+        break;
     case 'Explore':
         contentHtml = renderExplorePage();
         break;
@@ -8747,7 +8961,7 @@ switch (currentPage) {
         contentHtml = `<div class="p-4 text-center">Page Not Found</div>`;
 }
             // Sub-pages reached from More get a "back to More" bar
-            if (['Settings', 'Export', 'Help'].includes(currentPage)) {
+            if (['Settings', 'Export', 'Help', 'Tours'].includes(currentPage)) {
                 contentHtml = `
                     <div class="px-4 pt-3">
                         <button type="button" onclick="currentPage='More';render();"
@@ -13357,6 +13571,7 @@ function renderHomePage() {
     </div>
 
     <h2 class="text-3xl font-bold text-primary mb-2">My Maps</h2>
+    ${tourWelcomeHtml()}
 
     <!-- Open Map (rendered like any other card, just highlighted) -->
     ${openMap
