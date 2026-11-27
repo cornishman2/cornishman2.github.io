@@ -356,7 +356,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.931
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.932
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <button id="hc-toggle-btn" type="button" onclick="toggleHighContrast()"
@@ -1477,7 +1477,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '1.931';         // change whenever you publish (also the header)
+const APP_VERSION = '1.932';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-11-06';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -4336,6 +4336,60 @@ const TOURS = {
 const TOUR_ORDER = ['start'];
 const TOUR_COMING = [['Places in depth', 'logging, photos, editing, navigating'], ['Routes & Journeys', 'recording, pocket lock, tidy, automatic journeys'], ['Explore & Offline', 'searching, saving areas'], ['Sharing & Reports', 'PDF report, ZIP, GPX, QR'], ['Make it yours', 'settings and Sunlight mode']];
 
+
+// V1.932: Places in depth, and Routes & Journeys
+const TOUR_PC = id => document.querySelector(`[data-place-card-id="${id}"]`);
+TOURS.places = { title: 'Places in depth', mins: 4, icon: 'fa-map-marker-alt', steps: [
+    { text: "This tour goes deeper into places: logging them quickly, adding photos, editing them, and finding your way back." },
+    { page: 'Compass', setup: () => { quickLogMin = false; }, target: () => tourVisible('#ql-search'),
+      text: "In Quick Log, start typing in the search box to find a type fast. For example, type s t a for station." },
+    { page: 'Compass', target: () => { const n = document.getElementById('ql-nearby'), r = document.getElementById('ql-recent'); return (n && n.children.length && n) || (r && r.children.length && r) || tourVisible('#quick-form-type'); },
+      text: "The types you use most appear as buttons at the top. With signal, Trekta also suggests what's around you, like the café you're standing in. Or choose from the full list." },
+    { page: 'Compass', target: () => tourVisible('#quick-form-name'),
+      text: "Give it a name, or leave this blank and Trekta names it for you, from the type and the nearest town." },
+    { page: 'Compass', target: () => document.querySelector('[onclick^="qlP=\'\';document.getElementById(\'quick-form-photo-input\')"]'),
+      text: "Tap Photo to take a picture first. Then tap Quick Save, and the place and photo are saved together." },
+    { page: 'Compass', target: () => { const g = [...document.querySelectorAll('#map-canvas-controls .grid-cols-5')]; return g.length ? g[0].parentElement : null; },
+      text: "The star buttons save the place with a rating in one tap. The camera and star buttons take a photo first, then save it with the rating." },
+    { page: 'Places', setup: () => { placesFilterExpanded = true; }, target: () => { const b = document.querySelector('[onclick="placeSortMode=\'date\';render()"]'); return b ? b.parentElement : null; },
+      text: "On the Places tab, the newest places are at the top. Under Search and Filter you can sort them by type instead, or show only some." },
+    { page: 'Places', setup: () => { expandedPlaceIds.add('__tp1'); }, target: () => TOUR_PC('__tp1'),
+      text: "Tap a place to open it. The colour down its side shows its type at a glance." },
+    { page: 'Places', target: () => { const b = TOUR_PC('__tp1') && TOUR_PC('__tp1').querySelector('[onclick^="setInlinePlaceStatus"]'); return b ? b.parentElement.parentElement : null; },
+      text: "Set its status, such as Visited, Not visited or To return. You can also give it a rating out of five." },
+    { page: 'Places', target: () => document.getElementById('inline-notes-__tp1'),
+      text: "Write notes here. The box grows as you type." },
+    { page: 'Places', target: () => TOUR_PC('__tp1') && TOUR_PC('__tp1').querySelector('[onclick*="inline-photo-input"]'),
+      text: "Add Photo adds more pictures at any time. Tap a photo to see it full size." },
+    { page: 'Places', target: () => TOUR_PC('__tp1') && TOUR_PC('__tp1').querySelector('[data-action="navigate"]'),
+      text: "Navigate takes you back there. The Map shows a dashed line from you to the place, with the distance and direction to walk." },
+    { page: 'Places', target: () => TOUR_PC('__tp1') && TOUR_PC('__tp1').querySelector('[onclick^="openInlinePlaceQr"]'),
+      text: "Show QR lets a friend scan this place straight into their own Trekta. That's places covered." }
+] };
+TOURS.routes = { title: 'Routes & Journeys', mins: 3, icon: 'fa-route', steps: [
+    { text: "This tour covers routes you record yourself, and journeys that Trekta records for you." },
+    { page: 'Compass', setup: () => { mapRoutingExpanded = true; }, target: () => document.querySelector('[onclick="handleStartRouteClick()"]') || document.querySelector('div[onclick="toggleMapRouting()"]'),
+      text: "To record a route, open Routing Controls and tap Start Routing. You can give it a name and a type first, like Footpath or Cycleway." },
+    { page: 'Compass', target: () => tourVisible('#place-map-container'),
+      text: "As you move, the route is drawn on the map in its colour. If the GPS jumps about, in a tunnel for example, Trekta leaves those points out." },
+    { page: 'Compass', target: () => { const b = document.querySelector('div[onclick="toggleMapRouting()"]'); return b ? b.parentElement : null; },
+      text: "While a route is recording, Pocket lock turns the screen black so nothing gets pressed in your pocket. It can come on by itself, after a ten-second countdown you can cancel." },
+    { page: 'Compass', setup: () => { routesPanelExpanded = true; }, target: () => { const b = document.querySelector('[onclick="tidyRoute(\'__tr1\')"]'); return b ? (b.closest('.border-b') || b.parentElement.parentElement) : null; },
+      text: "Your routes are listed under the map. Tidy removes any jumps afterwards and shows the gaps as dashed lines. Undo tidy puts it back as it was." },
+    { page: 'Compass', target: () => document.getElementById('map-layers-details'),
+      text: "Map layers lets you show or hide routes, journeys, places and their labels." },
+    { page: 'Home', setup: () => { journeysPanelOpen = true; }, target: () => { const h = [...document.querySelectorAll('h3')].find(x => /Journeys/.test(x.textContent)); return h ? h.closest('.rounded-xl') : null; },
+      text: "Journeys are recorded by themselves whenever you travel with Trekta open: walks, runs, bike rides, car and train trips, and flights. Each kind has its own colour." },
+    { page: 'Home', target: () => { const s = [...document.querySelectorAll('summary')].find(x => /Journey settings/.test(x.textContent)); return s ? s.parentElement : null; },
+      text: "In Journey settings, choose how long each kind of journey is kept, and whether the pocket lock comes on during journeys." },
+    { page: 'Home', target: () => { const i = document.querySelector('input[onchange="journeysImportFile(this)"]'); return i ? i.closest('.rounded-lg') : null; },
+      text: "Import Google Timeline brings in your past trips from Google. Each journey can be shown on the map, have its type changed, be pinned to keep it for ever, or be added to your open map as a route." },
+    { page: 'Home', target: () => tourVisible('nav .nav-btn[data-page="Compass"]'),
+      text: "That's routes and journeys. Happy travels!" }
+] };
+TOUR_ORDER.push('places', 'routes');
+TOUR_COMING.splice(0, 2);
+
 function tourCurrentStep() { const t = TOURS[tourState.id]; return t.steps[tourState.i]; }
 // --- the practice map ---
 function tourMakePracticeMap() {
@@ -4356,7 +4410,8 @@ function tourStart(id, auto, queue) {
     const prevOpen = maps.find(m => m.status === 'Open');
     if (prevOpen) prevOpen.status = 'Active';
     maps.push(tourMakePracticeMap());
-    tourState = { id, i: 0, auto: !!auto, queue: queue || [], prevOpenId: prevOpen ? prevOpen.id : null, timer: 0, prevPage: currentPage, prevExpanded: new Set(expandedMapIds) };
+    tourState = { id, i: 0, auto: !!auto, queue: queue || [], prevOpenId: prevOpen ? prevOpen.id : null, timer: 0, prevPage: currentPage, prevExpanded: new Set(expandedMapIds),
+        ui: { mapRoutingExpanded, routesPanelExpanded, journeysPanelOpen, quickLogMin, placesFilterExpanded, expandedPlaceIds: new Set(expandedPlaceIds) } };
     expandedMapIds.delete('__tour'); expandedMapIds.add('__seen___tour');
     render();
     tourBuildLayer();
@@ -4370,6 +4425,7 @@ function tourEnd(finished) {
     maps = maps.filter(m => m.id !== '__tour');
     if (st.prevOpenId) { const m = maps.find(x => x.id === st.prevOpenId); if (m) m.status = 'Open'; }
     expandedMapIds = st.prevExpanded || expandedMapIds;
+    if (st.ui) { mapRoutingExpanded = st.ui.mapRoutingExpanded; routesPanelExpanded = st.ui.routesPanelExpanded; journeysPanelOpen = st.ui.journeysPanelOpen; quickLogMin = st.ui.quickLogMin; placesFilterExpanded = st.ui.placesFilterExpanded; expandedPlaceIds = st.ui.expandedPlaceIds; }
     const el = document.getElementById('tour-layer'); if (el) el.remove();
     window.removeEventListener('resize', tourPlace); window.removeEventListener('scroll', tourPlace, true);
     if (finished) tourMarkDone(st.id);
@@ -4392,6 +4448,7 @@ function tourShowStep() {
     if (!tourState) return;
     clearTimeout(tourState.timer); tourStopVoice();
     const step = tourCurrentStep();
+    if (step.setup) { try { step.setup(); } catch (e) {} if (!step.page || step.page === currentPage) render(); }
     if (step.page) tourGoPage(step.page);
     tourState.el = null;
     setTimeout(() => {
