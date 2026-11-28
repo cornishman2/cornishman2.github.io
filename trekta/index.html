@@ -356,7 +356,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.934
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.935
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <button id="hc-toggle-btn" type="button" onclick="toggleHighContrast()"
@@ -1477,7 +1477,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '1.934';         // change whenever you publish (also the header)
+const APP_VERSION = '1.935';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-11-06';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -4534,9 +4534,9 @@ function tourBuildLayer() {
     let el = document.getElementById('tour-layer'); if (el) el.remove();
     el = document.createElement('div'); el.id = 'tour-layer';
     el.style.cssText = 'position:fixed;inset:0;z-index:100001;';
-    el.innerHTML = `<div id="tour-spot" style="position:fixed;border-radius:14px;box-shadow:0 0 0 9999px rgba(15,23,42,.62);outline:3px solid #facc15;transition:all .35s ease;pointer-events:none;"></div>
+    el.innerHTML = `<div id="tour-spot" style="position:fixed;border-radius:14px;box-shadow:0 0 0 9999px rgba(15,23,42,.45);outline:3px solid #facc15;transition:all .35s ease;pointer-events:none;"></div>
         <div id="tour-tabglow" style="position:fixed;display:none;border-radius:12px;border:3px solid #facc15;background:rgba(250,204,21,.22);box-shadow:0 0 14px 3px rgba(250,204,21,.8);pointer-events:none;z-index:100002;"></div>
-        <div id="tour-card" role="dialog" aria-live="polite" style="position:fixed;left:12px;right:12px;max-width:420px;margin:0 auto;background:#fff;border-radius:16px;padding:14px;box-shadow:0 12px 36px rgba(0,0,0,.35);font-family:Arial,sans-serif;transition:top .35s ease, opacity .2s ease;"></div>`;
+        <div id="tour-card" role="dialog" aria-live="polite" style="position:fixed;left:12px;right:12px;max-width:420px;margin:0 auto;background:#fff;border-radius:16px;padding:14px;box-shadow:0 12px 36px rgba(0,0,0,.35);font-family:Arial,sans-serif;transition:top .35s ease, opacity .5s ease;"></div>`;
     // touches on the page do nothing during a tour (so nothing gets changed by accident)
     ['pointerdown', 'click', 'touchstart', 'wheel'].forEach(t => el.addEventListener(t, e => {
         if (e.target.closest('#tour-card')) return;
@@ -4587,26 +4587,57 @@ function tourPlace() {
     }
     tourPlaceTabGlow();
 }
+// V1.935 / V2.66: hold the eye to see the whole screen; shrink the card to a slim bar; gentle fade
+function tourSlim() { try { return localStorage.getItem('trekta_tour_slim') === '1'; } catch (e) { return false; } }
+function tourSetSlim(on) { try { localStorage.setItem('trekta_tour_slim', on ? '1' : '0'); } catch (e) {} tourDrawCard(); }
+const TOUR_SHADE = '0 0 0 9999px rgba(15,23,42,.45)';
+function tourPeek(on) {
+    const spot = document.getElementById('tour-spot'), card = document.getElementById('tour-card');
+    if (spot) spot.style.boxShadow = on ? '0 0 0 9999px rgba(15,23,42,0)' : TOUR_SHADE;
+    if (card) { card.style.opacity = on ? '0' : '1'; }
+}
 function tourDrawCard() {
     const card = document.getElementById('tour-card'); if (!card || !tourState) return;
     card.style.opacity = '1';
-    const tour = TOURS[tourState.id], n = tour.steps.length, i = tourState.i, last = i === n - 1;
+    const tour = TOURS[tourState.id], n = tour.steps.length, i = tourState.i, last = i === n - 1, slim = tourSlim();
     const b = (on, html, bg, fg, extra) => `<button type="button" onclick="${on}" style="height:44px;border-radius:12px;border:0;font-weight:700;font-size:15px;background:${bg};color:${fg};${extra || ''}">${html}</button>`;
+    const ib = (on, icon, title, extra) => `<button type="button" onclick="${on}" title="${title}" aria-label="${title}" style="flex:none;width:40px;height:40px;border-radius:10px;border:1px solid #d1d5db;background:#fff;color:#374151;${extra || ''}"><i class="fas ${icon}"></i></button>`;
+    const peek = `<button type="button" title="Hold to see the whole screen" aria-label="Hold to see the whole screen" onpointerdown="tourPeek(true)" onpointerup="tourPeek(false)" onpointerleave="tourPeek(false)" onpointercancel="tourPeek(false)" oncontextmenu="return false"
+        style="flex:none;width:40px;height:40px;border-radius:10px;border:1px solid #facc15;background:#fef9c3;color:#854d0e;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;"><i class="fas fa-eye"></i></button>`;
+    const chip = (() => { const tb = tourState.pendingTab || TOUR_TAB_OF[currentPage]; const inf = TOUR_TAB_INFO[tb]; return inf ? `<span style="font-size:12px;font-weight:700;color:#854d0e;background:#fef9c3;border:1px solid #facc15;border-radius:999px;padding:3px 8px;white-space:nowrap;"><i class="fas ${inf[1]}"></i> ${inf[0]} tab</span>` : ''; })();
+    const nextBtn = (extra) => tourState.pendingTab ? b('tourTabGo()', 'Next <i class="fas fa-arrow-right"></i>', '#16a34a', '#fff', extra)
+        : b('tourNext()', last ? (tourState.queue && tourState.queue.length ? 'Next tour <i class="fas fa-arrow-right"></i>' : 'Finish <i class="fas fa-check"></i>') : 'Next <i class="fas fa-arrow-right"></i>', '#16a34a', '#fff', extra);
+    card.style.padding = slim ? '8px' : '14px';
+    if (slim) {
+        card.innerHTML = `<div style="display:flex;align-items:center;gap:6px;">
+            ${ib('tourSetSlim(false)', 'fa-expand-alt', 'Show the words')}
+            <div style="flex:1;min-width:0;font-size:13px;font-weight:700;color:#15803d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${i + 1} of ${n}${tourState.auto ? ' · playing' : ''}</div>
+            ${peek}
+            ${ib('tourSetMuted(!tourMuted())', tourMuted() ? 'fa-volume-mute' : 'fa-volume-up', tourMuted() ? 'Turn the voice on' : 'Turn the voice off')}
+            ${i > 0 ? ib('tourBack()', 'fa-arrow-left', 'Back') : ''}
+            ${nextBtn('padding:0 14px;height:40px;')}
+            ${ib('tourEnd(false)', 'fa-times', 'Stop the tour')}
+        </div>`;
+        tourPlace(); return;
+    }
     card.innerHTML = `
-        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;">
             <i class="fas ${tour.icon}" style="color:#15803d;"></i>
-            <div style="flex:1;font-size:13px;font-weight:700;color:#15803d;">${escapeHtml(tour.title)} · ${i + 1} of ${n}${tourState.auto ? ' · playing' : ''}</div>
-            ${(() => { const tb = tourState.pendingTab || TOUR_TAB_OF[currentPage]; const inf = TOUR_TAB_INFO[tb]; return inf ? `<span style="font-size:12px;font-weight:700;color:#854d0e;background:#fef9c3;border:1px solid #facc15;border-radius:999px;padding:3px 8px;white-space:nowrap;"><i class="fas ${inf[1]}"></i> ${inf[0]} tab</span>` : ''; })()}
-            <button type="button" onclick="tourSetMuted(!tourMuted())" title="${tourMuted() ? 'Turn the voice on' : 'Turn the voice off'}" style="width:38px;height:38px;border-radius:10px;border:1px solid #d1d5db;background:#fff;color:#374151;"><i class="fas ${tourMuted() ? 'fa-volume-mute' : 'fa-volume-up'}"></i></button>
-            <button type="button" onclick="tourEnd(false)" title="Stop the tour" style="width:38px;height:38px;border-radius:10px;border:1px solid #d1d5db;background:#fff;color:#374151;"><i class="fas fa-times"></i></button>
+            <div style="flex:1;min-width:0;font-size:13px;font-weight:700;color:#15803d;">${escapeHtml(tour.title)} · ${i + 1} of ${n}${tourState.auto ? ' · playing' : ''}</div>
+            ${peek}
+            ${ib('tourSetSlim(true)', 'fa-compress-alt', 'Shrink to a slim bar')}
+            ${ib('tourEnd(false)', 'fa-times', 'Stop the tour')}
         </div>
         <div style="height:4px;background:#e5e7eb;border-radius:4px;margin-bottom:10px;"><div style="height:4px;width:${Math.round((i + 1) / n * 100)}%;background:#22c55e;border-radius:4px;"></div></div>
+        ${chip ? `<div style="margin-bottom:6px;">${chip}</div>` : ''}
         <div style="font-size:17px;line-height:1.4;color:#111827;">${tourState.pendingTab ? '<i class="fas fa-hand-point-down" style="color:#ca8a04;margin-right:6px;"></i>' : ''}${escapeHtml(tourState.cardText || tourCurrentStep().text)}</div>
-        <div style="display:flex;gap:8px;margin-top:12px;">
-            ${i > 0 ? b('tourBack()', '<i class="fas fa-arrow-left"></i>', '#f3f4f6', '#374151', 'width:56px;') : ''}
+        <div style="display:flex;gap:8px;margin-top:12px;align-items:center;">
+            ${ib('tourSetMuted(!tourMuted())', tourMuted() ? 'fa-volume-mute' : 'fa-volume-up', tourMuted() ? 'Turn the voice on' : 'Turn the voice off', 'height:44px;width:44px;')}
+            ${i > 0 ? b('tourBack()', '<i class="fas fa-arrow-left"></i>', '#f3f4f6', '#374151', 'width:52px;') : ''}
             ${tourState.auto ? b('tourState.auto=false;clearTimeout(tourState.timer);tourDrawCard()', '<i class="fas fa-pause mr-1"></i> Pause', '#f3f4f6', '#374151', 'flex:1;') : ''}
-            ${tourState.pendingTab ? b('tourTabGo()', 'Next <i class="fas fa-arrow-right"></i>', '#16a34a', '#fff', 'flex:1;') : b('tourNext()', last ? (tourState.queue && tourState.queue.length ? 'Next tour <i class="fas fa-arrow-right"></i>' : 'Finish <i class="fas fa-check"></i>') : 'Next <i class="fas fa-arrow-right"></i>', '#16a34a', '#fff', 'flex:1;')}
-        </div>`;
+            ${nextBtn('flex:1;')}
+        </div>
+        <div style="font-size:11px;color:#6b7280;margin-top:6px;text-align:center;"><i class="fas fa-eye"></i> Hold the eye to see the whole screen</div>`;
     tourPlace();
 }
 function tourNext() { if (!tourState) return; if (tourState.pendingTab) { tourTabGo(); return; } tourState.tabDone = false; const n = TOURS[tourState.id].steps.length; if (tourState.i >= n - 1) { tourEnd(true); return; } tourState.i++; tourShowStep(); }
