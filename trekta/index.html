@@ -364,7 +364,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.937
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.939
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1479,7 +1479,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '1.937';         // change whenever you publish (also the header)
+const APP_VERSION = '1.939';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-11-06';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -4320,7 +4320,8 @@ const TOUR_SUBPAGE = { Export: 'Export & Import', Settings: 'Settings', Help: 'H
 function tourTabButton(tab) { return tourVisible(`nav .nav-btn[data-page="${tab}"]`) || tourVisible(`.nav-btn[data-page="${tab}"]`); }
 function tourTabText(page) {
     const tab = TOUR_TAB_OF[page], name = TOUR_TAB_INFO[tab][0];
-    return TOUR_SUBPAGE[page] ? `Tap ${name} at the bottom of the screen, then ${TOUR_SUBPAGE[page]}.` : `Tap ${name} at the bottom of the screen.`;
+    return TOUR_SUBPAGE[page] ? `Next, we'll go to ${TOUR_SUBPAGE[page]}. To get there yourself, you tap ${name} at the bottom of the screen, then ${TOUR_SUBPAGE[page]}.`
+                              : `Next, we'll go to ${name}. To get there yourself, you tap ${name} at the bottom of the screen.`;
 }
 function tourShowTabPhase(step) {
     const tab = TOUR_TAB_OF[step.page];
@@ -4532,26 +4533,32 @@ const TOUR_GM_PICTURE = `<svg viewBox="0 0 320 150" style="width:100%;height:aut
 TOURS.start = { title: 'Getting Started', mins: 3, icon: 'fa-flag-checkered', steps: [
     { text: "Welcome to Trekta. This short tour shows you the basics: what to tap, what it does, and why it's useful. It uses a practice map, so nothing of yours is changed. Tap Next when you're ready, or the cross to stop at any time." },
     { page: 'Home', target: () => { const b = tourTabButton('Home'); return b ? (b.closest('nav') || b.parentElement) : null; },
-      text: "Trekta has five tabs along the bottom of the screen: My Maps, Map, Places, Explore and More. Tap a tab to move to that part of the app. The tab you're on is lit up, so you always know where you are." },
+      cycle: [['My Maps', () => tourTabButton('Home')], ['Map,', () => tourTabButton('Compass')], ['Places', () => tourTabButton('Places')], ['Explore', () => tourTabButton('Explore')], ['More', () => tourTabButton('More')],
+              ['Tapping a tab', () => { const b = tourTabButton('Home'); return b ? (b.closest('nav') || b.parentElement) : null; }]],
+      text: "Trekta has five tabs along the bottom of the screen: My Maps, Map, Places, Explore and More. Tapping a tab takes you to that part of the app, and the tab you're on is lit up, so you always know where you are." },
     { page: 'Home', target: TOUR_MAPCARD,
-      text: "This is My Maps. A map holds everything about one trip, town or day out: its places, routes and photos. The map at the top is the open map, and everything you save goes into it. For this tour it's a practice map called Tour Map." },
+      text: "This is what you see when you tap My Maps at the bottom of the screen. A map holds everything about one trip, town or day out: its places, routes and photos. The map at the top is the open map, and everything you save goes into it. For this tour, it's a practice map called Tour Map." },
     { page: 'Home', target: () => document.querySelector('div[onclick^="newMapPanelOpen ?"]'),
-      text: "Tap Create New Map before a trip, give it a name, and tap Create. It becomes the open map, so your places and routes stay together. If you name it after a town, Trekta also saves that town's map so it works with no signal." },
+      text: "Before a trip, you tap Create New Map, give it a name, and tap Create. It becomes the open map, so your places and routes stay together. If you name it after a town, Trekta also saves that town's map, so it works with no internet connection." },
     { page: 'Compass', target: () => tourVisible('#place-map-container'),
-      text: "This is the Map tab. It shows the open map's places and routes, and your position as a blue dot, so you can see where everything is around you. Pinch to zoom in and out, and drag to move around." },
-    { page: 'Compass', target: () => { const b = document.querySelector('[onclick^="qlP=\'\';quickSaveFormPlace"]'); return (b && b.closest('.rounded-xl')) || tourVisible('#map-canvas-controls'); },
-      text: "To save the spot where you're standing, use Quick Log. Choose a type, such as café or viewpoint, add a name if you like, then tap Quick Save. It's the fastest way to keep a note of somewhere you want to remember or come back to." },
+      text: "This is what you see when you tap Map at the bottom of the screen. It shows the open map's places and routes, and your position as a blue dot, so you can see where everything is around you. Pinch to zoom in and out, and drag to move around." },
+    { page: 'Compass', setup: () => { quickLogMin = true; }, target: () => tourVisible('[onclick="setQuickLogMin(false)"]') || tourVisible('[onclick="setQuickLogMin(true)"]'),
+      text: "To save the spot where you're standing, you use the green Quick Log a Place bar. Tapping it opens the quick save panel. Tapping its arrow again closes the panel, so you can see more of the map." },
+    { page: 'Compass', setup: () => { quickLogMin = false; }, target: () => tourVisible('[onclick^="qlP=\'\';quickSaveFormPlace"]'),
+      text: "This is the quick save panel, now open. You choose a type, such as café or viewpoint, add a name if you like, then tap the Quick Save button. The star buttons save the place with a rating in one tap. It's the fastest way to keep a note of somewhere you'd like to remember, or to visit again." },
     { page: 'Places', target: () => document.getElementById('places-list'),
-      text: "The Places tab lists everything you've saved, newest first. Tap a place to see its details, add photos and notes, or find your way back to it." },
+      text: "This is what you see when you tap Places at the bottom of the screen. It lists everything you've saved, newest first." },
+    { page: 'Places', setup: () => { expandedPlaceIds.delete('__tp1'); }, target: () => { const c = TOUR_PC('__tp1'), i = c && c.querySelector('.fa-chevron-down, .fa-chevron-up'); return i ? (i.parentElement.closest('[onclick]') ? i : i) : c; },
+      text: "Each place has a small arrow on its right. Tapping the place, or its arrow, opens it, to show its details, photos and notes, and the way back to it. Tapping it again closes it, which keeps the list tidy." },
     { page: 'Places', target: () => tourTabButton('More'),
-      text: "That's the basics. Under More, then Guided tours, there are tours of each part of Trekta: places, the map buttons, finding your way, journeys, routes, the pocket lock, Explore, sharing, and settings. Enjoy exploring!" }
+      text: "That's the basics. Whenever you'd like more tours, tap More at the bottom of the screen, then Guided tours. Enjoy exploring!" }
 ] };
 TOURS.places = { title: 'Places in depth', mins: 4, icon: 'fa-map-marker-alt', steps: [
     { text: "This tour shows how to save places quickly, add photos, and keep useful notes about them." },
     { page: 'Compass', setup: () => { quickLogMin = false; }, target: () => tourVisible('#ql-search'),
       text: "In Quick Log, tap the search box and type part of a type's name. For example, type S T A for station. The matching types appear straight away, which is much quicker than scrolling through the whole list." },
     { page: 'Compass', target: () => { const n = document.getElementById('ql-nearby'), r = document.getElementById('ql-recent'); return (n && n.children.length && n) || (r && r.children.length && r) || tourVisible('#quick-form-type'); },
-      text: "The types you use most appear as buttons here, so you can pick them with one tap. When there's signal, Trekta also suggests what's around you, like the café you're standing in, and fills in its name for you." },
+      text: "The types you use most appear as buttons here, so you can pick them with one tap. When there's an internet connection, Trekta also suggests what's around you, like the café you're standing in, and fills in its name for you." },
     { page: 'Compass', target: () => tourVisible('#quick-form-name'),
       text: "Type a name here if you want one. If you leave it blank, Trekta names the place for you from its type and the nearest town, so you never end up with a list of places called Unnamed." },
     { page: 'Compass', target: () => document.querySelector('[onclick^="qlP=\'\';document.getElementById(\'quick-form-photo-input\')"]'),
@@ -4563,7 +4570,7 @@ TOURS.places = { title: 'Places in depth', mins: 4, icon: 'fa-map-marker-alt', s
     { page: 'Places', setup: () => { expandedPlaceIds.add('__tp1'); }, target: () => TOUR_PC('__tp1'),
       text: "Tap a place to open it. The coloured stripe down its side shows its type at a glance, so similar places are easy to spot in a long list." },
     { page: 'Places', target: () => { const b = TOUR_PC('__tp1') && TOUR_PC('__tp1').querySelector('[onclick^="setInlinePlaceStatus"]'); return b ? b.parentElement.parentElement : null; },
-      text: "Tap a status, such as Visited, Not visited or To return, and tap a star rating. Later you can filter by these, for example to find everywhere you still want to go back to." },
+      text: "Tap a status, such as Visited, Not visited or To return, and tap a star rating. Later you can filter by these, for example to find every place you still want to revisit." },
     { page: 'Places', target: () => document.getElementById('inline-notes-__tp1'),
       text: "Type notes here: opening times, who you met, what to bring next time. The box grows as you type." },
     { page: 'Places', target: () => TOUR_PC('__tp1') && TOUR_PC('__tp1').querySelector('[onclick*="inline-photo-input"]'),
@@ -4576,7 +4583,7 @@ TOURS.mapbtns = { title: 'The map buttons', mins: 3, icon: 'fa-map-marked-alt', 
     { page: 'Compass', target: () => document.getElementById('map-fs-btn'),
       text: "Tap this button to make the map fill the whole screen. It's the best way to look around, or to keep an eye on where you are on a walk or a train." },
     { page: 'Compass', target: () => document.getElementById('map-explore-btn'),
-      text: "The binoculars open Explore at the same spot. Explore lets you look anywhere, search for places, and save areas to use with no signal." },
+      text: "The binoculars open Explore at the same spot. Explore lets you look anywhere, search for places, and save areas to use with no internet connection." },
     { page: 'Compass', target: () => document.querySelector('[onclick="resetMapView(event)"]'),
       text: "Tap this to show everything: the map zooms out to fit all your places and routes on the screen. Useful when you've zoomed in and lost your bearings." },
     { page: 'Compass', target: () => document.getElementById('toggle-gps-btn'),
@@ -4595,20 +4602,20 @@ TOURS.mapbtns = { title: 'The map buttons', mins: 3, icon: 'fa-map-marked-alt', 
       text: "Back on the normal screen, Map Layers lets you choose what the map shows: routes, journeys, places, favourites and their labels. Turn things off when the map gets busy. That's the map buttons." }
 ] };
 TOURS.navigate = { title: 'Navigate & Google Maps', mins: 3, icon: 'fa-location-arrow', steps: [
-    { text: "This tour shows two ways to get back to a place you've saved: Trekta's own Navigate, which works with no signal, and Google Maps, which gives directions along roads." },
+    { text: "This tour shows two ways to get back to a place you've saved: Trekta's own Navigate, which works with no internet connection, and Google Maps, which gives directions along roads." },
     { page: 'Places', setup: () => { expandedPlaceIds.add('__tp3'); }, target: () => TOUR_PC('__tp3') && TOUR_PC('__tp3').querySelector('[data-action="navigate"]'),
       text: "Open a place on the Places tab and tap Navigate. Trekta switches to the Map tab and guides you to the place." },
     { page: 'Compass', setup: () => { tourStartNav(); }, target: () => { const b = document.getElementById('nav-bar'); return b || tourVisible('#place-map-container'); },
       text: "This bar at the top of the map shows the place's name, how far away it is, and which way to go. It updates as you walk, and tells you when you've arrived." },
     { page: 'Compass', target: () => tourVisible('#place-map-container'),
-      text: "A pink dashed line runs straight from you to the place. Walk so that you stay on the line. It works with no signal, so it's ideal across fields, on beaches and in the hills, but it doesn't know about roads, walls or rivers." },
+      text: "A pink dashed line runs straight from you to the place. Walk so that you stay on the line. It works with no internet connection, so it's ideal across fields, on beaches and in the hills, but it doesn't know about roads, walls or rivers." },
     { page: 'Compass', target: () => { const b = document.querySelector('#nav-bar button[onclick*="clearNavigationPlace"]'); return b || document.getElementById('nav-bar') || tourVisible('#place-map-container'); },
       text: "When you've finished, tap the cross on the bar to stop navigating." },
     { page: 'Places', setup: () => { try { clearNavigationPlace(); } catch (e) {} expandedPlaceIds.add('__tp3'); }, target: () => TOUR_PC('__tp3') && TOUR_PC('__tp3').querySelector('a[href*="google.com/maps"]'),
       text: "For directions along roads and paths, tap Google Maps on the place. Google Maps opens with the place marked on its map." },
     { img: TOUR_GM_PICTURE,
-      text: "In Google Maps, tap Directions, choose driving, walking or public transport, then tap Start. When you get there, come back to Trekta. Google Maps needs signal." },
-    { text: "Which should you use? Navigate for a straight line on foot, across open country, or with no signal. Google Maps for driving, or for finding the way along roads and paths. That's finding your way back." }
+      text: "In Google Maps, tap Directions, choose driving, walking or public transport, then tap Start. When you get there, come back to Trekta. Google Maps needs an internet connection." },
+    { text: "Which should you use? Navigate for a straight line on foot, across open country, or with no internet connection. Google Maps for driving, or for finding the way along roads and paths. That's finding your way back." }
 ] };
 TOURS.journeys = { title: 'Journeys', mins: 3, icon: 'fa-route', steps: [
     { text: "Journeys are saved by themselves, without you pressing anything, whenever you travel with Trekta open and your location on: walks, runs, bike rides, car and train trips, and flights. It's like a diary of where you've been." },
@@ -4653,16 +4660,16 @@ TOURS.pocket = { title: 'Pocket lock', mins: 2, icon: 'fa-lock', steps: [
     { page: 'Compass', setup: () => { try { pocketLock(true); } catch (e) {} }, target: () => document.getElementById('pocket-lock-info'),
       text: "The screen goes black, which saves battery, and ignores every touch. It shows the time, how long you've been going, and the distance, so you can check without unlocking." },
     { page: 'Compass', target: () => document.getElementById('pocket-unlock'),
-      text: "To unlock, hold your finger on the padlock for five seconds, until the green ring is complete. A brush from a pocket can't do that, so it only unlocks when you mean it to.", say: "To unlock, hold your finger on the padlock for five seconds, until the green ring is complete. A brush from a pocket can't do that, so it only unlocks when you mean it to." },
+      text: "To unlock, hold your finger on the padlock for five seconds, until the green ring is complete. A brush from a pocket can't do that, so it only unlocks when you really want it unlocked.", say: "To unlock, hold your finger on the padlock for five seconds, until the green ring is complete. A brush from a pocket can't do that, so it only unlocks when you really want it unlocked." },
     { page: 'Settings', setup: () => { try { pocketLock(false); } catch (e) {} }, target: () => TOUR_H('h3', /Pocket lock/),
       text: "In Settings you can have the pocket lock come on by itself, after thirty seconds without a touch. First a countdown appears for ten seconds, with Not now and Not this route buttons, in case you're still looking at the screen." },
     { page: 'Settings', target: () => { const c = document.querySelector('input[onchange="setPocketBuzzOn(this.checked)"]'); return c ? c.closest('label') : null; },
       text: "Tick Buzz when the countdown starts, and the phone gives one short buzz, so you notice even when you're not looking. Journeys use the pocket lock too, set in Journey settings. That's the pocket lock." }
 ] };
 TOURS.explore = { title: 'Explore & Offline', mins: 3, icon: 'fa-binoculars', steps: [
-    { text: "Explore lets you look anywhere in the world, add places from the map, and save areas so the map works with no signal." },
+    { text: "Explore lets you look anywhere in the world, add places from the map, and save areas so the map works with no internet connection." },
     { page: 'Explore', target: () => { const i = document.getElementById('explore-search-input'); return i ? i.closest('form') : null; },
-      text: "Tap the search box and type a town, a street, a postcode, a grid reference or coordinates, then tap the magnifying glass. Names in areas you've saved can be found even with no signal." },
+      text: "Tap the search box and type a town, a street, a postcode, a grid reference or coordinates, then tap the magnifying glass. Names in areas you've saved can be found even with no internet connection." },
     { page: 'Explore', target: () => document.getElementById('explore-page'),
       text: "Drag the map to put the red cross on the spot you want. The cross is where things are added, and its position is shown below." },
     { page: 'Explore', target: () => document.querySelector('[onclick^="offlineSheetOpen=false;openQlPanel"]'),
@@ -4670,11 +4677,11 @@ TOURS.explore = { title: 'Explore & Offline', mins: 3, icon: 'fa-binoculars', st
     { page: 'Explore', target: () => document.querySelector('[onclick^="if(qlPanelOpen)closeQlPanel();offlineSheetOpen=true"]'),
       text: "Tap the blue download button for offline maps." },
     { page: 'Explore', setup: () => { offlineSheetOpen = true; }, target: () => document.querySelector('[onclick="offlineSaveExploreView()"]'),
-      text: "Tap Save the area on screen before you go somewhere with poor signal. The map, street names and place names in that area then work with no signal at all." },
+      text: "Tap Save the area on screen before you go somewhere with a poor internet connection. The map, street names and place names in that area then work with no internet connection at all." },
     { page: 'Explore', target: () => { const c = document.querySelector('input[onchange="offlineSetAuto(this.checked)"]'); return c ? c.closest('label') : null; },
-      text: "With this ticked, Trekta saves the area around you by itself whenever there's signal, and a whole town when you name a new map after it." },
+      text: "With this ticked, Trekta saves the area around you by itself whenever there's an internet connection, and a whole town when you name a new map after it." },
     { page: 'Explore', target: () => document.querySelector('[onclick="offlineOpenGoogle()"]'),
-      text: "This opens Google Maps at the same spot, so you can download Google's own offline map too, for road directions with no signal. That's Explore." }
+      text: "This opens Google Maps at the same spot, so you can download Google's own offline map too, for road directions with no internet connection. That's Explore." }
 ] };
 TOURS.sharing = { title: 'Sharing & Reports', mins: 3, icon: 'fa-share-alt', steps: [
     { text: "This tour shows how to make a report of a map, keep a backup, and share maps with other people." },
@@ -4776,6 +4783,7 @@ function tourBuildLayer() {
 }
 function tourShowStep() {
     if (!tourState) return;
+    tourStopCycle();
     { const c = document.getElementById('tour-card'); if (c) c.style.opacity = '0'; }   // hidden while the page changes
     clearTimeout(tourState.timer); tourStopVoice();
     const step = tourCurrentStep();
@@ -4790,7 +4798,7 @@ function tourShowStep() {
         const t = step.target ? step.target() : null;
         tourState.el = t || null; tourState.resolve = step.target || null;   // found again if the page redraws
         if (t) t.scrollIntoView({ block: 'center', behavior: 'instant' });
-        setTimeout(() => { tourPlace(); tourDrawCard(); tourSpeak(step.say || step.text); tourArmAuto(step.say || step.text); }, 260);
+        setTimeout(() => { tourPlace(); tourDrawCard(); tourSpeak(step.say || step.text); tourStartCycle(step, step.say || step.text); tourArmAuto(step.say || step.text); }, 260);
     }, step.page ? 450 : 50);
 }
 function tourPlace() {
@@ -4891,9 +4899,29 @@ function tourSpeak(text) {
         if (tourVoice) { u.voice = tourVoice; u.lang = tourVoice.lang; } else u.lang = 'en-GB';
         u.rate = 1; u.pitch = 1;
         u.onend = () => { if (tourState && tourState.auto && tourState.speaking === u) tourState.timer = setTimeout(() => { if (tourState && tourState.pendingTab) tourTabGo(); else tourNext(); }, tourState.pendingTab ? 600 : 1200); };
+        u.onboundary = e => { if (tourState && tourState.speaking === u && typeof e.charIndex === 'number') tourCycleBoundary(e.charIndex); };
         if (tourState) tourState.speaking = u;
         speechSynthesis.speak(u);
     } catch (e) {}
+}
+/** V1.938: move the highlight along as the voice reaches each word in step.cycle (e.g. each tab in turn).
+ *  Uses the voice's own word timings where the phone gives them, otherwise an estimate. */
+function tourStopCycle() { if (tourState) { (tourState.cycleTimers || []).forEach(clearTimeout); tourState.cycleTimers = []; tourState.cycleMarks = null; } }
+function tourCycleTo(fn) { if (!tourState) return; const el = fn(); if (el) { tourState.el = el; tourState.resolve = fn; tourPlace(); } }
+function tourStartCycle(step, text) {
+    tourStopCycle(); if (!tourState || !step.cycle || tourState.pendingTab) return;
+    let from = 0;
+    const marks = step.cycle.map(([frag, fn]) => { const i = text.indexOf(frag, from); if (i >= 0) from = i + frag.length; return [i, fn]; }).filter(m => m[0] >= 0);
+    tourState.cycleMarks = marks; tourState.cycleAt = -1;
+    const secs = text.split(/\s+/).length * (tourMuted() ? 0.4 : 60 / 165);
+    marks.forEach(([i, fn], k) => tourState.cycleTimers.push(setTimeout(() => { if (tourState && tourState.cycleMarks === marks) { tourState.cycleAt = k; tourCycleTo(fn); } }, 250 + (i / text.length) * secs * 1000)));
+}
+function tourCycleBoundary(charIndex) {
+    if (!tourState || !tourState.cycleMarks) return;
+    // The phone reports word timings, so follow those exactly instead of the estimate.
+    (tourState.cycleTimers || []).forEach(clearTimeout); tourState.cycleTimers = [];
+    let k = -1; tourState.cycleMarks.forEach(([i], j) => { if (i <= charIndex) k = j; });
+    if (k >= 0 && k !== tourState.cycleAt) { tourState.cycleAt = k; tourCycleTo(tourState.cycleMarks[k][1]); }
 }
 /** Play all: move on after the voice has finished, or after reading time when the voice is off. */
 function tourArmAuto(text) {
@@ -4923,7 +4951,7 @@ function renderToursPage() {
         <label class="flex items-center gap-3 bg-white rounded-xl border border-gray-100 p-4 shadow">
             <input type="checkbox" class="h-5 w-5" ${tourMuted() ? '' : 'checked'} onchange="tourSetMuted(!this.checked)">
             <span><span class="font-semibold text-gray-800">Read the tours aloud</span>
-                <span class="block text-sm text-gray-600">Uses your phone's own voice, so it works with no signal.${'speechSynthesis' in window ? '' : ' This browser has no voice, so the captions are shown on their own.'}</span></span></label>
+                <span class="block text-sm text-gray-600">Uses your phone's own voice, so it works with no internet connection.${'speechSynthesis' in window ? '' : ' This browser has no voice, so the captions are shown on their own.'}</span></span></label>
     </div>`;
 }
 function tourWelcomeHtml() {
