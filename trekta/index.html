@@ -261,7 +261,11 @@ return maplibregl$1;
   .ql-none { font-size: 12px; color: #6b7280; }
   /* V1.914: editable text boxes grow with their text instead of showing a drag handle */
   textarea:not([readonly]) { resize: none; overflow-y: hidden; }
-  textarea[readonly] { resize: none; overflow-y: auto; }   /* V1.927: export logs etc. stay one fixed size and scroll */
+  textarea[readonly] { resize: none; overflow-y: auto; }
+  /* bold colours: grey help text in panels drawn by the newer features */
+  html.hc #active-maps-list [style*="color:#6b7280"], html.hc #active-surveys-list [style*="color:#6b7280"], html.hc #tour-card [style*="color:#6b7280"], html.hc .ql-sheet [style*="color:#6b7280"] { color: #000 !important; }
+
+  .ql-star { white-space: nowrap; overflow: hidden; font-size: 16px !important; letter-spacing: 0 !important; padding-left: 0 !important; padding-right: 0 !important; }   /* V1.927: export logs etc. stay one fixed size and scroll */
   html.hc body, html.hc button, html.hc input, html.hc select, html.hc textarea, html.hc label { font-weight: 600; }
   html.hc .font-normal, html.hc .font-medium { font-weight: 600 !important; }
 
@@ -340,7 +344,11 @@ return maplibregl$1;
 </style>
 <script>
   // Apply Sunlight mode before the page draws, so there is no flash of the normal colours
-  try { if (localStorage.getItem('trekta_high_contrast') === '1') document.documentElement.classList.add('hc'); } catch (e) {}
+  // Bold, high-contrast colours are the standard look: switched on once for everyone, then changed only in Settings
+  try {
+      if (localStorage.getItem('trekta_hc_standard_v1') !== '1') { localStorage.setItem('trekta_high_contrast', '1'); localStorage.setItem('trekta_hc_standard_v1', '1'); }
+      if (localStorage.getItem('trekta_high_contrast') !== '0') document.documentElement.classList.add('hc');
+  } catch (e) { document.documentElement.classList.add('hc'); }
 </script>
 </head>
 <body class="min-h-screen">
@@ -356,14 +364,8 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.935
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.937
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
-
-                <button id="hc-toggle-btn" type="button" onclick="toggleHighContrast()"
-                        class="ml-auto px-3 py-2 rounded-full border-2 border-gray-300 bg-white text-gray-800 font-bold text-sm flex items-center gap-2"
-                        title="High contrast for bright sunlight" aria-pressed="false">
-                    <i class="fas fa-sun"></i><span>Sunlight</span>
-                </button>
 
                 <div class="hidden sm:flex space-x-2">
                     <button class="nav-btn p-2 rounded-full text-gray-500 hover:text-primary transition duration-150" data-page="Home" title="My Maps">
@@ -1477,7 +1479,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '1.935';         // change whenever you publish (also the header)
+const APP_VERSION = '1.937';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-11-06';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -2653,7 +2655,6 @@ function renderFsControls() {
             ${rec ? `<span class="fs-ctl h-12 px-3 rounded-xl text-sm font-bold flex items-center gap-2"><i class="fas fa-circle text-red-600"></i>Recording</span>` : ''}
         </div>
         <div style="position:fixed;right:8px;top:calc(8px + env(safe-area-inset-top));z-index:47;" class="flex flex-col gap-2">
-            ${btn('toggleHighContrast()', '<i class="fas fa-sun"></i>', 'Sunlight mode')}
             ${btn('fsCentreOnMe()', '<i class="fas fa-location-arrow"></i>', 'Centre on me')}
             ${btn('fsFitAll()', '<i class="fas fa-expand-arrows-alt"></i>', 'Show everything')}
             ${btn('exploreFromMap()', '<i class="fas fa-binoculars"></i>', 'Explore from here')}
@@ -3194,7 +3195,7 @@ async function journeyStorePut(url, obj) { try { const c = await caches.open(OFF
 async function journeyStoreGet(url) { try { const c = await caches.open(OFFLINE_CACHE); const r = await c.match(url); return r ? await r.json() : null; } catch (e) { return null; } }
 async function journeyStoreDel(url) { try { const c = await caches.open(OFFLINE_CACHE); await c.delete(url); } catch (e) {} }
 let journeysSaveTimer = null;
-function journeysSave() { clearTimeout(journeysSaveTimer); journeysSaveTimer = setTimeout(() => journeyStorePut(JOURNEY_STORE, journeys), 300); }
+function journeysSave() { clearTimeout(journeysSaveTimer); journeysSaveTimer = setTimeout(() => journeyStorePut(JOURNEY_STORE, journeys.filter(j => !String(j.id).startsWith('__tj'))), 300); }   // practice journeys are never saved
 async function journeysLoad() {
     const arr = await journeyStoreGet(JOURNEY_STORE);
     if (Array.isArray(arr)) journeys = arr.concat(journeys.filter(j => !arr.some(a => a.id === j.id)));
@@ -4304,7 +4305,7 @@ function getNavTabForPage(page) {
 // =====================================================================
 let tourState = null;      // { id, i, auto, queue, prevOpenId, timer }
 function tourMuted() { try { return localStorage.getItem('trekta_tour_mute') === '1'; } catch (e) { return false; } }
-function tourSetMuted(on) { try { localStorage.setItem('trekta_tour_mute', on ? '1' : '0'); } catch (e) {} if (on) tourStopVoice(); else if (tourState) tourSpeak(tourCurrentStep().text); tourDrawCard(); }
+function tourSetMuted(on) { try { localStorage.setItem('trekta_tour_mute', on ? '1' : '0'); } catch (e) {} if (on) tourStopVoice(); else if (tourState) tourSpeak(tourState.cardText || tourCurrentStep().say || tourCurrentStep().text); tourDrawCard(); }
 function tourDone() { try { return JSON.parse(localStorage.getItem('trekta_tours_done') || '[]') || []; } catch (e) { return []; } }
 function tourMarkDone(id) { const d = tourDone(); if (!d.includes(id)) { d.push(id); try { localStorage.setItem('trekta_tours_done', JSON.stringify(d)); } catch (e) {} } }
 function tourVisible(sel) { return [...document.querySelectorAll(sel)].find(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; }) || null; }
@@ -4469,10 +4470,10 @@ TOURS.sharing = { title: 'Sharing & Reports', mins: 2, icon: 'fa-share-alt', ste
 ] };
 TOURS.yours = { title: 'Make it yours', mins: 2, icon: 'fa-sliders-h', steps: [
     { text: "This last tour shows how to make Trekta suit you." },
-    { page: 'Home', target: () => document.getElementById('hc-toggle-btn'),
-      text: "Tap Sunlight at the top of any screen for bold, high-contrast colours that are easier to read outdoors in bright light." },
+    { page: 'Settings', target: () => document.getElementById('settings-hc-card'),
+      text: "Trekta uses bold, high-contrast colours, which are easier to read, especially outdoors. If you'd prefer softer colours, untick this box in Settings." },
     { page: 'Settings', target: () => TOUR_H('h3', /Your Profile/),
-      text: "In Settings, add your name. It goes on your reports and on maps you share." },
+      text: "Add your name here. It goes on your reports and on maps you share." },
     { page: 'Settings', target: () => TOUR_H('h3', /Pocket lock/),
       text: "Choose whether the pocket lock comes on by itself, and whether the phone buzzes before it does." },
     { page: 'Settings', target: () => TOUR_H('h3', /Route Types/),
@@ -4484,6 +4485,227 @@ TOURS.yours = { title: 'Make it yours', mins: 2, icon: 'fa-sliders-h', steps: [
 ] };
 TOUR_ORDER.push('explore', 'sharing', 'yours');
 TOUR_COMING.splice(0, TOUR_COMING.length);
+
+// =====================================================================
+// V1.937: the tours rewritten - each step says what to press, what it does and why you'd want it.
+// Ten shorter tours. "Record" is avoided: phone voices say it wrongly.
+// =====================================================================
+function tourAddPracticeJourneys() {
+    const c = (typeof currentUserCoords !== 'undefined' && currentUserCoords) || (typeof lastKnownMapCoords !== 'undefined' && lastKnownMapCoords) || { lat: 51.5079, lon: -0.1281 };
+    const day = Date.now() - 86400000, k = 1 / (111320 * Math.cos(c.lat * Math.PI / 180));
+    const line = (t0, mins, dn, de) => { const p = []; for (let i = 0; i <= 12; i++) p.push([t0 + i * mins * 5000, +(c.lat + i * dn / 111132).toFixed(6), +(c.lon + i * de * k).toFixed(6)]); return p; };
+    const mk = (id, mode, pts, extra) => Object.assign({ id: '__tj' + id, src: 'auto', mode, pts, start: pts[0][0], end: pts[pts.length - 1][0], km: +(jLength(pts) / 1000).toFixed(1), from: 'Home', to: 'Town', added: Date.now(), kept: false }, extra || {});
+    const list = [mk(1, 'Walk', line(day, 25, 120, 60)), mk(2, 'Car or train', line(day - 7200000, 40, 1500, 900), { trip: '__tt', part: 1, parts: 2 }), mk(3, 'Walk', line(day - 7200000 + 2400000, 12, 60, 30), { trip: '__tt', part: 2, parts: 2 })];
+    list.forEach(j => { j.name = journeyName(j); });
+    journeys = list.concat(journeys).sort((a, b) => b.start - a.start);
+    refreshJourneyLayers();
+}
+function tourCleanUp(st) {
+    journeys = journeys.filter(j => !String(j.id).startsWith('__tj')); try { refreshJourneyLayers(); } catch (e) {}
+    try { if (pocketLocked) pocketLock(false); } catch (e) {}
+    try { if (isMapFullscreen) exitMapFullscreen(); } catch (e) {}
+    try { if (navigationPlaceId && String(navigationPlaceId).startsWith('__tp')) clearNavigationPlace(); } catch (e) {}
+    if (st && st.fakePos) { currentUserCoords = null; smoothedUserCoords = null; }
+}
+/** Navigate to a practice place. With no GPS (indoors, say) a pretend position is used, just for the tour. */
+function tourStartNav() {
+    const m = maps.find(x => x.id === '__tour'), p = m && m.targets.find(t => t.id === '__tp3'); if (!p) return;
+    if (!currentUserCoords) {
+        const c = parseLatLonStr(m.targets[0].coordinates);
+        currentUserCoords = { lat: c.lat - 0.0012, lon: c.lon - 0.0008 }; smoothedUserCoords = currentUserCoords; tourState.fakePos = true;
+    }
+    startNavigationTo(p, m);
+}
+const TOUR_MAPCARD = () => { const b = document.querySelector('[onclick="toggleMapCard(\'__tour\')"]'); return b ? b.closest('.rounded-xl') : null; };
+const TOUR_GM_PICTURE = `<svg viewBox="0 0 320 150" style="width:100%;height:auto;display:block;border-radius:12px;border:2px solid #d1d5db;background:#eef2f7;" role="img" aria-label="A drawing of a phone map app showing directions">
+    <rect x="0" y="0" width="320" height="150" fill="#eef2f7"/>
+    <path d="M0 110 L90 95 L150 120 L230 70 L320 85" stroke="#fff" stroke-width="14" fill="none"/>
+    <path d="M60 0 L80 150" stroke="#fff" stroke-width="10"/><path d="M250 0 L235 150" stroke="#fff" stroke-width="10"/>
+    <rect x="190" y="20" width="60" height="40" fill="#d9f2d9"/><rect x="20" y="20" width="35" height="55" fill="#d9f2d9"/>
+    <path d="M70 128 C110 100, 150 115, 175 95 S 215 60, 232 58" stroke="#2563eb" stroke-width="6" fill="none" stroke-linecap="round"/>
+    <circle cx="70" cy="128" r="7" fill="#2563eb" stroke="#fff" stroke-width="3"/>
+    <path d="M232 58 c-9 -12 -9 -24 0 -30 c9 6 9 18 0 30z" fill="#dc2626" transform="translate(0,-2)"/><circle cx="232" cy="36" r="4" fill="#fff"/>
+    <rect x="10" y="8" width="128" height="26" rx="13" fill="#fff" stroke="#9ca3af"/><text x="22" y="26" font-size="13" font-family="Arial" fill="#111">Your place</text>
+    <rect x="200" y="110" width="110" height="30" rx="15" fill="#1d4ed8"/><text x="223" y="130" font-size="14" font-family="Arial" font-weight="bold" fill="#fff">Directions</text>
+</svg><div style="font-size:12px;color:#6b7280;margin-top:4px;text-align:center;">A drawing, not the real app: Google Maps looks a little different.</div>`;
+
+TOURS.start = { title: 'Getting Started', mins: 3, icon: 'fa-flag-checkered', steps: [
+    { text: "Welcome to Trekta. This short tour shows you the basics: what to tap, what it does, and why it's useful. It uses a practice map, so nothing of yours is changed. Tap Next when you're ready, or the cross to stop at any time." },
+    { page: 'Home', target: () => { const b = tourTabButton('Home'); return b ? (b.closest('nav') || b.parentElement) : null; },
+      text: "Trekta has five tabs along the bottom of the screen: My Maps, Map, Places, Explore and More. Tap a tab to move to that part of the app. The tab you're on is lit up, so you always know where you are." },
+    { page: 'Home', target: TOUR_MAPCARD,
+      text: "This is My Maps. A map holds everything about one trip, town or day out: its places, routes and photos. The map at the top is the open map, and everything you save goes into it. For this tour it's a practice map called Tour Map." },
+    { page: 'Home', target: () => document.querySelector('div[onclick^="newMapPanelOpen ?"]'),
+      text: "Tap Create New Map before a trip, give it a name, and tap Create. It becomes the open map, so your places and routes stay together. If you name it after a town, Trekta also saves that town's map so it works with no signal." },
+    { page: 'Compass', target: () => tourVisible('#place-map-container'),
+      text: "This is the Map tab. It shows the open map's places and routes, and your position as a blue dot, so you can see where everything is around you. Pinch to zoom in and out, and drag to move around." },
+    { page: 'Compass', target: () => { const b = document.querySelector('[onclick^="qlP=\'\';quickSaveFormPlace"]'); return (b && b.closest('.rounded-xl')) || tourVisible('#map-canvas-controls'); },
+      text: "To save the spot where you're standing, use Quick Log. Choose a type, such as café or viewpoint, add a name if you like, then tap Quick Save. It's the fastest way to keep a note of somewhere you want to remember or come back to." },
+    { page: 'Places', target: () => document.getElementById('places-list'),
+      text: "The Places tab lists everything you've saved, newest first. Tap a place to see its details, add photos and notes, or find your way back to it." },
+    { page: 'Places', target: () => tourTabButton('More'),
+      text: "That's the basics. Under More, then Guided tours, there are tours of each part of Trekta: places, the map buttons, finding your way, journeys, routes, the pocket lock, Explore, sharing, and settings. Enjoy exploring!" }
+] };
+TOURS.places = { title: 'Places in depth', mins: 4, icon: 'fa-map-marker-alt', steps: [
+    { text: "This tour shows how to save places quickly, add photos, and keep useful notes about them." },
+    { page: 'Compass', setup: () => { quickLogMin = false; }, target: () => tourVisible('#ql-search'),
+      text: "In Quick Log, tap the search box and type part of a type's name. For example, type S T A for station. The matching types appear straight away, which is much quicker than scrolling through the whole list." },
+    { page: 'Compass', target: () => { const n = document.getElementById('ql-nearby'), r = document.getElementById('ql-recent'); return (n && n.children.length && n) || (r && r.children.length && r) || tourVisible('#quick-form-type'); },
+      text: "The types you use most appear as buttons here, so you can pick them with one tap. When there's signal, Trekta also suggests what's around you, like the café you're standing in, and fills in its name for you." },
+    { page: 'Compass', target: () => tourVisible('#quick-form-name'),
+      text: "Type a name here if you want one. If you leave it blank, Trekta names the place for you from its type and the nearest town, so you never end up with a list of places called Unnamed." },
+    { page: 'Compass', target: () => document.querySelector('[onclick^="qlP=\'\';document.getElementById(\'quick-form-photo-input\')"]'),
+      text: "Tap Photo to take a picture first, then tap Quick Save. The photo is kept with the place, so later you can see exactly what it was." },
+    { page: 'Compass', target: () => { const g = [...document.querySelectorAll('#map-canvas-controls .grid-cols-5')]; return g.length ? g[0].parentElement : null; },
+      text: "These buttons save the place and give it a rating at the same time. Tap 1 to 5 stars for a quick save with a rating. The camera buttons take a photo first, then save it with the rating. Handy when you only have a moment." },
+    { page: 'Places', setup: () => { placesFilterExpanded = true; }, target: () => { const b = document.querySelector('[onclick="placeSortMode=\'date\';render()"]'); return b ? b.parentElement : null; },
+      text: "On the Places tab, the newest places come first. Open Search and Filter to sort them by type instead, or to show only some, such as places you still want to visit." },
+    { page: 'Places', setup: () => { expandedPlaceIds.add('__tp1'); }, target: () => TOUR_PC('__tp1'),
+      text: "Tap a place to open it. The coloured stripe down its side shows its type at a glance, so similar places are easy to spot in a long list." },
+    { page: 'Places', target: () => { const b = TOUR_PC('__tp1') && TOUR_PC('__tp1').querySelector('[onclick^="setInlinePlaceStatus"]'); return b ? b.parentElement.parentElement : null; },
+      text: "Tap a status, such as Visited, Not visited or To return, and tap a star rating. Later you can filter by these, for example to find everywhere you still want to go back to." },
+    { page: 'Places', target: () => document.getElementById('inline-notes-__tp1'),
+      text: "Type notes here: opening times, who you met, what to bring next time. The box grows as you type." },
+    { page: 'Places', target: () => TOUR_PC('__tp1') && TOUR_PC('__tp1').querySelector('[onclick*="inline-photo-input"]'),
+      text: "Tap Add Photo to add more pictures at any time. Tap a photo to see it full size." },
+    { page: 'Places', target: () => TOUR_PC('__tp1') && TOUR_PC('__tp1').querySelector('[onclick^="openInlinePlaceQr"]'),
+      text: "Tap Show QR and a friend can scan it with their phone to add this place straight into their own Trekta. That's places covered." }
+] };
+TOURS.mapbtns = { title: 'The map buttons', mins: 3, icon: 'fa-map-marked-alt', steps: [
+    { text: "This tour explains the buttons on the map itself, down its right-hand side, and the buttons you get when the map fills the screen." },
+    { page: 'Compass', target: () => document.getElementById('map-fs-btn'),
+      text: "Tap this button to make the map fill the whole screen. It's the best way to look around, or to keep an eye on where you are on a walk or a train." },
+    { page: 'Compass', target: () => document.getElementById('map-explore-btn'),
+      text: "The binoculars open Explore at the same spot. Explore lets you look anywhere, search for places, and save areas to use with no signal." },
+    { page: 'Compass', target: () => document.querySelector('[onclick="resetMapView(event)"]'),
+      text: "Tap this to show everything: the map zooms out to fit all your places and routes on the screen. Useful when you've zoomed in and lost your bearings." },
+    { page: 'Compass', target: () => document.getElementById('toggle-gps-btn'),
+      text: "The arrow shows or hides your position, the blue dot. When it's dark, your position is shown and the map can centre on you." },
+    { page: 'Compass', target: () => tourVisible('button[onclick="toggleMapLock()"]'),
+      text: "The padlock locks the map, so it can't be moved or zoomed by accident, for example when the phone is in a pocket or bag. Tap it again to unlock." },
+    { page: 'Compass', setup: () => { try { if (!isMapFullscreen) enterMapFullscreen(); } catch (e) {} }, target: () => tourVisible('[onclick="exitMapFullscreen()"]'),
+      text: "This is the full-screen map. The button in the top-left corner takes you back to the normal screen." },
+    { page: 'Compass', target: () => tourVisible('[onclick="fsCentreOnMe()"]'),
+      text: "Centre on me moves the map to where you are." },
+    { page: 'Compass', target: () => tourVisible('[onclick="fsFitAll()"]'),
+      text: "Show everything fits all your places and routes on the screen." },
+    { page: 'Compass', target: () => tourVisible('[onclick="openQlPanel(\'fs-\')"]'),
+      text: "Quick Log a Place Here opens the Quick Log panel, so you can save a place without leaving the full-screen map. It closes again once the place is saved." },
+    { page: 'Compass', setup: () => { try { if (isMapFullscreen) exitMapFullscreen(); } catch (e) {} }, target: () => document.getElementById('map-layers-details'),
+      text: "Back on the normal screen, Map Layers lets you choose what the map shows: routes, journeys, places, favourites and their labels. Turn things off when the map gets busy. That's the map buttons." }
+] };
+TOURS.navigate = { title: 'Navigate & Google Maps', mins: 3, icon: 'fa-location-arrow', steps: [
+    { text: "This tour shows two ways to get back to a place you've saved: Trekta's own Navigate, which works with no signal, and Google Maps, which gives directions along roads." },
+    { page: 'Places', setup: () => { expandedPlaceIds.add('__tp3'); }, target: () => TOUR_PC('__tp3') && TOUR_PC('__tp3').querySelector('[data-action="navigate"]'),
+      text: "Open a place on the Places tab and tap Navigate. Trekta switches to the Map tab and guides you to the place." },
+    { page: 'Compass', setup: () => { tourStartNav(); }, target: () => { const b = document.getElementById('nav-bar'); return b || tourVisible('#place-map-container'); },
+      text: "This bar at the top of the map shows the place's name, how far away it is, and which way to go. It updates as you walk, and tells you when you've arrived." },
+    { page: 'Compass', target: () => tourVisible('#place-map-container'),
+      text: "A pink dashed line runs straight from you to the place. Walk so that you stay on the line. It works with no signal, so it's ideal across fields, on beaches and in the hills, but it doesn't know about roads, walls or rivers." },
+    { page: 'Compass', target: () => { const b = document.querySelector('#nav-bar button[onclick*="clearNavigationPlace"]'); return b || document.getElementById('nav-bar') || tourVisible('#place-map-container'); },
+      text: "When you've finished, tap the cross on the bar to stop navigating." },
+    { page: 'Places', setup: () => { try { clearNavigationPlace(); } catch (e) {} expandedPlaceIds.add('__tp3'); }, target: () => TOUR_PC('__tp3') && TOUR_PC('__tp3').querySelector('a[href*="google.com/maps"]'),
+      text: "For directions along roads and paths, tap Google Maps on the place. Google Maps opens with the place marked on its map." },
+    { img: TOUR_GM_PICTURE,
+      text: "In Google Maps, tap Directions, choose driving, walking or public transport, then tap Start. When you get there, come back to Trekta. Google Maps needs signal." },
+    { text: "Which should you use? Navigate for a straight line on foot, across open country, or with no signal. Google Maps for driving, or for finding the way along roads and paths. That's finding your way back." }
+] };
+TOURS.journeys = { title: 'Journeys', mins: 3, icon: 'fa-route', steps: [
+    { text: "Journeys are saved by themselves, without you pressing anything, whenever you travel with Trekta open and your location on: walks, runs, bike rides, car and train trips, and flights. It's like a diary of where you've been." },
+    { page: 'Home', setup: () => { journeysPanelOpen = true; }, target: () => { const h = [...document.querySelectorAll('h3')].find(x => /Journeys/.test(x.textContent)); return h ? h.closest('.rounded-xl') : null; },
+      text: "They're kept in the Journeys card on My Maps, separate from your maps, so they never clutter them. Tap the card to open or close it." },
+    { page: 'Home', target: () => { const s = document.querySelector('select[onchange^="journeySetMode(\'__tj1\'"]'); return s ? s.closest('.py-2') : null; },
+      text: "Each journey has a name with its type, date, times and the towns at each end, plus its distance and how long it took. Trekta works out the type from your speed." },
+    { page: 'Home', target: () => document.querySelector('select[onchange^="journeySetMode(\'__tj2\'"]'),
+      text: "If Trekta gets the type wrong, for example it can't tell a car from a slow train, tap this box and pick the right one. The colour and name change to match." },
+    { page: 'Home', target: () => { const s = document.querySelector('select[onchange^="journeySetMode(\'__tj2\'"]'); return s ? s.closest('.py-2') : null; },
+      text: "A trip like walk, then train, is split into parts, shown as part 1 of 2, part 2 of 2, so each part has the right type." },
+    { page: 'Home', target: () => document.querySelector('[onclick="journeyShow(\'__tj1\')"]'),
+      text: "Tap Show to see the journey on a map. Tap Add to this map to copy it into your open map as a route, for example to keep a walk with that trip's places." },
+    { page: 'Home', target: () => document.querySelector('[onclick="journeyToggleKeep(\'__tj1\')"]'),
+      text: "Tap the pin to keep a journey for ever. Journeys you don't pin are tidied away after a while, so the list doesn't grow too long." },
+    { page: 'Home', target: () => { const s = [...document.querySelectorAll('summary')].find(x => /Journey settings/.test(x.textContent)); if (s && s.parentElement) s.parentElement.open = true; return s ? s.parentElement : null; },
+      text: "Journey settings let you switch automatic journeys on or off, and choose how long each kind is kept: for example walks for a month, and flights for ever." },
+    { page: 'Home', target: () => { const i = document.querySelector('input[onchange="journeysImportFile(this)"]'); return i ? i.closest('.rounded-lg') : null; },
+      text: "Import Google Timeline brings in your past trips from Google's location history, so years of journeys can appear here too. That's journeys." }
+] };
+TOURS.routes = { title: 'Routes', mins: 3, icon: 'fa-draw-polygon', steps: [
+    { text: "A route is a path you choose to save yourself, such as a walk you want to keep with a map, or a path to follow again. Unlike journeys, you start and stop routes yourself." },
+    { page: 'Compass', setup: () => { mapRoutingExpanded = true; }, target: () => document.getElementById('inline-route-name'),
+      text: "Open Routing Controls on the Map tab. Type a name for the route, such as Coast walk, and choose its type and colour, so it's easy to find later." },
+    { page: 'Compass', target: () => document.getElementById('start-route-btn'),
+      text: "Tap Start Routing when you set off. Trekta saves where you go, as a line on the map, until you tap Stop. GPS jumps, like in tunnels, are left out as it goes." },
+    { page: 'Compass', target: () => tourVisible('#place-map-container'),
+      text: "Your route is drawn on the map in its colour as you move, so you can see the way you've come." },
+    { page: 'Compass', setup: () => { routesPanelExpanded = true; }, target: () => { const b = document.querySelector('[onclick="tidyRoute(\'__tr1\')"]'); return b ? (b.closest('.border-b') || b.parentElement.parentElement) : null; },
+      text: "Every route is listed under the map. Tick or untick it to show or hide it on the map." },
+    { page: 'Compass', target: () => document.querySelector('[onclick="startFollowingRoute(\'__tr1\')"]'),
+      text: "Tap Follow to walk the route again. It's drawn thick and orange, and Trekta tells you if you wander off it." },
+    { page: 'Compass', target: () => document.querySelector('[onclick="tidyRoute(\'__tr1\')"]'),
+      text: "Tap Tidy to take out any GPS jumps afterwards. Gaps are shown as dashed lines. If you don't like the result, tap Undo tidy." },
+    { page: 'Compass', target: () => { const t = document.querySelector('[onclick="tidyRoute(\'__tr1\')"]'); const r = t && (t.closest('.border-b') || t.parentElement.parentElement); return r ? (r.querySelector('button[onclick*="Route"][title*="dit"]') || r.querySelector('.fa-pen') && r.querySelector('.fa-pen').closest('button') || r) : null; },
+      text: "The pencil lets you rename a route, change its colour or type, and the bin deletes it. That's routes." }
+] };
+TOURS.pocket = { title: 'Pocket lock', mins: 2, icon: 'fa-lock', steps: [
+    { text: "Pocket lock stops your phone pressing buttons by itself in a pocket or bag, while Trekta keeps saving your route or journey. It also keeps the screen awake, so the phone can't pause Trekta." },
+    { page: 'Compass', setup: () => { mapRoutingExpanded = true; }, target: () => { const b = document.querySelector('div[onclick="toggleMapRouting()"]'); return b ? b.parentElement : null; },
+      text: "While a route is being saved, a Pocket lock button appears under Stop Routing. Tap it before you put the phone away." },
+    { page: 'Compass', setup: () => { try { pocketLock(true); } catch (e) {} }, target: () => document.getElementById('pocket-lock-info'),
+      text: "The screen goes black, which saves battery, and ignores every touch. It shows the time, how long you've been going, and the distance, so you can check without unlocking." },
+    { page: 'Compass', target: () => document.getElementById('pocket-unlock'),
+      text: "To unlock, hold your finger on the padlock for five seconds, until the green ring is complete. A brush from a pocket can't do that, so it only unlocks when you mean it to.", say: "To unlock, hold your finger on the padlock for five seconds, until the green ring is complete. A brush from a pocket can't do that, so it only unlocks when you mean it to." },
+    { page: 'Settings', setup: () => { try { pocketLock(false); } catch (e) {} }, target: () => TOUR_H('h3', /Pocket lock/),
+      text: "In Settings you can have the pocket lock come on by itself, after thirty seconds without a touch. First a countdown appears for ten seconds, with Not now and Not this route buttons, in case you're still looking at the screen." },
+    { page: 'Settings', target: () => { const c = document.querySelector('input[onchange="setPocketBuzzOn(this.checked)"]'); return c ? c.closest('label') : null; },
+      text: "Tick Buzz when the countdown starts, and the phone gives one short buzz, so you notice even when you're not looking. Journeys use the pocket lock too, set in Journey settings. That's the pocket lock." }
+] };
+TOURS.explore = { title: 'Explore & Offline', mins: 3, icon: 'fa-binoculars', steps: [
+    { text: "Explore lets you look anywhere in the world, add places from the map, and save areas so the map works with no signal." },
+    { page: 'Explore', target: () => { const i = document.getElementById('explore-search-input'); return i ? i.closest('form') : null; },
+      text: "Tap the search box and type a town, a street, a postcode, a grid reference or coordinates, then tap the magnifying glass. Names in areas you've saved can be found even with no signal." },
+    { page: 'Explore', target: () => document.getElementById('explore-page'),
+      text: "Drag the map to put the red cross on the spot you want. The cross is where things are added, and its position is shown below." },
+    { page: 'Explore', target: () => document.querySelector('[onclick^="offlineSheetOpen=false;openQlPanel"]'),
+      text: "Tap Add Place Here to save the spot under the cross into your open map. It's how you add somewhere you've read about, before you go." },
+    { page: 'Explore', target: () => document.querySelector('[onclick^="if(qlPanelOpen)closeQlPanel();offlineSheetOpen=true"]'),
+      text: "Tap the blue download button for offline maps." },
+    { page: 'Explore', setup: () => { offlineSheetOpen = true; }, target: () => document.querySelector('[onclick="offlineSaveExploreView()"]'),
+      text: "Tap Save the area on screen before you go somewhere with poor signal. The map, street names and place names in that area then work with no signal at all." },
+    { page: 'Explore', target: () => { const c = document.querySelector('input[onchange="offlineSetAuto(this.checked)"]'); return c ? c.closest('label') : null; },
+      text: "With this ticked, Trekta saves the area around you by itself whenever there's signal, and a whole town when you name a new map after it." },
+    { page: 'Explore', target: () => document.querySelector('[onclick="offlineOpenGoogle()"]'),
+      text: "This opens Google Maps at the same spot, so you can download Google's own offline map too, for road directions with no signal. That's Explore." }
+] };
+TOURS.sharing = { title: 'Sharing & Reports', mins: 3, icon: 'fa-share-alt', steps: [
+    { text: "This tour shows how to make a report of a map, keep a backup, and share maps with other people." },
+    { page: 'Export', target: () => TOUR_H('h4', /Map Report \(PDF\)/),
+      text: "Tap Export Map Report to make a PDF of your open map: a summary, maps with your places numbered, the list of places with their photos, your routes, and your favourites. Good for printing, or for sending to someone after a trip." },
+    { page: 'Export', target: () => TOUR_H('h4', /Export Open Map \(ZIP\)/),
+      text: "Export as ZIP saves everything about the map, photos included, in one file. Keep it on a computer or in cloud storage as a backup, or open it in Trekta on another phone." },
+    { page: 'Export', target: () => TOUR_H('h4', /Export Photo Gallery/),
+      text: "Export Photo Gallery downloads all the map's photos in one go, to keep or to share." },
+    { page: 'Export', target: () => TOUR_H('h4', /Export Open Map as GPX/),
+      text: "GPX saves your places and routes in a format that other mapping apps and GPS devices understand.", say: "G P X saves your places and routes in a format that other mapping apps and G P S devices understand." },
+    { page: 'Export', target: () => TOUR_H('h4', /Import Map \(ZIP or JSON\)/),
+      text: "Import brings a map back in from a ZIP file, for example on a new phone. Further down, Import GPX brings in routes from other apps.", say: "Import brings a map back in from a zip file, for example on a new phone. Further down, Import G P X brings in routes from other apps." },
+    { page: 'Home', setup: () => { expandedMapIds.add('__tour'); }, target: () => document.querySelector('[onclick="shareMapAsZip()"]'),
+      text: "On My Maps, Share Map as ZIP sends a map to a friend by WhatsApp, email or any other app, and they open it in their own Trekta. That's sharing.", say: "On My Maps, Share Map as zip sends a map to a friend by WhatsApp, email or any other app, and they open it in their own Trekta. That's sharing." }
+] };
+TOURS.yours = { title: 'Make it yours', mins: 2, icon: 'fa-sliders-h', steps: [
+    { text: "This last tour shows how to make Trekta suit you, in Settings." },
+    { page: 'Settings', target: () => document.getElementById('settings-hc-card'),
+      text: "Trekta uses bold, high-contrast colours, which are easier to read, especially outdoors. If you'd prefer softer colours, untick this box." },
+    { page: 'Settings', target: () => TOUR_H('h3', /Your Profile/),
+      text: "Tap Edit Profile and add your name. It goes on your reports, your photos and maps you share, so people know they're yours." },
+    { page: 'Settings', target: () => TOUR_H('h3', /Route Types/),
+      text: "Choose a colour for each type of route, so footpaths, cycleways and railways look different on the map." },
+    { page: 'Settings', target: () => TOUR_H('h3', /Backups/),
+      text: "Tick Back up automatically, and Trekta saves a backup each time you close a map that has changed, so nothing is lost if anything happens to your phone." },
+    { page: 'Settings', target: () => tourTabButton('More'),
+      text: "That's the end of the tours. You can watch any of them again from More, then Guided tours. Enjoy Trekta!" }
+] };
+TOUR_ORDER.length = 0;
+TOUR_ORDER.push('start', 'places', 'mapbtns', 'navigate', 'journeys', 'routes', 'pocket', 'explore', 'sharing', 'yours');
 
 function tourCurrentStep() { const t = TOURS[tourState.id]; return t.steps[tourState.i]; }
 // --- the practice map ---
@@ -4505,6 +4727,7 @@ function tourStart(id, auto, queue) {
     const prevOpen = maps.find(m => m.status === 'Open');
     if (prevOpen) prevOpen.status = 'Active';
     maps.push(tourMakePracticeMap());
+    tourAddPracticeJourneys();
     tourState = { id, i: 0, auto: !!auto, queue: queue || [], prevOpenId: prevOpen ? prevOpen.id : null, timer: 0, prevPage: currentPage, prevExpanded: new Set(expandedMapIds),
         ui: { mapRoutingExpanded, routesPanelExpanded, journeysPanelOpen, quickLogMin, placesFilterExpanded, expandedPlaceIds: new Set(expandedPlaceIds) } };
     offlineSheetOpen = false;
@@ -4519,6 +4742,7 @@ function tourEnd(finished) {
     const st = tourState; tourState = null;
     clearTimeout(st.timer); tourStopVoice();
     maps = maps.filter(m => m.id !== '__tour');
+    tourCleanUp(st);
     if (st.prevOpenId) { const m = maps.find(x => x.id === st.prevOpenId); if (m) m.status = 'Open'; }
     expandedMapIds = st.prevExpanded || expandedMapIds;
     if (st.ui) { mapRoutingExpanded = st.ui.mapRoutingExpanded; routesPanelExpanded = st.ui.routesPanelExpanded; journeysPanelOpen = st.ui.journeysPanelOpen; quickLogMin = st.ui.quickLogMin; placesFilterExpanded = st.ui.placesFilterExpanded; expandedPlaceIds = st.ui.expandedPlaceIds; }
@@ -4566,7 +4790,7 @@ function tourShowStep() {
         const t = step.target ? step.target() : null;
         tourState.el = t || null; tourState.resolve = step.target || null;   // found again if the page redraws
         if (t) t.scrollIntoView({ block: 'center', behavior: 'instant' });
-        setTimeout(() => { tourPlace(); tourDrawCard(); tourSpeak(step.text); tourArmAuto(step.text); }, 260);
+        setTimeout(() => { tourPlace(); tourDrawCard(); tourSpeak(step.say || step.text); tourArmAuto(step.say || step.text); }, 260);
     }, step.page ? 450 : 50);
 }
 function tourPlace() {
@@ -4631,6 +4855,7 @@ function tourDrawCard() {
         <div style="height:4px;background:#e5e7eb;border-radius:4px;margin-bottom:10px;"><div style="height:4px;width:${Math.round((i + 1) / n * 100)}%;background:#22c55e;border-radius:4px;"></div></div>
         ${chip ? `<div style="margin-bottom:6px;">${chip}</div>` : ''}
         <div style="font-size:17px;line-height:1.4;color:#111827;">${tourState.pendingTab ? '<i class="fas fa-hand-point-down" style="color:#ca8a04;margin-right:6px;"></i>' : ''}${escapeHtml(tourState.cardText || tourCurrentStep().text)}</div>
+        ${!tourState.pendingTab && tourCurrentStep().img ? `<div style="margin-top:10px;">${tourCurrentStep().img}</div>` : ''}
         <div style="display:flex;gap:8px;margin-top:12px;align-items:center;">
             ${ib('tourSetMuted(!tourMuted())', tourMuted() ? 'fa-volume-mute' : 'fa-volume-up', tourMuted() ? 'Turn the voice on' : 'Turn the voice off', 'height:44px;width:44px;')}
             ${i > 0 ? b('tourBack()', '<i class="fas fa-arrow-left"></i>', '#f3f4f6', '#374151', 'width:52px;') : ''}
@@ -4731,7 +4956,7 @@ function renderMorePage() {
     <div class="p-4 space-y-3">
         <h2 class="text-3xl font-bold text-primary mb-2">More</h2>
         ${item('Tours', 'fa-play-circle', 'Guided tours', 'Spoken tours of Trekta, step by step', 'bg-green-700')}
-        ${item('Settings', 'fa-cog', 'Settings', 'Profile, quick buttons, photos, route colours, about', 'bg-slate-600')}
+        ${item('Settings', 'fa-cog', 'Settings', 'Colours, profile, quick buttons, photos, route colours, about', 'bg-slate-600')}
         ${item('Export', 'fa-file-export', 'Export &amp; Import', 'Backups, sharing, GPX, reports', 'bg-emerald-600')}
         ${item('Help', 'fa-question-circle', 'Help', 'How to use Trekta', 'bg-sky-600')}
         <p class="text-xs text-gray-400 text-center pt-2">${APP_NAME} · v${APP_VERSION}</p>
@@ -4781,8 +5006,8 @@ function renderHelpPage() {
 
       <!-- SUNLIGHT -->
       <div class="bg-white rounded-xl shadow border border-gray-100 p-4">
-        <h3 class="text-lg font-bold text-primary mb-2 flex items-center gap-2"><i class="fas fa-sun"></i> Bright Sunlight</h3>
-        <p class="text-sm text-gray-700">Tap <strong>Sunlight</strong> at the top of any screen for high contrast: black on white, bolder and slightly bigger text, heavy outlines on buttons, and thicker routes and bigger labels on the map. Tap it again to go back to normal colours. Trekta remembers your choice.</p>
+        <h3 class="text-lg font-bold text-primary mb-2 flex items-center gap-2"><i class="fas fa-adjust"></i> Bold colours</h3>
+        <p class="text-sm text-gray-700">Trekta uses bold, high-contrast colours: black on white, bolder text, heavy outlines on buttons, and thicker routes and bigger labels on the map. They're easier to read, especially outdoors in bright light. If you'd prefer softer colours, go to <strong>More → Settings → Colours</strong> and untick the box. Trekta remembers your choice.</p>
       </div>
 
       <!-- HOME PAGE -->
@@ -6626,7 +6851,7 @@ function mapHasContent(map) {
 }
 /** True if the map has something in it that hasn't been backed up yet. The demo map never needs a backup. */
 function mapNeedsBackup(map) {
-    if (!map || map.isDemo || map.status === 'Archived') return false;
+    if (!map || map.isDemo || map.id === '__tour' || map.status === 'Archived') return false;
     if (!mapHasContent(map)) return false;
     if (!map.lastExportedAt) return true;
     if (!map.lastExportedSig) {
@@ -10649,7 +10874,7 @@ function setHighContrast(on) {
 }
 function toggleHighContrast() {
     setHighContrast(!isHighContrast());
-    showMessage(isHighContrast() ? 'Sunlight mode on — high contrast for bright light.' : 'Sunlight mode off.', 'info');
+    showMessage(isHighContrast() ? 'Bold colours on.' : 'Softer colours on. You can switch back here any time.', 'info');
 }
 
 function showMessage(message, type = 'info') {
@@ -16896,7 +17121,7 @@ const toPercent = (x, y) => {
             <span>Show Routes</span>
         </label>
         <label class="flex items-center gap-2 select-none">
-            <input type="checkbox" class="journeys-show-cb h-4 w-4" onchange="journeysSetShow(this.checked)" ${showJourneys ? 'checked' : ''}>
+            <input type="checkbox" class="journeys-show-cb h-4 w-4 flex-none" onchange="journeysSetShow(this.checked)" ${showJourneys ? 'checked' : ''}>
             <span>Show Journeys (automatic routes)</span>
         </label>
         <label class="flex items-center gap-2 select-none">
@@ -17830,7 +18055,7 @@ ${(() => {
             <span>Show Routes</span>
         </label>
         <label class="flex items-center gap-2 select-none">
-            <input type="checkbox" class="journeys-show-cb h-4 w-4" onchange="journeysSetShow(this.checked)" ${showJourneys ? 'checked' : ''}>
+            <input type="checkbox" class="journeys-show-cb h-4 w-4 flex-none" onchange="journeysSetShow(this.checked)" ${showJourneys ? 'checked' : ''}>
             <span>Show Journeys (automatic routes)</span>
         </label>
         <label class="flex items-center gap-2 select-none">
@@ -17946,6 +18171,16 @@ function renderSettingsPage() {
 return `
         <div class="p-4">
             <h2 class="text-3xl font-bold text-primary mb-2">Settings &amp; Local Data Management</h2>
+
+            <!-- Bold colours: the standard look -->
+            <div class="bg-white p-4 rounded-xl shadow-lg mb-6 border border-gray-100" id="settings-hc-card">
+                <h3 class="text-lg font-semibold text-gray-700 mb-3"><i class="fas fa-adjust mr-1"></i> Colours</h3>
+                <label class="flex items-start gap-3 cursor-pointer">
+                    <input type="checkbox" class="mt-1 h-5 w-5" ${isHighContrast() ? 'checked' : ''} onchange="setHighContrast(this.checked); showMessage(this.checked ? 'Bold colours on.' : 'Softer colours on. You can switch back here any time.', 'info')">
+                    <span><span class="font-semibold text-gray-800">Bold, high-contrast colours (recommended)</span>
+                        <span class="block text-sm text-gray-600">Black outlines, bold text and strong colours: easier to read, especially outdoors. Untick for softer colours.</span></span>
+                </label>
+            </div>
 
             <!-- 1. YOUR PROFILE -->
             <div class="bg-white p-4 rounded-xl shadow-lg mb-6 border border-gray-100">
@@ -21201,9 +21436,9 @@ function buildQuickFormHtml(openMap, p = '', panel = false) {
 function qlStarRowsHtml(p, panel) {
     const cols = ['#ef4444', '#1f2937', '#1f2937', '#eab308', '#eab308'];
     const close = panel ? 'closeQlPanel();' : '';
-    const row = (photo) => cols.map((c, i) => `<button type="button" class="w-full py-2.5 rounded-lg text-white font-extrabold text-xs shadow leading-tight" style="background:${c};${i >= 3 ? 'letter-spacing:-1.5px;font-size:11px;padding-left:2px;padding-right:2px;' : ''}"
+    const row = (photo) => cols.map((c, i) => `<button type="button" class="ql-star w-full py-2.5 rounded-lg text-white font-extrabold text-xs shadow leading-tight" style="background:${c};"
             onclick="qlP='${p}';${photo ? `_quickPhotoStarPlace(${i + 1});document.getElementById('quick-photo-place-input').click();` : `quickLogStarPlace(${i + 1});`}${close}">
-            ${photo ? '<i class="fas fa-camera"></i> ' : ''}${'★'.repeat(i + 1)}</button>`).join('');
+            ${photo ? '<i class="fas fa-camera" style="font-size:13px;"></i> ' : ''}${i + 1}★</button>`).join('');
     return `<div class="pt-2 mt-1 border-t border-green-200">
             <div class="text-xs font-semibold text-green-800 mb-1">One tap: save with a rating</div>
             <div class="grid grid-cols-5 gap-2">${row(false)}</div>
