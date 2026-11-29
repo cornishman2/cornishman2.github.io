@@ -364,7 +364,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.939
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.940
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1479,7 +1479,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '1.939';         // change whenever you publish (also the header)
+const APP_VERSION = '1.940';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-11-06';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -1519,6 +1519,7 @@ let _quickFormType        = '';      // selected type in quick log form
 let _quickFormName        = '';      // entered name in quick log form
 let _quickFormStatus      = 'Not visited'; // status in quick log form
 let importMapConfirmData  = null;    // {filename, text, log} when inline import confirm is showing
+let gpxPasteText = '', gpxTextOut = '';   // GPX by copy and paste
 let importGpxConfirmData     = null;    // {filename, openName, doImport} when inline GPX-as-new-map confirm is showing
 let qrScanPanelOpen          = false;   // whether the inline QR scanner panel is showing on the exports page
 let editProfilePanelOpen     = false;   // whether the inline edit-profile form is showing on the settings page
@@ -5179,7 +5180,7 @@ function renderHelpPage() {
           <div><strong>Export as GPX</strong> — standard GPX format for Google Maps, OsmAnd etc.</div>
           <div><strong>Import Map (ZIP or JSON)</strong> — restores a previously exported map, for example on a new phone. Tap <strong>Import</strong> to confirm.</div>
           <div><strong>Backing up when you close a map</strong> — if a map has changes that haven't been backed up, Trekta asks <em>Back up before closing?</em> (Back up then close / Close without backing up / Cancel). Turn on Settings → Backups to back up automatically without being asked.</div>
-          <div><strong>Import GPX</strong> — imports waypoints and routes from a GPX file.</div>
+          <div><strong>Import GPX</strong> — imports waypoints and routes from a GPX file, or from GPX text you paste in (for example from an AI chat).</div>
         </div>
       </div>
 
@@ -9565,7 +9566,7 @@ function exportOpenMapAsGPX() {
     actuallyExportOpenMapAsGPX();
 }
 
-function actuallyExportOpenMapAsGPX() {
+function actuallyExportOpenMapAsGPX(toText) {
     const openMap = maps.find(s => s.status === 'Open');
     if (!openMap) {
         showMessage('No open map to export.', 'error');
@@ -9791,6 +9792,16 @@ return `
 
         const gpx = header + '\n' + wptsPlaces + '\n' + wptsFavourites + '\n' + trks + footer;
 
+        // GPX as text, to copy and paste into another app (no file needed)
+        if (toText) {
+            gpxTextOut = gpx;
+            const box = document.getElementById('gpx-text-out'); if (box) box.value = gpx;
+            const wrap = document.getElementById('gpx-text-wrap'); if (wrap) wrap.classList.remove('hidden');
+            log('GPX shown below as text, ready to copy.');
+            showMessage('GPX ready to copy.', 'success');
+            return;
+        }
+
         // Filename helps Garmin infer collection name (no Garmin-only tags needed)
         const safeName = String(openMap.name || 'open-map')
             .trim()
@@ -9983,6 +9994,17 @@ function renderExportPage() {
                           readonly
                           placeholder="GPX export log will appear here."
                           class="w-full p-2 border border-sky-500 rounded-md font-mono text-xs mt-2"></textarea>
+
+                <button type="button" onclick="actuallyExportOpenMapAsGPX(true)"
+                        class="w-full bg-white text-sky-700 border-2 border-sky-600 font-bold py-2 px-4 rounded-lg shadow-sm mt-3">
+                    <i class="fas fa-copy mr-1"></i> Show GPX as text, to copy
+                </button>
+                <div id="gpx-text-wrap" class="${gpxTextOut ? '' : 'hidden'} mt-2">
+                    <p class="text-sm text-gray-600 mb-1">Copy this and paste it into another app, a message or an AI chat. The ticks above choose what's included.</p>
+                    <textarea id="gpx-text-out" rows="8" readonly class="w-full p-2 border border-sky-500 rounded-md font-mono text-xs">${escapeHtml(gpxTextOut)}</textarea>
+                    <button type="button" onclick="gpxCopyText()" class="w-full bg-sky-600 text-white font-bold py-2 px-4 rounded-lg shadow-md mt-2">
+                        <i class="fas fa-clipboard mr-1"></i> Copy GPX</button>
+                </div>
             </div>
 
             <!-- IMPORT SURVEY ZIP/JSON -->
@@ -10039,6 +10061,19 @@ function renderExportPage() {
                         class="w-full bg-sky-600 text-white font-bold py-2 px-4 rounded-lg shadow-md hover:bg-sky-700 transition">
                     <i class="fas fa-file-import mr-1"></i> Select GPX & Import
                 </button>
+
+                <div class="mt-4 pt-3 border-t border-gray-200">
+                    <p class="text-sm font-bold text-gray-700 mb-1">Or paste GPX text</p>
+                    <p class="text-sm text-gray-600 mb-2">Copy GPX from an AI chat, a website or a message, paste it here, then tap Import pasted GPX. No file needed.</p>
+                    <textarea id="gpx-paste-box" rows="6" oninput="gpxPasteText=this.value" placeholder="Paste GPX here. It starts with &lt;?xml or &lt;gpx"
+                              class="w-full p-2 border border-sky-500 rounded-md font-mono text-xs">${escapeHtml(gpxPasteText)}</textarea>
+                    <div class="flex gap-2 mt-2">
+                        <button type="button" onclick="gpxPasteFromClipboard()" class="flex-1 bg-gray-200 text-gray-700 font-bold py-2 px-3 rounded-lg">
+                            <i class="fas fa-paste mr-1"></i> Paste</button>
+                        <button type="button" onclick="gpxImportPasted()" class="flex-1 bg-sky-600 text-white font-bold py-2 px-3 rounded-lg shadow-md">
+                            <i class="fas fa-file-import mr-1"></i> Import pasted GPX</button>
+                    </div>
+                </div>
 
                 <textarea id="import-gpx-log" rows="6" readonly placeholder="GPX import log will appear here."
                           class="w-full p-2 border border-sky-500 rounded-md font-mono text-xs mt-3"></textarea>
@@ -10382,6 +10417,48 @@ function processLiveGpsPosition(position) {
 }
 
 
+/** GPX by copy and paste. Routes (<rte>, often written by AI tools and route planners) are read as tracks. */
+function gpxRoutesAsTracks(t) {
+    return String(t || '').replace(/<rte\b[^>]*>([\s\S]*?)<\/rte>/gi, (m, inner) => {
+        const i = inner.search(/<rtept\b/i), head = i < 0 ? inner : inner.slice(0, i), pts = i < 0 ? '' : inner.slice(i);
+        return '<trk>' + head + '<trkseg>' + pts.replace(/<rtept\b/gi, '<trkpt').replace(/<\/rtept>/gi, '</trkpt>') + '</trkseg></trk>';
+    });
+}
+/** Finds the GPX inside pasted text (an AI reply often has words or ``` marks around it). */
+function gpxCleanPasted(raw) {
+    const t = String(raw || '');
+    let a = t.search(/<\?xml/i); const g = t.search(/<gpx\b/i);
+    if (a < 0 || (g >= 0 && a > g)) a = g;
+    const b = t.toLowerCase().lastIndexOf('</gpx>');
+    return a >= 0 && b > a ? t.slice(a, b + 6).trim() : '';
+}
+async function gpxPasteFromClipboard() {
+    const box = document.getElementById('gpx-paste-box');
+    try {
+        const t = await navigator.clipboard.readText(); if (!t) throw new Error('empty');
+        gpxPasteText = t; if (box) box.value = t; showMessage('Pasted.', 'success');
+    } catch (e) { if (box) box.focus(); showMessage('Press and hold in the box, then choose Paste.', 'info'); }
+}
+function gpxImportPasted() {
+    const box = document.getElementById('gpx-paste-box'), raw = box ? box.value : gpxPasteText;
+    if (!String(raw || '').trim()) { showMessage('Paste some GPX into the box first.', 'error'); return; }
+    const gpx = gpxCleanPasted(raw);
+    if (!gpx) { showMessage("That doesn't look like GPX. It should start with <gpx or <?xml and end with </gpx>.", 'error'); return; }
+    const doc = new DOMParser().parseFromString(gpxRoutesAsTracks(gpx), 'application/xml');
+    if (doc.getElementsByTagName('parsererror').length) { showMessage('That GPX has a mistake in it, so it cannot be read. If it came from an AI, ask for it again, complete.', 'error'); return; }
+    if (!/<(wpt|trkpt|rtept)\b/i.test(gpx)) { showMessage('That GPX has no points or routes in it.', 'error'); return; }
+    const nm = ((gpx.match(/<metadata>[\s\S]*?<name>([\s\S]*?)<\/name>/i) || gpx.match(/<(?:trk|rte)>\s*<name>([\s\S]*?)<\/name>/i) || [])[1] || 'Pasted GPX')
+        .replace(/<!\[CDATA\[|\]\]>/g, '').replace(/[\\/:*?"<>|]/g, '').trim().slice(0, 60) || 'Pasted GPX';
+    const file = new File([gpx], nm + '.gpx', { type: 'application/gpx+xml' });
+    handleGpxImport({ target: { files: [file], value: '' } });
+}
+function gpxCopyText() {
+    const box = document.getElementById('gpx-text-out'), t = box ? box.value : gpxTextOut;
+    if (!t) return;
+    const fallback = () => { if (box) { box.removeAttribute('readonly'); box.focus(); box.select(); try { document.execCommand('copy'); showMessage('GPX copied.', 'success'); } catch (e) { showMessage('Press and hold the text, then choose Copy.', 'info'); } box.setAttribute('readonly', ''); } };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(() => showMessage('GPX copied. Now paste it into the other app.', 'success'), fallback);
+    else fallback();
+}
 async function handleGpxImport(event) {
     const fileInput = event?.target;
     const file = fileInput?.files?.[0];
@@ -10631,6 +10708,7 @@ async function handleGpxImport(event) {
  * It does NOT require getElementsByTagNameNS; it matches by element.localName.
  */
 function parseGpxToObjects_Loose(gpxText) {
+    gpxText = gpxRoutesAsTracks(gpxText);
     const parser = new DOMParser();
     const xml = parser.parseFromString(gpxText, 'application/xml');
 
@@ -10723,7 +10801,7 @@ function parseGpxToObjects_Loose(gpxText) {
         return { name, desc, points };
     });
 
-    return { metadataName, waypoints, routes };
+    return { metadataName, waypoints, routes, tracks: routes };   // the importer reads 'tracks': before this, tracks in a GPX were never imported
 }
 
 
