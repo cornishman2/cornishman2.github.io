@@ -364,7 +364,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.942
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.943
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1485,7 +1485,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '1.942';         // change whenever you publish (also the header)
+const APP_VERSION = '1.943';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-11-06';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -4236,6 +4236,7 @@ function renderExplorePage() {
         <div style="position:absolute;right:8px;top:45%;transform:translateY(-50%);z-index:5;" class="flex flex-col gap-2">
             <button type="button" onclick="toggleExploreFullscreen()" title="${exploreFullscreen ? 'Leave full screen' : 'Full screen'}" class="fs-ctl w-12 h-12 rounded-xl flex items-center justify-center ${exploreFullscreen ? 'fs-ctl-on' : ''}"><i class="fas ${exploreFullscreen ? 'fa-compress' : 'fa-expand'}"></i></button>
             <button type="button" onclick="exploreGoToMe()" title="Go to my position" class="fs-ctl w-12 h-12 rounded-xl flex items-center justify-center"><i class="fas fa-location-arrow"></i></button>
+            <button type="button" onclick="pocketLock(true)" title="Pocket lock" aria-label="Pocket lock" class="fs-ctl w-12 h-12 rounded-xl flex items-center justify-center"><i class="fas fa-lock"></i></button>
         </div>
         <div style="position:absolute;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:5;">
             ${(() => {
