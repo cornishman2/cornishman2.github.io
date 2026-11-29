@@ -176,6 +176,18 @@ return maplibregl$1;
     .centre-pulse { width: 22px; height: 22px; border-radius: 50%; border: 4px solid #0284c7; box-shadow: 0 0 0 2px #fff;
         animation: centrePulse 1s ease-out 4; pointer-events: none; }
     @keyframes centrePulse { 0% { transform: scale(0.6); opacity: 1; } 100% { transform: scale(3.2); opacity: 0; } }
+
+  /* V1.944 / V2.77: two different locks, and press-and-hold labels on map buttons */
+  .ico-badged { position: relative; display: inline-block; line-height: 1; }
+  .ico-badged .ico-badge { position: absolute; right: -0.62em; bottom: -0.42em; font-size: 0.58em; padding: 0.2em; border-radius: 999px;
+                           background: #fff; color: #111827; box-shadow: 0 0 0 1.5px currentColor; }
+  .fs-ctl-on .ico-badged .ico-badge { background: #fff; color: #111827; }
+  .pocket-btn, .fs-ctl.pocket-btn, html.hc .fs-ctl.pocket-btn { background: #111827 !important; color: #fff !important; border-color: #000 !important; }
+  .pocket-btn .ico-badged .ico-badge { background: #111827; color: #fff; box-shadow: 0 0 0 1.5px #fff; }
+  #btn-tip { position: fixed; z-index: 100002; max-width: min(72vw, 320px); background: #111827; color: #fff; font-size: 15px; font-weight: 600;
+             line-height: 1.3; padding: 9px 12px; border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,.35); pointer-events: none;
+             transform: translateY(-50%); opacity: 0; transition: opacity .15s; }
+  #btn-tip.show { opacity: 1; }
 </style>
 <style>
   /* Map page collapsible panel headers — flex, title left, chevron right */
@@ -364,7 +376,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.943
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.944
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1485,7 +1497,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '1.943';         // change whenever you publish (also the header)
+const APP_VERSION = '1.944';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-11-06';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -2671,7 +2683,7 @@ function renderFsControls() {
         <div style="position:fixed;left:8px;right:8px;bottom:calc(40px + env(safe-area-inset-bottom));z-index:47;${qlPanelOpen === 'fs-' ? 'display:none;' : ''}" class="flex gap-2">
             <button type="button" onclick="openQlPanel('fs-')" class="fs-ctl flex-1 h-12 rounded-xl font-extrabold text-sm"><i class="fas fa-map-pin mr-1"></i> QUICK LOG A PLACE HERE</button>
             ${rec ? `<button type="button" onclick="handleStopRouteClick();setTimeout(renderFsControls,300)" class="fs-ctl h-12 px-4 rounded-xl font-extrabold text-sm" style="color:#b91c1c;"><i class="fas fa-stop mr-1"></i> STOP ROUTE</button>
-                     <button type="button" onclick="pocketLock(true)" title="Pocket lock" class="h-12 px-3 rounded-xl font-extrabold text-sm text-white" style="background:#111827;"><i class="fas fa-lock"></i></button>` : ''}
+                     <button type="button" onclick="pocketLock(true)" title="Pocket lock" class="pocket-btn h-12 px-3 rounded-xl font-extrabold text-sm text-white" style="background:#111827;">${POCKET_ICO}</button>` : ''}
         </div>`;
 }
 
@@ -4236,7 +4248,7 @@ function renderExplorePage() {
         <div style="position:absolute;right:8px;top:45%;transform:translateY(-50%);z-index:5;" class="flex flex-col gap-2">
             <button type="button" onclick="toggleExploreFullscreen()" title="${exploreFullscreen ? 'Leave full screen' : 'Full screen'}" class="fs-ctl w-12 h-12 rounded-xl flex items-center justify-center ${exploreFullscreen ? 'fs-ctl-on' : ''}"><i class="fas ${exploreFullscreen ? 'fa-compress' : 'fa-expand'}"></i></button>
             <button type="button" onclick="exploreGoToMe()" title="Go to my position" class="fs-ctl w-12 h-12 rounded-xl flex items-center justify-center"><i class="fas fa-location-arrow"></i></button>
-            <button type="button" onclick="pocketLock(true)" title="Pocket lock" aria-label="Pocket lock" class="fs-ctl w-12 h-12 rounded-xl flex items-center justify-center"><i class="fas fa-lock"></i></button>
+            <button type="button" onclick="pocketLock(true)" title="Pocket lock" aria-label="Pocket lock" class="fs-ctl pocket-btn w-12 h-12 rounded-xl flex items-center justify-center">${POCKET_ICO}</button>
         </div>
         <div style="position:absolute;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:5;">
             ${(() => {
@@ -15900,12 +15912,77 @@ function setMapLocked(on, quiet) {
         b.title = mapLocked ? 'Unlock the map' : 'Lock the map';
         b.setAttribute('aria-pressed', String(mapLocked));
         b.classList.toggle('fs-ctl-on', mapLocked);
-        const i = b.querySelector('i'); if (i) i.className = 'fas ' + (mapLocked ? 'fa-lock' : 'fa-lock-open');
+        b.innerHTML = mapLockIco();
     });
     if (!quiet) showMessage(mapLocked ? 'Map locked — touches can’t move it. Tap a place to see it.' : 'Map unlocked — drag to move, pinch to zoom.', 'info');
     try { rerenderCompassIfActive(); } catch (e) { try { render(); } catch (_) {} }
     try { renderFsControls(); } catch (e) {}
 }
+
+// ---------------------------------------------------------------------
+// Map lock and pocket lock look different: a map with a padlock, and a dark phone with a padlock.
+// ---------------------------------------------------------------------
+function mapLockIco() { return `<span class="ico-badged"><i class="fas fa-map"></i><i class="fas ${mapLocked ? 'fa-lock' : 'fa-lock-open'} ico-badge"></i></span>`; }
+const POCKET_ICO = '<span class="ico-badged"><i class="fas fa-mobile-alt"></i><i class="fas fa-lock ico-badge"></i></span>';
+// ---------------------------------------------------------------------
+// Press and hold a map button to see what it does. The label appears beside the button,
+// away from the finger. A hold doesn't press the button.
+// ---------------------------------------------------------------------
+function buttonTipText(b) {
+    const oc = b.getAttribute('onclick') || '', id = b.id || '';
+    const T = [
+        [/toggleMapLock/, () => mapLocked ? "The map is locked. Tap to unlock it, so you can move and zoom." : "Lock the map, so it can't be moved or zoomed by accident."],
+        [/pocketLock\(true\)/, () => "Pocket lock: the screen goes black and ignores touches. Hold the padlock for 5 seconds to unlock."],
+        [/toggleExploreFullscreen/, () => (typeof exploreFullscreen !== 'undefined' && exploreFullscreen) ? "Leave full screen." : "Full screen: hide the bars, to see more of the map."],
+        [/enterMapFullscreen|^map-fs-btn$/, () => "Full screen: the map fills the whole screen."],
+        [/exitMapFullscreen/, () => "Leave full screen."],
+        [/exploreFromMap|^map-explore-btn$/, () => 'Explore: look anywhere, search, and save areas to use with no internet connection.'],
+        [/resetMapView|fsFitAll/, () => "Show everything: zoom out to fit your places and routes."],
+        [/^toggle-gps-btn$|toggleGps|toggleUserPosition/, () => "Show or hide your position, the blue dot."],
+        [/exploreGoToMe|fsCentreOnMe|centreOnMe/, () => "Go to my position."],
+        [/setShowMonuments/, () => "Scheduled Monuments: show or hide them. Red means they are showing."],
+        [/^explore-base-btn$|exploreBasePick/, () => "Map background: Outdoor, Satellite or Old map."],
+        [/^explore-stake-btn$/, () => "Stake here: tap to put a stake at the cross. Hold for more choices."],
+        [/toggleMapGridUp/, () => "Turn the map so the Tile Grid's arrow points up. Tap again for north up."],
+        [/startGridAdjust/, () => "Move or turn the Tile Grid with your finger."],
+        [/openQlPanel/, () => "Quick Log a Place here."],
+        [/toggleExploreCredits/, () => "Map credits: who made these maps."],
+        [/setFsTopMin\(true\)/, () => "Shrink these controls, to see more of the map."],
+        [/setFsTopMin\(false\)/, () => "Bring the controls back."],
+        [/toggleFsBgPanel/, () => "Choose the map background."],
+        [/setMapMode\('scout'\)/, () => "Scout: walk quickly and tap for iron or good signals."],
+        [/setMapMode\('detect'\)/, () => "Detect: search properly, log finds and use the Tile Grid."],
+        [/handleStartTrackClick/, () => "Start or stop tracking, which draws where you walk."]
+    ];
+    for (const [re, f] of T) if (re.test(oc) || re.test(id)) return f();
+    return b.getAttribute('title') || b.getAttribute('aria-label') || '';
+}
+(function () {
+    const SEL = 'button.fs-ctl, button.pocket-btn, #explore-stake-btn, button#map-fs-btn, button#map-explore-btn, button#toggle-gps-btn, button[onclick="toggleMapLock()"]';   // buttons only: a long press in the search box still pastes
+    let timer = null, held = false, src = null, x0 = 0, y0 = 0, hideT = null;
+    const hide = () => { const t = document.getElementById('btn-tip'); if (t) t.classList.remove('show'); };
+    const show = (b, text) => {
+        let t = document.getElementById('btn-tip'); if (!t) { t = document.createElement('div'); t.id = 'btn-tip'; document.body.appendChild(t); }
+        t.textContent = text;
+        const r = b.getBoundingClientRect(), leftSide = r.left + r.width / 2 < window.innerWidth / 2;
+        t.style.top = Math.max(30, Math.min(window.innerHeight - 30, r.top + r.height / 2)) + 'px';
+        if (leftSide) { t.style.left = (r.right + 10) + 'px'; t.style.right = 'auto'; } else { t.style.right = (window.innerWidth - r.left + 10) + 'px'; t.style.left = 'auto'; }
+        t.classList.add('show'); clearTimeout(hideT); hideT = setTimeout(hide, 3000);
+    };
+    document.addEventListener('pointerdown', e => {
+        hide();
+        const b = e.target.closest && e.target.closest(SEL); if (!b) { src = null; return; }
+        src = b; held = false; x0 = e.clientX; y0 = e.clientY; clearTimeout(timer);
+        timer = setTimeout(() => { const txt = buttonTipText(b); if (!txt) return; held = true; show(b, txt); try { navigator.vibrate && navigator.vibrate(15); } catch (_) {} }, 450);
+    }, true);
+    document.addEventListener('pointermove', e => { if (src && (Math.abs(e.clientX - x0) > 10 || Math.abs(e.clientY - y0) > 10)) clearTimeout(timer); }, true);
+    document.addEventListener('pointerup', () => clearTimeout(timer), true);
+    document.addEventListener('pointercancel', () => clearTimeout(timer), true);
+    // After a hold, the button isn't pressed.
+    document.addEventListener('click', e => { if (held && src && src.contains(e.target)) { e.preventDefault(); e.stopPropagation(); } held = false; }, true);
+    document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest(SEL)) e.preventDefault(); }, true);
+})();
+
 function toggleMapLock() { setMapLocked(!mapLocked); }
 /** The position button in the map's corner: highlighted while your position is shown. */
 function updateGpsBtnLook(btn) {
@@ -15916,7 +15993,7 @@ function updateGpsBtnLook(btn) {
 function mapLockBtnHtml(extraStyle, big) {
     return `<button type="button" onclick="toggleMapLock()" title="${mapLocked ? 'Unlock the map' : 'Lock the map'}" aria-pressed="${mapLocked}"
         class="fs-ctl ${extraStyle ? 'absolute ' : ''}${big ? 'w-12 h-12' : 'w-11 h-11'} rounded-xl flex items-center justify-center ${mapLocked ? 'fs-ctl-on' : ''}" ${extraStyle ? `style="${extraStyle}"` : ''}>
-        <i class="fas ${mapLocked ? 'fa-lock' : 'fa-lock-open'}"></i></button>`;
+        ${mapLockIco()}</button>`;
 }
 
 // No-op placeholder kept for compatibility
@@ -18108,7 +18185,7 @@ ${(() => {
 
     // Body shown when ROUTING IS ON — status + stop
     const _bodyOn = '<div class="p-4">'        + '<p class="text-sm font-semibold text-green-700 mb-3 flex items-center gap-2">'        +   '<i class="fas fa-circle text-green-500"></i>'        +   (activeRoute ? ('<span class="text-gray-800">' + (activeRoute.name || 'Route') + '</span>') : 'Recording…')        + '</p>'        + '<div class="mb-4">'        +   '<label class="block text-sm font-medium text-gray-700 mb-1">Change Route Type</label>'        +   '<select id="switch-route-type" class="block w-full border border-gray-300 rounded-md shadow-sm p-2 text-sm" onchange="switchRouteType(this.value);this.value=\'\'">'        +   '<option value="">— change route type —</option>'        + getFilteredRouteTypes(openMap ? openMap.mapType : 'General').map(function(t){ return '<option value="' + t + '">' + t + '</option>'; }).join('')        +   '</select>'        + '</div>'        + '<div class="flex gap-3">'        +   '<button type="button" onclick="mapRoutingExpanded=false;fullRerenderCompass()" class="flex-1 py-2 rounded-lg bg-gray-200 text-gray-700 font-semibold text-sm hover:bg-gray-300">Cancel</button>'        +   '<button id="stop-route-btn" type="button" onclick="handleStopRouteClick()" class="flex-1 py-3 rounded-xl font-bold text-white shadow bg-red-600 hover:bg-red-700">🔴 Stop Routing</button>'        + '</div>'
-        + '<button type="button" onclick="pocketLock(true)" title="Lock the screen (hold the padlock 5 seconds to unlock)" class="w-full mt-3 py-3 rounded-xl font-bold text-white shadow bg-gray-900 hover:bg-black"><i class="fas fa-lock mr-1"></i> Pocket lock</button>'        + '</div>';
+        + '<button type="button" onclick="pocketLock(true)" title="Lock the screen (hold the padlock 5 seconds to unlock)" class="pocket-btn w-full mt-3 py-3 rounded-xl font-bold text-white shadow bg-gray-900 hover:bg-black">' + POCKET_ICO + '&nbsp; Pocket lock</button>'        + '</div>';
 
     const _bodyHtml = mapRoutingExpanded ? (isOn ? _bodyOn : _bodyOff) : '';
 
