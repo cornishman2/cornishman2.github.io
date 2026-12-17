@@ -393,7 +393,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.954
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.955
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1514,7 +1514,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '1.954';         // change whenever you publish (also the header)
+const APP_VERSION = '1.955';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-17';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -2705,10 +2705,10 @@ function renderFsControls() {
         class="fs-ctl w-12 h-12 rounded-xl font-bold text-lg flex items-center justify-center">${inner}</button>`;
     el.innerHTML = `
         <div style="position:fixed;top:calc(8px + env(safe-area-inset-top));left:8px;z-index:47;" class="flex gap-2">
-            ${btn('exitMapFullscreen()', '<i class="fas fa-compress"></i>', 'Leave full screen')}
             ${rec ? `<span class="fs-ctl h-12 px-3 rounded-xl text-sm font-bold flex items-center gap-2"><i class="fas fa-circle text-red-600"></i>Recording</span>` : ''}
         </div>
         <div style="position:fixed;right:8px;top:calc(8px + env(safe-area-inset-top));z-index:47;" class="flex flex-col gap-2">
+            ${btn('exitMapFullscreen()', '<i class="fas fa-compress"></i>', 'Leave full screen')}
             ${btn('fsCentreOnMe()', '<i class="fas fa-location-arrow"></i>', 'Centre on me')}
             ${btn('fsFitAll()', '<i class="fas fa-expand-arrows-alt"></i>', 'Show everything')}
             ${btn('exploreFromMap()', '<i class="fas fa-binoculars"></i>', 'Explore from here')}
@@ -4686,7 +4686,7 @@ TOURS.mapbtns = { title: 'The map buttons', mins: 3, icon: 'fa-map-marked-alt', 
     { page: 'Compass', target: () => tourVisible('button[onclick="toggleMapLock()"]'),
       text: "The padlock locks the map, so it can't be moved or zoomed by accident, and the page scrolls normally when you swipe over it. The map starts locked. Tap the padlock to unlock it when you want to drag or pinch the map, and again to lock it." },
     { page: 'Compass', setup: () => { try { if (!isMapFullscreen) enterMapFullscreen(); } catch (e) {} }, target: () => tourVisible('[onclick="exitMapFullscreen()"]'),
-      text: "This is the full-screen map. The button in the top-left corner takes you back to the normal screen." },
+      text: "This is the full-screen map. The button at the top of the right-hand column, where the full-screen button was, takes you back to the normal screen." },
     { page: 'Compass', target: () => tourVisible('[onclick="fsCentreOnMe()"]'),
       text: "Centre on me moves the map to where you are." },
     { page: 'Compass', target: () => tourVisible('[onclick="fsFitAll()"]'),
@@ -16690,6 +16690,20 @@ function buttonTipText(b) {
     document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest(SEL)) e.preventDefault(); }, true);
 })();
 
+
+/** V1.955: a small "Waiting for GPS…" label on the map while your position is shown but there's no fix yet. */
+function updateGpsWaitBadge(waiting) {
+    requestAnimationFrame(() => {
+        const c = document.getElementById('place-map-container'); if (!c) return;
+        let b = c.querySelector('.gps-wait-badge');
+        if (!waiting) { if (b) b.remove(); return; }
+        if (b) return;
+        b = document.createElement('div'); b.className = 'gps-wait-badge';
+        b.style.cssText = 'position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:6;background:#fff;color:#111827;border:2px solid #111827;border-radius:999px;padding:4px 12px;font-size:14px;font-weight:700;pointer-events:none;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.2);';
+        b.innerHTML = '<i class="fas fa-satellite-dish" style="margin-right:6px;"></i>Waiting for GPS…';
+        c.appendChild(b);
+    });
+}
 function toggleMapLock() { setMapLocked(!mapLocked); }
 // V1.954: the map starts locked (until you choose otherwise). If you try to drag sideways or pinch a locked map, say how to unlock it.
 (function () {
@@ -17458,6 +17472,7 @@ function renderPlacePlot(places, userCoordsOrNull = null) {
         typeof effectiveUserCoords.lon === 'number' &&
         !isNaN(effectiveUserCoords.lat) &&
         !isNaN(effectiveUserCoords.lon);
+    updateGpsWaitBadge(!hasUserGPS && showUserPosition);   // V1.955: say when the map is still waiting for a fix
 
     const userAccuracy = (typeof currentUserAccuracy === 'number') ? currentUserAccuracy : 0;
     const diameterInMeters = userAccuracy * 2;
