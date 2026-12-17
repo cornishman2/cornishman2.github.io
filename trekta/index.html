@@ -157,6 +157,18 @@ return maplibregl$1;
     z-index: 100; /* higher than the normal modal z-index (50) */
 }
 
+        /* V1.950: the photo viewer fills the whole screen */
+        html #photo-gallery-modal, html.hc #photo-gallery-modal { background-color:#000 !important; }
+        html #photo-gallery-modal > .modal-content, html.hc #photo-gallery-modal > .modal-content {
+            margin:0 !important; max-width:none !important; width:100% !important; min-height:100vh; min-height:100dvh;
+            border:0 !important; border-radius:0 !important; background-color:#000 !important;
+            display:flex; flex-direction:column; justify-content:center; padding:3rem 0.5rem 1rem !important; box-sizing:border-box;
+        }
+        html #photo-gallery-image, html.hc #photo-gallery-image {
+            max-width:100% !important; width:auto; height:auto; max-height:calc(100vh - 13rem); max-height:calc(100dvh - 13rem);
+            border:0 !important; border-radius:0 !important; object-fit:contain;
+        }
+        #photo-gallery-modal > .modal-content > button:first-child { top:0.75rem; right:0.75rem; width:2.75rem; height:2.75rem; z-index:2; }
         .modal-content {
             margin: 10vh auto;
             border-radius: 12px;
@@ -362,6 +374,11 @@ return maplibregl$1;
       if (localStorage.getItem('trekta_high_contrast') !== '0') document.documentElement.classList.add('hc');
   } catch (e) { document.documentElement.classList.add('hc'); }
 </script>
+<style id="trk-forms">
+#dz-floatbar { position: fixed; left: 0; right: 0; bottom: var(--dz-navh, 72px); z-index: 39; background: #fff; padding: 8px 16px; display: flex; gap: 12px; box-shadow: 0 -4px 10px rgba(0,0,0,.18); }
+#dz-floatbar button { flex: 1; padding: 10px; border-radius: 10px; font-weight: 700; }
+#new-map-form textarea { resize: none; overflow: hidden; min-height: 0; }
+</style>
 </head>
 <body class="min-h-screen">
     <!-- Persistent hidden inputs always in DOM -->
@@ -376,7 +393,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.947
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.952
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1497,8 +1514,8 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '1.947';         // change whenever you publish (also the header)
-const APP_BUILD = '2026-11-06';      // optional, you can keep as a date string
+const APP_VERSION = '1.952';         // change whenever you publish (also the header)
+const APP_BUILD = '2026-12-17';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
         
@@ -1589,7 +1606,7 @@ let placesViewMode = 'places';
 let placeSortMode = 'date';   // V1.923: newest first by default
 let favouritesFilter = { query: '', type: 'All', mapId: 'All', date: 'All', userChoseAll: true };
 let placesFilterExpanded = false;
-let placesFilter = { mapId: 'open', type: 'All', status: 'All', favourite: 'All' };
+let placesFilter = { mapId: 'open', type: 'All', status: 'All', favourite: 'All', query: '' };
 
 // Legacy route-state names retained as harmless aliases/fallbacks for older code paths.
 let isRecordingRoute = false;
@@ -2674,7 +2691,8 @@ function fsCentreOnMe() {
 }
 function fsFitAll() { try { resetMapView({ preventDefault() {}, stopPropagation() {} }); } catch (e) {} isMapFullscreen = true; }   // Reset clears the flag
 function fsLogPlace() {
-    const ok = quickLogPlaceByCategory('', 'full screen', { description: 'Place' });
+    const _m = maps.find(s => s.status === 'Open');
+    const ok = quickLogPlaceByCategory('', 'full screen', { description: placeAutoName(_m, Date.now()) });   // V1.950
     if (ok) renderFsControls();
 }
 /** The floating controls live outside the page content, so page redraws don't remove them. */
@@ -4326,6 +4344,52 @@ function loadAppLimits() {
 }
 
 // Which bottom tab a page belongs to (Settings/Export/Help live under More)
+/** V1.950: which tab Trekta opens on (as Detekta 3.46).
+ *  A map is open and you are within 1 km of anything in it -> Map. A new map with nothing in it yet -> Map.
+ *  Otherwise (or no position within 10 seconds, or a poor fix) -> the tab you last used.
+ *  If you tap anything before the position arrives, it stays where you are. */
+const START_NEAR_MAP_M = 1000;
+let startupTouched = false, startupGpsAsked = false;
+try { document.addEventListener('pointerdown', () => { startupTouched = true; }, { once: true, capture: true }); } catch (e) {}
+function startupLastTab() {
+    let t = ''; try { t = localStorage.getItem('trekta_last_tab') || ''; } catch (e) {}
+    return ['Home', 'Compass', 'Places', 'Explore', 'More'].includes(t) ? t : 'Home';
+}
+function startupMapBounds(m) {
+    const pts = [];
+    (m.targets || []).forEach(t => { if (t && !t.deleted) { const c = parseLatLonStr(t.coordinates); if (c) pts.push(c); } });
+    (m.tracks || []).forEach(r => (r && !r.deleted ? (r.points || []) : []).forEach(q => { if (isFinite(q.lat) && isFinite(q.lon)) pts.push({ lat: q.lat, lon: q.lon }); }));
+    if (!pts.length) return null;
+    return { s: Math.min(...pts.map(p => p.lat)), n: Math.max(...pts.map(p => p.lat)), w: Math.min(...pts.map(p => p.lon)), e: Math.max(...pts.map(p => p.lon)) };
+}
+function startupChooseTab() {
+    currentPage = startupLastTab();
+    const m = (maps || []).find(x => x && x.status === 'Open');
+    if (!m) return;
+    let b = null; try { b = startupMapBounds(m); } catch (e) {}
+    if (!b) { currentPage = 'Compass'; return; }          // nothing logged yet: you probably just made it here
+    if (currentPage === 'Compass' || startupGpsAsked) return;
+    startupGpsAsked = true;
+    const shownTab = currentPage;
+    const ask = () => {
+        try {
+            navigator.geolocation.getCurrentPosition(pos => {
+                if (startupTouched || currentPage !== shownTab) return;
+                const c = pos.coords; if (!c || !(c.accuracy <= START_NEAR_MAP_M)) return;
+                const la = Math.min(Math.max(c.latitude, b.s), b.n), lo = Math.min(Math.max(c.longitude, b.w), b.e);
+                if (distanceMeters(c.latitude, c.longitude, la, lo) > START_NEAR_MAP_M) return;
+                currentPage = 'Compass';
+                render(); try { updateActiveNavButtons(); } catch (e) {}
+            }, () => {}, { enableHighAccuracy: true, timeout: 10000, maximumAge: 120000 });
+        } catch (e) {}
+    };
+    try {
+        if (!navigator.geolocation) return;
+        if (navigator.permissions && navigator.permissions.query) {
+            navigator.permissions.query({ name: 'geolocation' }).then(r => { if (r.state === 'granted') ask(); }).catch(() => {});
+        } else ask();
+    } catch (e) {}
+}
 function getNavTabForPage(page) {
     if (page === 'Home' || page === 'Compass' || page === 'Places') return page;
     if (page === 'Favourites') return 'Places';
@@ -4397,9 +4461,9 @@ const TOURS = {
         { page: 'Home', target: () => document.querySelector('div[onclick^="newMapPanelOpen ?"]'),
           text: "Tap Create New Map to start a map for a trip, a town or a day out. If you name it after a place, Trekta saves that area so the map works with no signal." },
         { page: 'Home', target: () => document.getElementById('active-maps-list'),
-          text: "Your other maps are listed below. Tap the three dots on a map to rename it, copy it, put it in a folder or archive it. You can search and sort them too." },
+          text: "Your other maps are listed below. Tap a map to open its card: Open this map is at the top, and at the bottom you can rename it, copy it, put it in a folder or archive it. You can search and sort them too." },
         { page: 'Compass', target: () => tourVisible('#place-map-container'),
-          text: "This is the Map tab. It shows your places and routes, with your position as a blue dot. Pinch to zoom, and use the buttons on the map for full screen and more." },
+          text: "This is the Map tab. It shows your places and routes, with your position as a blue dot. Pinch to zoom, and use the buttons on the map for full screen and more. When you start Trekta near your open map, it opens straight on the Map. Anywhere else, it opens on the tab you last used." },
         { page: 'Compass', target: () => { const b = document.querySelector('[onclick^="qlP=\'\';quickSaveFormPlace"]'); return (b && b.closest('.rounded-xl')) || tourVisible('#map-canvas-controls'); },
           text: "To save where you are, use Quick Log. Pick a type, add a name if you like, then tap Quick Save. The star buttons save it with a rating in one tap, and the camera buttons take a photo first." },
         { page: 'Compass', target: () => document.querySelector('div[onclick="toggleMapRouting()"]'),
@@ -4431,13 +4495,13 @@ TOURS.places = { title: 'Places in depth', mins: 4, icon: 'fa-map-marker-alt', s
     { page: 'Compass', target: () => { const g = [...document.querySelectorAll('#map-canvas-controls .grid-cols-5')]; return g.length ? g[0].parentElement : null; },
       text: "The star buttons save the place with a rating in one tap. The camera and star buttons take a photo first, then save it with the rating." },
     { page: 'Places', setup: () => { placesFilterExpanded = true; }, target: () => { const b = document.querySelector('[onclick="placeSortMode=\'date\';render()"]'); return b ? b.parentElement : null; },
-      text: "On the Places tab, the newest places are at the top. Under Search and Filter you can sort them by type instead, or show only some." },
+      text: "On the Places tab, the newest places are at the top. Under Search and Filter you can find a place by name, sort them by type instead, or show only some." },
     { page: 'Places', setup: () => { expandedPlaceIds.add('__tp1'); }, target: () => TOUR_PC('__tp1'),
       text: "Tap a place to open it. The colour down its side shows its type at a glance." },
     { page: 'Places', target: () => { const b = TOUR_PC('__tp1') && TOUR_PC('__tp1').querySelector('[onclick^="setInlinePlaceStatus"]'); return b ? b.parentElement.parentElement : null; },
       text: "Set its status, such as Visited, Not visited or To return. You can also give it a rating out of five." },
     { page: 'Places', target: () => document.getElementById('inline-notes-__tp1'),
-      text: "Write notes here. The box grows as you type." },
+      text: "Everything on the card can be changed where you see it: name, type, rating, status and notes. Each change saves itself, and a green Saved appears beside it. Changed your mind? Undo changes puts the place back as it was when you opened it." },
     { page: 'Places', target: () => TOUR_PC('__tp1') && TOUR_PC('__tp1').querySelector('[onclick*="inline-photo-input"]'),
       text: "Add Photo adds more pictures at any time. Tap a photo to see it full size." },
     { page: 'Places', target: () => TOUR_PC('__tp1') && TOUR_PC('__tp1').querySelector('[data-action="navigate"]'),
@@ -4601,13 +4665,13 @@ TOURS.places = { title: 'Places in depth', mins: 4, icon: 'fa-map-marker-alt', s
     { page: 'Compass', target: () => { const g = [...document.querySelectorAll('#map-canvas-controls .grid-cols-5')]; return g.length ? g[0].parentElement : null; },
       text: "These buttons save the place and give it a rating at the same time. Tap 1 to 5 stars for a quick save with a rating. The camera buttons take a photo first, then save it with the rating. Handy when you only have a moment." },
     { page: 'Places', setup: () => { placesFilterExpanded = true; }, target: () => { const b = document.querySelector('[onclick="placeSortMode=\'date\';render()"]'); return b ? b.parentElement : null; },
-      text: "On the Places tab, the newest places come first. Open Search and Filter to sort them by type instead, or to show only some, such as places you still want to visit." },
+      text: "On the Places tab, the newest places come first. Open Search and Filter to find a place by name, sort them by type instead, or show only some, such as places you still want to visit." },
     { page: 'Places', setup: () => { expandedPlaceIds.add('__tp1'); }, target: () => TOUR_PC('__tp1'),
       text: "Tap a place to open it. The coloured stripe down its side shows its type at a glance, so similar places are easy to spot in a long list." },
     { page: 'Places', target: () => { const b = TOUR_PC('__tp1') && TOUR_PC('__tp1').querySelector('[onclick^="setInlinePlaceStatus"]'); return b ? b.parentElement.parentElement : null; },
       text: "Tap a status, such as Visited, Not visited or To return, and tap a star rating. Later you can filter by these, for example to find every place you still want to revisit." },
     { page: 'Places', target: () => document.getElementById('inline-notes-__tp1'),
-      text: "Type notes here: opening times, who you met, what to bring next time. The box grows as you type." },
+      text: "Type notes here: opening times, who you met, what to bring next time. Every box on the card saves itself, and a green Saved appears beside it. Undo changes puts the place back as it was when you opened it." },
     { page: 'Places', target: () => TOUR_PC('__tp1') && TOUR_PC('__tp1').querySelector('[onclick*="inline-photo-input"]'),
       text: "Tap Add Photo to add more pictures at any time. Tap a photo to see it full size." },
     { page: 'Places', target: () => TOUR_PC('__tp1') && TOUR_PC('__tp1').querySelector('[onclick^="openInlinePlaceQr"]'),
@@ -4747,7 +4811,22 @@ TOURS.yours = { title: 'Make it yours', mins: 2, icon: 'fa-sliders-h', steps: [
       text: "That's the end of the tours. You can watch any of them again from More, then Guided tours. Enjoy Trekta!" }
 ] };
 TOUR_ORDER.length = 0;
-TOUR_ORDER.push('start', 'places', 'mapbtns', 'navigate', 'journeys', 'routes', 'pocket', 'explore', 'sharing', 'yours');
+TOURS.backup = { title: 'Keeping your photos safe', mins: 2, icon: 'fa-folder-open', steps: [
+    { text: "This tour shows you how to keep a copy of every photo outside Trekta, in a Trekta folder in your phone's Downloads. If the phone ever runs short of space and clears Trekta's storage, your photos are still there, and Trekta can put them back." },
+    { page: 'Settings', target: () => { const h = [...document.querySelectorAll('h3')].find(e => e.textContent.trim() === 'Backup folder'); return h ? h.closest('.rounded-xl') : null; },
+      text: "This is the Backup folder box, in Settings. It shows whether the folder is set up, how many photos are waiting to be copied, and how much space the copies use. The copies are the same size as the photos in Trekta, set by Photo Settings, not the camera's full size." },
+    { page: 'Settings', target: () => document.querySelector('[onclick="bkChooseFolder()"]'),
+      text: "Tap Choose backup folder. The phone's own folder picker opens. Tap Download. The phone says it can't use Download itself; that's expected." },
+    { page: 'Settings', target: () => document.querySelector('[onclick="bkChooseFolder()"]'),
+      text: "If there's already a Trekta folder, tap it. If not, tap Create new folder, type Trekta, and tap OK. Then tap Use this folder, and Allow. Trekta makes its Photos, Zips, JSON, Galleries and Log folders inside." },
+    { page: 'Settings', target: () => document.querySelector('[onclick^="currentPage=\'SavedFiles\'"]') || document.querySelector('[onclick="bkChooseFolder()"]'),
+      text: "Saved files lists everything in the Trekta folder. Tap a file to open it, or the share button to send it by email or WhatsApp." },
+    { page: 'Home', target: () => document.querySelector('[onclick*="bkAllow()"]') || document.querySelector('h2'),
+      text: "Next time you open Trekta, the phone may ask again. The open map's card then shows an amber box with an Allow button: one tap, and the copying carries on." },
+    { page: 'Home', target: () => document.querySelector('h2'),
+      text: "If photos ever go missing, open the map: a red Repair photos button puts them back from the copies. Deleted photos only come back if you tick the box. That's the tour." }
+] };
+TOUR_ORDER.push('start', 'places', 'mapbtns', 'navigate', 'journeys', 'routes', 'pocket', 'explore', 'sharing', 'backup', 'yours');
 
 function tourCurrentStep() { const t = TOURS[tourState.id]; return t.steps[tourState.i]; }
 // --- the practice map ---
@@ -5073,7 +5152,7 @@ function renderHelpPage() {
           <div><i class="fas fa-binoculars text-primary mr-2"></i><strong>Explore</strong> — search anywhere and plan places to visit</div>
           <div><i class="fas fa-ellipsis-h text-primary mr-2"></i><strong>More</strong> — Settings, Export &amp; Import, and Help</div>
         </div>
-        <p class="text-sm text-gray-700 mt-2">If a map is open when you start Trekta, it opens straight onto the Map.</p>
+        <p class="text-sm text-gray-700 mt-2">When you start Trekta within 1 km of anything in your open map, it opens straight onto the Map. Anywhere else, it opens on the tab you last used. If you tap something before the GPS has found you, it stays where you are.</p>
       </div>
 
       <!-- FULL SCREEN, COPY, EXPLORE -->
@@ -5100,7 +5179,7 @@ function renderHelpPage() {
       <!-- HOME PAGE -->
       <div class="bg-white rounded-xl shadow border border-gray-100 p-4">
         <h3 class="text-lg font-bold text-primary mb-2 flex items-center gap-2"><i class="fas fa-layer-group"></i> My Maps</h3>
-        <p class="text-sm text-gray-700 mb-3">Your map dashboard. Shows all maps with counts. Only one map can be <strong>Open</strong> at a time.</p>
+        <p class="text-sm text-gray-700 mb-3">Your map dashboard. Shows all maps with counts. Only one map can be <strong>Open</strong> at a time: it's marked OPEN, and it's the one the Map and Places tabs show and where new places are saved. Tap any other map to open its card, then tap <strong>Open this map</strong>. At the bottom of each card, <strong>More for this map</strong> has Rename, Duplicate, Move to folder, Archive, Save as ZIP and Delete.</p>
 
         <p class="text-sm font-bold text-gray-700 mb-1">Creating a map</p>
         <p class="text-sm text-gray-700 mb-3">Tap <strong>Create New Map</strong>, enter a name, description and choose a <strong>Map Type</strong> (Town/City, Countryside, Road Trip, Flight, Train/Rail, Water, Coastal/Beach, or General). The map type filters the route and place type dropdowns to show only relevant options.</p>
@@ -5202,22 +5281,22 @@ function renderHelpPage() {
       <!-- PLACES PAGE -->
       <div class="bg-white rounded-xl shadow border border-gray-100 p-4">
         <h3 class="text-lg font-bold text-primary mb-2 flex items-center gap-2"><i class="fas fa-map-marker-alt"></i> Places Page</h3>
-        <p class="text-sm text-gray-700 mb-3">Lists all places for the open map. Use <strong>Search &amp; Filter</strong> to filter by type, status, favourites or map, and sort by date or type.</p>
+        <p class="text-sm text-gray-700 mb-3">Lists all places for the open map. Use <strong>Search &amp; Filter</strong> to find a place by name, filter by type, status, favourites or map, and sort by date or type.</p>
 
         <p class="text-sm font-bold text-gray-700 mb-1">Place types</p>
         <p class="text-sm text-gray-700 mb-3">Types are organised into 7 categories: <strong>Access &amp; Navigation</strong> (Bridge, Gate, Stile…), <strong>Accommodation</strong> (Campsite, Hotel…), <strong>Food &amp; Drink</strong> (Pub, Café, Restaurant…), <strong>Nature &amp; Landscape</strong> (Beach, Mountain, Viewpoint, Quarry, Woods…), <strong>Places of Interest</strong> (Castle, Cinema, Park, Standing Stones…), <strong>Services</strong> (Hospital, Dentist, GP Surgery, Pharmacy…), <strong>Transport</strong> (Train Station, Bus Stop, Parking…). The list is filtered by your map type.</p>
 
         <p class="text-sm font-bold text-gray-700 mb-1">Logging a place</p>
-        <p class="text-sm text-gray-700 mb-3">Tap <strong>Log New Place</strong>. Enter a description, choose a type from the grouped dropdown, add a rating and optional photo. GPS coordinates and altitude are logged automatically.</p>
+        <p class="text-sm text-gray-700 mb-3">Tap <strong>Log New Place</strong>. The place is saved where you are standing, named with the map and the time, and its card opens with the cursor in <strong>Name</strong>, so you can type a better name straight away. GPS coordinates and altitude are logged automatically.</p>
 
         <p class="text-sm font-bold text-gray-700 mb-1">Place cards</p>
         <p class="text-sm text-gray-700 mb-3">Each place card shows the category icon, name, type, rating, and status badge. If the place has a photo, a small thumbnail appears in the top-right corner of the collapsed card. Tap to expand.</p>
 
         <p class="text-sm font-bold text-gray-700 mb-1">Editing a place</p>
-        <p class="text-sm text-gray-700 mb-3">Tap a place card to expand it. All fields are editable directly: Description, Type, Rating, Status, Notes. Rating and Status update immediately on tap. Collapse the card to auto-save, or tap <strong>Cancel</strong> to revert.</p>
+        <p class="text-sm text-gray-700 mb-3">Tap a place card to expand it. Everything can be changed where you see it: Name, Type, Rating, Status and Notes. Each change saves itself, and a green <strong>Saved</strong> appears beside the box you changed. Changed your mind? <strong>Undo changes</strong> puts the place back as it was when you opened the card. Closing the card keeps the changes. If you clear the name, Trekta fills it in with the map and the time.</p>
 
         <p class="text-sm font-bold text-gray-700 mb-1">Photos</p>
-        <p class="text-sm text-gray-700 mb-3">A single photo displays full-width in the expanded card. Multiple photos appear as a 3-column grid. Tap to view full size with a dustbin overlay to delete. Tap <strong>Add Photo</strong> to add more.</p>
+        <p class="text-sm text-gray-700 mb-3">A single photo displays full-width in the expanded card. Multiple photos appear as a 3-column grid. Tap a photo to see it full screen. Each photo has a dustbin to delete it. Tap <strong>Add Photo</strong> to add more.</p>
 
         <p class="text-sm font-bold text-gray-700 mb-1">Place actions</p>
         <div class="text-sm text-gray-700 space-y-1 mb-2">
@@ -5294,7 +5373,7 @@ function renderHelpPage() {
       <!-- PRIVACY -->
       <div class="bg-white rounded-xl shadow border border-gray-100 p-4">
         <h3 class="text-lg font-bold text-primary mb-2 flex items-center gap-2"><i class="fas fa-shield-alt"></i> Privacy &amp; Data</h3>
-        <p class="text-sm text-gray-700 mb-3">Trekta has no accounts, no analytics and no servers of its own. Your maps, places, routes and photos are stored only on your device and are never sent anywhere. To show the map, Trekta downloads map pictures from OpenFreeMap; place-name searches in Explore go to OpenStreetMap. Like any website, those services see your internet address and the area or words you look up. Full details: Settings → Privacy &amp; Legal.</p>
+        <p class="text-sm text-gray-700 mb-3">Trekta has no accounts, no analytics and no servers of its own. Your maps, places, routes and photos are stored only on your device and are never sent anywhere. If you set up the backup folder, copies of your photos, backups and Trekta's log are kept in Downloads/Trekta on your phone. The log records what you do in Trekta, including map names, places and their descriptions. It stays on your phone unless you send it. To show the map, Trekta downloads map pictures from OpenFreeMap; place-name searches in Explore go to OpenStreetMap. Like any website, those services see your internet address and the area or words you look up. Full details: Settings → Privacy &amp; Legal.</p>
         <div class="bg-amber-50 border border-amber-200 rounded-lg p-3">
           <p class="text-sm font-bold text-amber-800 mb-1"><i class="fas fa-exclamation-triangle mr-1"></i> Sharing discloses your location</p>
           <p class="text-sm text-amber-900">Exported maps and shared photos contain GPS coordinates. Only share with people you trust.</p>
@@ -7562,7 +7641,7 @@ async function savePhotoBlob(blob) {
         let newId = null;
         request.onsuccess = () => { newId = request.result; };
         // Only report success once the photo is really written to storage
-        tx.oncomplete = () => resolve(newId);
+        tx.oncomplete = () => { resolve(newId); try { bkCopySoon(); } catch (e) {} };   // and a copy in Downloads/Trekta
         tx.onerror    = () => reject(tx.error || request.error);
         tx.onabort    = () => reject(tx.error || new Error('Photo save aborted'));
     });
@@ -7609,6 +7688,754 @@ async function deletePhotoBlob(id) {
 // ========================
 
 /** Every photo id used anywhere (maps, places, routes - including deleted-but-not-purged ones). */
+// Trekta: Repair photos, in an expanded map's tile (only when photos are lost, or removed ones are on record)
+let bkRepairOpenId = null;
+function mapRepairHtml(map) {
+    let lostN = 0, delN = 0; try { lostN = bkMissingInDig(map.id).length; delN = bkDigPhotoSets(map.id).removed.length; } catch (e) {}
+    if (!lostN && !delN) return '';
+    if (bkRepairOpenId !== map.id) return `<button type="button" onclick="event.stopPropagation();bkRepairOpenId='${map.id}';render()" class="w-full mt-3 py-2 rounded-xl border-2 border-red-600 text-red-700 font-bold bg-white"><i class="fas fa-tools mr-1"></i>${lostN ? `Repair photos (${lostN} lost)` : 'Repair photos'}</button>`;
+    return `<div onclick="event.stopPropagation()" class="mt-3 p-3 rounded-xl border-2 border-red-300 bg-red-50">
+        <p class="font-bold text-red-700 mb-1"><i class="fas fa-tools mr-1"></i>Repair photos</p>
+        <p class="text-sm text-gray-800 mb-2">${lostN ? `${lostN} photo${lostN === 1 ? ' is' : 's are'} lost from this map. Trekta will put ${lostN === 1 ? 'it' : 'them'} back from Downloads/Trekta/Photos.` : 'No photos in this map are lost.'}</p>
+        ${delN ? `<label class="flex items-center gap-2 text-sm text-gray-800 mb-3"><input type="checkbox" id="repair-deleted-${map.id}" class="h-5 w-5"> Also bring back photos I deleted (${delN})</label>` : ''}
+        <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="bkRepairOpenId=null;render()" class="py-2 rounded-lg bg-gray-200 font-bold text-sm">Cancel</button>
+            <button type="button" ${bkRepairing ? 'disabled' : ''} onclick="bkRepairDig('${map.id}', !!(document.getElementById('repair-deleted-${map.id}')||{}).checked)" class="py-2 rounded-lg bg-red-600 text-white font-bold text-sm"><i class="fas ${bkRepairing ? 'fa-spinner fa-spin' : 'fa-tools'} mr-1"></i>Repair</button>
+        </div></div>`;
+}
+// ===== Ported from Detekta V3.27: photo safety, backup folder Downloads/Trekta, Repair, the log =====
+// =====================================================================
+// V3.18: BACKUP FOLDER (Downloads/Trekta). A copy of every photo, kept outside the browser,
+// so the phone's browser can't take it away. Folders are the truth; the log is a convenience.
+//   Downloads/Trekta/Photos  Zips  JSON  Galleries  Log/Trekta-01.csv ... Trekta-31.csv
+// =====================================================================
+const BK_SUBS = ['Photos', 'Zips', 'JSON', 'Galleries', 'Log'];
+let bkDir = null;              // the Trekta folder (a FileSystemDirectoryHandle)
+let bkState = 'unknown';       // 'unsupported' | 'none' | 'prompt' | 'ok'
+let bkBusy = false, bkPending = 0, bkCopiesBytes = null, bkCopiesCount = null, bkLastError = '';
+function bkSupported() { return typeof window.showDirectoryPicker === 'function'; }
+function bkCopiedSet() { try { return new Set(JSON.parse(localStorage.getItem('trekta_bk_copied') || '[]').map(String)); } catch (e) { return new Set(); } }
+function bkSaveCopiedSet(set) { try { localStorage.setItem('trekta_bk_copied', JSON.stringify([...set])); } catch (e) {} }
+// the folder handle lives in its own tiny database
+function bkDb() { return new Promise((res, rej) => { const r = indexedDB.open('trekta-backup-folder', 1); r.onupgradeneeded = () => r.result.createObjectStore('h'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+async function bkStoreHandle(h) { const db = await bkDb(); await new Promise((res, rej) => { const t = db.transaction('h', 'readwrite'); t.objectStore('h').put(h, 'dir'); t.oncomplete = res; t.onerror = () => rej(t.error); }); }
+async function bkLoadHandle() { try { const db = await bkDb(); return await new Promise(res => { const r = db.transaction('h', 'readonly').objectStore('h').get('dir'); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); }); } catch (e) { return null; } }
+async function bkRefreshState() {
+    if (!bkSupported()) { bkState = 'unsupported'; return bkState; }
+    if (!bkDir) bkDir = await bkLoadHandle();
+    if (!bkDir) { bkState = 'none'; return bkState; }
+    try { const p = await bkDir.queryPermission({ mode: 'readwrite' }); bkState = p === 'granted' ? 'ok' : 'prompt'; } catch (e) { bkState = 'prompt'; }
+    if (bkState === 'ok') lgFlush();
+    return bkState;
+}
+/** The user picks Downloads (or a Trekta folder in it); Trekta makes its folders. Needs a tap. */
+async function bkChooseFolder() {
+    if (!bkSupported()) { showMessage('This phone’s browser can’t save into a chosen folder. Backups still go to Downloads as before.', 'error'); return; }
+    try {
+        let dir = await window.showDirectoryPicker({ id: 'trekta-backup', mode: 'readwrite', startIn: 'downloads' });
+        if (dir.name !== 'Trekta') dir = await dir.getDirectoryHandle('Trekta', { create: true });
+        for (const s of BK_SUBS) await dir.getDirectoryHandle(s, { create: true });
+        bkDir = dir; await bkStoreHandle(dir); bkState = 'ok';
+        // the test the plan asked for: a small file written, read back and checked
+        const ok = await bkWriteVerified('Log', 'folder-test.txt', new Blob(['Trekta can save here. ' + new Date().toISOString()], { type: 'text/plain' }));
+        await bkLog('Test', 'Log', 'folder-test.txt', '', ok.size, ok.ok ? 'verified' : 'FAILED');
+        showMessage(ok.ok ? 'Backup folder ready: Trekta/Photos, Zips, JSON, Galleries and Log made, and a test file saved and checked.' : 'The folder was made, but the test file did not save properly.', ok.ok ? 'success' : 'error');
+        bkCopyPending();
+    } catch (e) { if (e && e.name !== 'AbortError') showMessage('Could not use that folder: ' + (e.message || e.name), 'error'); }
+    render();
+}
+/** After a restart Android may want the folder allowed again: one tap. */
+async function bkAllow() {
+    if (!bkDir) return bkChooseFolder();
+    try { const p = await bkDir.requestPermission({ mode: 'readwrite' }); bkState = p === 'granted' ? 'ok' : 'prompt'; } catch (e) { bkState = 'prompt'; }
+    if (bkState === 'ok') { showMessage('Backup folder allowed. Copying any waiting photos now.', 'success'); bkCopyPending(); }
+    render();
+}
+/** Write a file, then read it back and check its size. A copy that silently failed is a loss postponed. */
+async function bkWriteVerified(sub, name, blob) {
+    const d = await bkDir.getDirectoryHandle(sub, { create: true });
+    const fh = await d.getFileHandle(name, { create: true });
+    const w = await fh.createWritable(); await w.write(blob); await w.close();
+    const back = await fh.getFile();
+    return { ok: back.size === blob.size, size: back.size };
+}
+function bkCsv(v) { const t = String(v == null ? '' : v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; }
+/** One line in Log/Trekta-01.csv ... Trekta-31.csv for every file saved (and for deletions, so Repair can tell). */
+/** V3.22: log date as 2026-12-11 06:33:12 - can't be misread, sorts properly. */
+function bkStamp() { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; }
+// V3.23: THE LOG. Every change to a map, place, route, photo or setting, every export, QR code, backup,
+// repair and error gets a line. Lines are kept on the phone first (so nothing is lost before the folder
+// is set up, or while it needs allowing), then added to Downloads/Trekta/Log/Trekta-01.csv ... Trekta-31.csv.
+const LG_KEEP = 3000;
+let lgChain = Promise.resolve();
+function lgLines() { try { return JSON.parse(localStorage.getItem('trekta_log_lines') || '[]'); } catch (e) { return []; } }
+function lgUnsent() { return Number(localStorage.getItem('trekta_log_unsent') || 0); }
+function bkLog(type, folder, name, dig, size, note) {
+    const line = [bkStamp(), type, folder, name, dig, size, note || ''].map(bkCsv).join(',');
+    try {
+        let ls = lgLines(); ls.push(line);
+        if (ls.length > LG_KEEP) ls = ls.slice(-LG_KEEP);
+        localStorage.setItem('trekta_log_lines', JSON.stringify(ls));
+        localStorage.setItem('trekta_log_unsent', String(Math.min(ls.length, lgUnsent() + 1)));
+    } catch (e) { console.warn('Log keep failed', e); }
+    return lgFlush();
+}
+/** V3.26: one log file per day of the month, Log/Trekta-01.csv ... Trekta-31.csv. When a day comes round
+ *  again the next month, that file is started afresh, so the log never holds more than 31 days. */
+const LG_HEAD = 'Date,Type,Folder,File,Map,Size (bytes),Note\n';
+function lgDayFile(date10) { return 'Trekta-' + date10.slice(8, 10) + '.csv'; }
+function lgFlush() {
+    lgChain = lgChain.then(async () => {
+        if (bkState !== 'ok' || !bkDir) return;
+        const n = lgUnsent(); if (!n) return;
+        const send = lgLines().slice(-n);
+        try {
+            const d = await bkDir.getDirectoryHandle('Log', { create: true });
+            const byDay = new Map();   // lines go to the file of the day they happened (they can wait days for Allow)
+            send.forEach(l => { const day = /^\d{4}-\d\d-\d\d/.test(l) ? l.slice(0, 10) : bkStamp().slice(0, 10); if (!byDay.has(day)) byDay.set(day, []); byDay.get(day).push(l); });
+            for (const [day, lines] of byDay) {
+                const fh = await d.getFileHandle(lgDayFile(day), { create: true });
+                const f = await fh.getFile();
+                let first = ''; if (f.size) { const t = await f.slice(0, 200).text(); first = (t.split('\n')[1] || '').slice(0, 10); }
+                const fresh = !f.size || (first && first !== day);   // last month's file for this day: start again
+                const w = await fh.createWritable({ keepExistingData: !fresh });
+                if (fresh) await w.write(LG_HEAD); else await w.seek(f.size);
+                await w.write(lines.join('\n') + '\n'); await w.close();
+            }
+            localStorage.setItem('trekta_log_unsent', String(Math.max(0, lgUnsent() - n)));
+        } catch (e) { console.warn('Log write failed', e); }
+    }).catch(() => {});
+    return lgChain;
+}
+// --- spotting changes: each save is compared with the last one, so every way of changing things is caught ---
+function lgHash(t) { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
+function lgShow(v) {
+    if (v == null || v === '' || (Array.isArray(v) && !v.length)) return '(empty)';
+    let t = typeof v === 'string' ? v : JSON.stringify(v);
+    if (/^data:image/.test(t)) return '(picture)';
+    t = t.replace(/\s+/g, ' ');
+    return t.length > 40 ? t.slice(0, 40) + '…' : t;
+}
+const LG_SKIP = /^(dateLastChanged|lastOpened|lastUsed|lastViewed|lastSeen|lastExported|updatedAt|findPhotoRef|mapPhotoRef|placePhotoRef|photoRef|photoData|mapPhotoData|placePhotoData|photoDataUrl|demo|_)/i;
+function lgFields(o, only) {
+    const r = {};
+    for (const k in o) {
+        if (only ? !only.includes(k) : (LG_SKIP.test(k) || k === 'targets' || k === 'tracks')) continue;
+        const v = o[k]; if (typeof v === 'function') continue;
+        if (v == null || v === '' || (Array.isArray(v) && !v.length)) continue;
+        if (k === 'photos' || k === 'removedPhotoIds') { let ids = []; try { ids = [...bkIdsOf([v])]; } catch (e) {} r[k] = 'ids:' + ids.sort().join(','); continue; }
+        r[k] = lgHash(JSON.stringify(v === undefined ? null : v)) + '|' + lgShow(v);
+    }
+    return r;
+}
+function lgSnapshot() {
+    const m = {};
+    (maps || []).forEach(d => {
+        if (!d || d.isDemo || String(d.id).startsWith('__')) return;   // the demo map and the tour's practice map aren't logged
+        m['d:' + d.id] = { k: 'Map', n: d.name || 'Untitled map', g: d.name || '', f: lgFields(d) };
+        (d.targets || []).forEach(t => { if (t) m['t:' + d.id + ':' + t.id] = { k: 'Place', n: t.description || '(no name)', g: d.name || '', f: lgFields(t) }; });
+        (d.tracks || []).forEach(t => { if (t) m['k:' + d.id + ':' + t.id] = { k: 'Route', n: t.name || '(route)', g: d.name || '', f: lgFields(t, ['name', 'description', 'isRecording', 'isVisible', 'color']) }; });
+    });
+    (favourites || []).forEach(f => { if (f) m['f:' + f.id] = { k: 'Favourite', n: f.description || '(no name)', g: f.mapName || '', f: lgFields(f) }; });
+    return m;
+}
+function lgDescribe(a, b) {
+    const out = [];
+    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+        const x = a[k] || '', y = b[k] || '';
+        if (x === y) continue;
+        // V3.27: blank to blank isn't a change, nor are internal fields (older saved snapshots still list them)
+        const blank = v => !v || v === 'ids:' || /\|\(empty\)$/.test(v);
+        if (blank(x) && blank(y)) continue;
+        if (LG_SKIP.test(k)) continue;
+        if (x.startsWith('ids:') || y.startsWith('ids:')) {
+            const xs = new Set(x.slice(4).split(',').filter(Boolean)), ys = new Set(y.slice(4).split(',').filter(Boolean));
+            const add = [...ys].filter(i => !xs.has(i)), del = [...xs].filter(i => !ys.has(i));
+            const what = k === 'photos' ? 'photos' : 'removed photos on record';
+            if (add.length || del.length) out.push(what + (add.length ? ' +[' + add.join(' ') + ']' : '') + (del.length ? ' −[' + del.join(' ') + ']' : ''));
+            continue;
+        }
+        out.push(k + ': ' + (x.split('|').slice(1).join('|') || '(none)') + ' → ' + (y.split('|').slice(1).join('|') || '(none)'));
+    }
+    return out;
+}
+let lgDiffTimer = null;
+function lgDiffSoon() { clearTimeout(lgDiffTimer); lgDiffTimer = setTimeout(lgDiff, 1200); }
+function lgDiff() {
+    if (typeof tourState !== 'undefined' && tourState) return;   // a tour's practice changes aren't kept
+    let old = null; try { old = JSON.parse(localStorage.getItem('trekta_log_snap') || 'null'); } catch (e) {}
+    const now = lgSnapshot();
+    try { localStorage.setItem('trekta_log_snap', JSON.stringify(now)); } catch (e) {}
+    if (!old) { bkLog('Log started', '', '', '', '', Object.values(now).filter(v => v.k === 'Map').length + ' maps, ' + Object.values(now).filter(v => v.k === 'Place').length + ' places'); return; }
+    for (const key of Object.keys(now)) {
+        const a = old[key], b = now[key];
+        if (!a) { bkLog(b.k + ' created', '', b.n, b.g, '', ''); continue; }
+        const ch = lgDescribe(a.f, b.f);
+        if (ch.length) bkLog(b.k + ' changed', '', b.n, b.g, '', ch.join('; '));
+    }
+    for (const key of Object.keys(old)) if (!now[key]) bkLog(old[key].k + ' deleted', '', old[key].n, old[key].g, '', '');
+}
+/** Wrap a function so using it adds a line to the log (exports, QR codes, photos, settings...). */
+function lgWrap(fname, fn) {
+    const orig = window[fname]; if (typeof orig !== 'function' || orig._lg) return;
+    const w = function (...args) {
+        let r; try { r = orig.apply(this, args); } catch (e) { try { bkLog('Failed', '', fname, '', '', String(e && e.message || e)); } catch (_) {} throw e; }
+        Promise.resolve(r).then(v => { try { fn(args, v); } catch (_) {} }, e => { try { bkLog('Failed', '', fname, '', '', String(e && e.message || e)); } catch (_) {} });
+        return r;
+    };
+    w._lg = true; window[fname] = w;
+}
+function lgDigName() { try { const d = (maps || []).find(x => x && x.status === 'Open'); return d ? d.name : ''; } catch (e) { return ''; } }
+let lgErrors = 0;
+function lgError(msg) { if (++lgErrors > 30) return; bkLog('Error', '', '', lgDigName(), '', String(msg || '').slice(0, 300)); }
+window.addEventListener('error', e => lgError((e.message || 'error') + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')));
+window.addEventListener('unhandledrejection', e => lgError('Unhandled: ' + (e.reason && (e.reason.message || e.reason.name) || e.reason)));
+let lgHooked = false;
+function lgSetupHooks() {
+    if (lgHooked) return; lgHooked = true;
+    lgKeepForms();
+    lgWrap('savePhotoBlob', (a, id) => { if (photoTestRunning) return; bkLog('Photo saved', '', 'photo ' + id, lgDigName(), a[0] && a[0].size, 'in the app'); });
+    lgWrap('deletePhotoBlob', (a) => { if (photoTestRunning) return; bkLog('Photo removed', '', 'photo ' + a[0], '', '', 'from the app’s storage'); });
+    lgWrap('actuallyExportOpenMap', () => bkLog('Export', '', 'Back up (ZIP)', lgDigName(), '', ''));
+    lgWrap('actuallyExportOpenMapAsGPX', () => bkLog('Export', '', 'GPX', lgDigName(), '', ''));
+    lgWrap('exportMapReportPdf', () => bkLog('Export', '', 'PDF report', lgDigName(), '', ''));
+    lgWrap('exportOpenMapPdf', () => bkLog('Export', '', 'PDF', lgDigName(), '', ''));
+    lgWrap('exportPhotoGallery_Download', () => bkLog('Export', '', 'Photo gallery', lgDigName(), '', ''));
+    lgWrap('exportOpenMapPhotoGallery_ToFolder', () => bkLog('Export', '', 'Photo gallery to folder', lgDigName(), '', ''));
+    lgWrap('exportAllMapsPhotoGalleries_ToFolder', () => bkLog('Export', '', 'All photo galleries to folder', '', '', ''));
+    lgWrap('mapSaveAsZip', (a) => bkLog('Export', '', 'Map saved as ZIP', ((maps || []).find(d => d && String(d.id) === String(a[0])) || {}).name || '', '', ''));
+    lgWrap('exportData', () => bkLog('Export', '', 'All data (JSON)', '', '', ''));
+    lgWrap('importData', () => bkLog('Import', '', 'All data (JSON)', '', '', ''));
+    lgWrap('showPlaceQrModalFor', (a) => bkLog('QR code', '', (a[0] && a[0].description) || '', (a[1] && a[1].name) || '', '', 'shown'));
+    lgWrap('handlePlaceQrScanned', (a) => bkLog('QR scanned', '', '', lgDigName(), '', String(a[0] || '').slice(0, 80)));
+    lgWrap('setPhotoLock', (a) => bkLog('Photo lock', '', a[0] ? 'on' : 'off', '', '', a[1] || ''));
+    lgWrap('testPhotoStorage', () => setTimeout(() => bkLog('Storage test', '', '', '', '', photoLocked() ? 'FAILED - photos stay switched off' : 'passed (2 MB test photo saved, read back, removed)'), 300));
+    lgWrap('savePhotoSettingsToLocalStorage', () => { try { bkLog('Settings', '', 'Photo settings', '', '', lgShow(localStorage.getItem('geoFindPhotoSettings') || '')); } catch (e) {} });
+    lgWrap('saveUserMapTilerKey', () => bkLog('Settings', '', 'Map key', '', '', 'changed'));
+    lgWrap('bkRepairDig', (a, v) => bkLog('Repair', '', '', ((maps || []).find(d => d && String(d.id) === String(a[0])) || {}).name || '', '', (a[1] ? 'lost and deleted photos' : 'lost photos') + (v != null ? ' · result ' + lgShow(v) : '')));
+    lgWrap('bkAllow', () => bkLog('Backup folder', '', '', '', '', 'allow tapped, now ' + bkState));
+    let st = 'browser'; try { if (matchMedia('(display-mode: standalone)').matches) st = 'installed app'; } catch (e) {}
+    bkLog('App started', '', 'V' + APP_VERSION, '', '', st + ' · ' + (navigator.userAgent.match(/Android [\d.]+|iPhone OS [\d_]+|Windows NT [\d.]+|Mac OS X [\d_]+/) || [''])[0] + ' · ' + (navigator.userAgent.match(/Chrome\/\d+/) || [''])[0]);
+    try { if (navigator.storage && navigator.storage.persisted) navigator.storage.persisted().then(p => { if (!p) bkLog('Storage', '', '', '', '', 'NOT protected - the phone could clear it'); }); } catch (e) {}
+}
+/** V3.24: redraw only if nobody is filling in a form (background jobs must never wipe what you typed). */
+function bkSoftRender() { if (document.querySelector('form[id^="edit-"]')) return; render(); }
+/** V3.24: anything that redraws the page keeps what's typed in an open Edit form, and which sections are open. */
+function lgKeepForms() {
+    const orig = window.render; if (typeof orig !== 'function' || orig._kf) return;
+    const keyOf = f => f.id + '|' + ((f.querySelector('input[type=hidden][name]') || {}).value || '');
+    const fields = f => { const seen = {}, out = {}; [...f.elements].forEach(el => { if (/^(button|submit|reset|file)$/.test(el.type) || el.tagName === 'BUTTON') return; const b = el.id || ('n:' + el.name + ':' + (el.type === 'checkbox' || el.type === 'radio' ? el.value : '')); const k = b + '#' + (seen[b] = (seen[b] || 0) + 1); out[k] = el; }); return out; };
+    const w = function (...args) {
+        const saved = [];
+        document.querySelectorAll('form[id^="edit-"]').forEach(f => {
+            const vals = {}; for (const [k, el] of Object.entries(fields(f))) vals[k] = (el.type === 'checkbox' || el.type === 'radio') ? el.checked : el.value;
+            const open = [...f.querySelectorAll('details')].map(d => d.open);
+            const ae = document.activeElement, act = ae && f.contains(ae) ? (Object.entries(fields(f)).find(([k, el]) => el === ae) || [null])[0] : null;
+            saved.push({ id: f.id, key: keyOf(f), vals, open, act });
+        });
+        const r = orig.apply(this, args);
+        saved.forEach(sv => {
+            const f = document.getElementById(sv.id); if (!f || keyOf(f) !== sv.key) return;
+            const now = fields(f);
+            for (const [k, v] of Object.entries(sv.vals)) { const el = now[k]; if (!el) continue; if (el.type === 'checkbox' || el.type === 'radio') el.checked = v; else if (el.value !== v) el.value = v; }
+            f.querySelectorAll('details').forEach((d, i) => { if (i < sv.open.length) d.open = sv.open[i]; });
+            if (sv.id === 'edit-map-form') try { updateEditMapPhotoPreview(); } catch (e) {}
+            if (sv.act && now[sv.act]) try { now[sv.act].focus({ preventScroll: true }); } catch (e) {}
+        });
+        try { lgTidyForms(); } catch (e) {}
+        return r;
+    };
+    w._kf = true; window.render = w;
+}
+/** V3.25: map forms are laid out flat: sections open, text boxes fit their text, Save/Cancel stay on screen. */
+function lgFitBox(t) { if (t.dataset && t.dataset.fixed) return; t.style.height = 'auto'; const lh = parseFloat(getComputedStyle(t).lineHeight) || 24; t.style.height = Math.max(t.scrollHeight + 4, lh * 2 + 20) + 'px'; }
+const lgMoreOpen = {};
+function lgCountMore(f) {
+    const more = f && f.querySelector('.dz-more'); if (!more) return;
+    let n = 0; more.querySelectorAll('input, select, textarea').forEach(el => { if (el.type === 'checkbox' || el.type === 'radio') { if (el.checked) n++; } else if (el.type !== 'hidden' && String(el.value || '').trim()) n++; });
+    const sub = more.querySelector('.dz-sub'); if (sub) sub.textContent = n ? n + ' filled in' : 'Optional - permission, ground, weather, notes';
+}
+function lgTidyForms() {
+    if (!document.querySelector('#edit-map-form, #new-map-form')) for (const k in lgMoreOpen) delete lgMoreOpen[k];
+    const nav = document.querySelector('nav.fixed.bottom-0'); if (nav) document.documentElement.style.setProperty('--dz-navh', nav.offsetHeight + 'px');
+    document.querySelectorAll('#edit-map-form, #new-map-form').forEach(f => {
+        if (!f.offsetParent) return;
+        // V3.26: all the optional details in one box, shut unless opened (most people never fill them in)
+        let more = f.querySelector('.dz-more');
+        if (!more) {
+            const h = [...f.querySelectorAll('h4')].find(x => /Permission\s*&\s*Site Details/i.test(x.textContent));
+            if (h && h.parentElement) {
+                const box = h.parentElement;
+                more = document.createElement('details'); more.className = 'dz-more';
+                more.innerHTML = '<summary><i class="fas fa-clipboard-list"></i><span>Permission &amp; site details<br><span class="dz-sub"></span></span><i class="fas fa-chevron-down dz-chev"></i></summary>';
+                [...box.children].forEach(c => { if (c !== h) more.appendChild(c); });
+                h.replaceWith(more);
+                more.open = !!lgMoreOpen[f.id];
+                more.addEventListener('toggle', () => { lgMoreOpen[f.id] = more.open; });
+            }
+        }
+        f.querySelectorAll('.dz-more details').forEach(d => { d.open = true; });
+        lgCountMore(f);
+        if (false) {
+            let n = 0; more.querySelectorAll('input, select, textarea').forEach(el => { if (el.type === 'checkbox' || el.type === 'radio') { if (el.checked) n++; } else if (el.type !== 'hidden' && String(el.value || '').trim()) n++; });
+            const sub = more.querySelector('.dz-sub'); if (sub) sub.textContent = n ? n + ' filled in' : 'Optional - permission, ground, weather, notes';
+        }
+        f.querySelectorAll('textarea').forEach(t => { t.rows = 2; lgFitBox(t); });
+    });
+    lgFloatBar();
+}
+/** While a map form is on screen and its own Save button isn't, a Cancel / Save bar sits just above the tabs. */
+function lgFloatBar() {
+    const f = [...document.querySelectorAll('#edit-map-form, #new-map-form')].find(x => x.offsetParent);
+    let fb = document.getElementById('dz-floatbar');
+    if (!f) { if (fb) fb.remove(); return; }
+    const save = [...f.querySelectorAll('button[type=submit]')].pop();
+    const r = save ? save.getBoundingClientRect() : null, navh = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dz-navh')) || 72;
+    const fr = f.getBoundingClientRect();
+    const show = r && (r.top > innerHeight - navh - 10) && fr.top < innerHeight - navh - 120;
+    if (!show) { if (fb) fb.style.display = 'none'; return; }
+    if (!fb) {
+        fb = document.createElement('div'); fb.id = 'dz-floatbar';
+        fb.innerHTML = '<button type="button" style="background:#e5e7eb;color:#374151;border:2px solid #9ca3af">Cancel</button><button type="button" style="background:#22c55e;color:#fff">Save Changes</button>';
+        document.body.appendChild(fb);
+    }
+    const [c, sv] = fb.querySelectorAll('button');
+    sv.textContent = save.textContent.trim() || 'Save';
+    c.onclick = () => { const cb = [...f.querySelectorAll('button')].find(b => /cancel/i.test(b.textContent)); if (cb) cb.click(); fb.style.display = 'none'; };
+    sv.onclick = () => { if (f.reportValidity()) f.requestSubmit(save); };
+    fb.style.display = 'flex';
+}
+window.addEventListener('scroll', () => { try { lgFloatBar(); } catch (e) {} }, { passive: true, capture: true });
+document.addEventListener('click', e => { const sm = e.target && e.target.closest && e.target.closest('.dz-more > summary'); if (!sm) return; e.preventDefault(); e.stopPropagation(); const d = sm.parentElement, f = d.closest('form'); d.open = !d.open; if (f) lgMoreOpen[f.id] = d.open; }, true);
+document.addEventListener('toggle', e => { const d = e.target; if (d && d.classList && d.classList.contains('dz-more') && d.open) d.querySelectorAll('textarea').forEach(lgFitBox); }, true);
+document.addEventListener('change', e => { const f = e.target && e.target.closest && e.target.closest('#edit-map-form, #new-map-form'); if (f) lgCountMore(f); });
+document.addEventListener('input', e => { const t = e.target; try { const f = t && t.closest && t.closest('#edit-map-form, #new-map-form'); if (f) lgCountMore(f); } catch (_) {} if (t && t.tagName === 'TEXTAREA' && t.closest('#edit-map-form, #new-map-form')) lgFitBox(t); });
+document.addEventListener('click', e => { const sm = e.target && e.target.closest && e.target.closest('#edit-map-form .dz-more details > summary, #new-map-form .dz-more details > summary'); if (sm) e.preventDefault(); }, true);
+/** Settings: send the log, for help with a problem. Uses the phone's Share, so it can go by email or message. */
+async function lgShareLog() {
+    let blob = null;
+    try {
+        await lgFlush();
+        if (bkState === 'ok' && bkDir) {
+            const d = await bkDir.getDirectoryHandle('Log'); let all = [];
+            for await (const [name, h] of d.entries()) if (/^Trekta(-\d\d)?\.csv$/.test(name)) { const t = await (await h.getFile()).text(); all = all.concat(t.split('\n').filter(l => /^\d{4}-\d\d-\d\d /.test(l))); }
+            if (all.length) { all.sort(); blob = new Blob([LG_HEAD + all.join('\n') + '\n'], { type: 'text/csv' }); }
+        }
+    } catch (e) {}
+    if (!blob) blob = new Blob([LG_HEAD + lgLines().join('\n') + '\n'], { type: 'text/csv' });
+    const file = new File([blob], 'Trekta log ' + bkStamp().slice(0, 10) + '.csv', { type: 'text/csv' });
+    const text = 'Trekta log for support.trekta@gmail.com - V' + APP_VERSION + ' - ' + navigator.userAgent;
+    try {
+        if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Trekta log', text }); bkLog('Log sent', '', file.name, '', file.size, 'shared'); return; }
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+    showMessage('Sharing isn’t available here, so the log was saved to Downloads instead.', 'success');
+}
+function bkSafe(s) { return String(s || '').replace(/\p{Extended_Pictographic}|\uFE0F/gu, '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60); }
+/** Every stored photo, with the find or dig it belongs to (for a name a person can read). */
+function bkPhotoOwners() {
+    const m = new Map();
+    // V3.18: a dig can have several photos of its own, and its stakes can have photos too
+    (maps || []).forEach(d => { if (!d || d.deleted || String(d.id).startsWith('__')) return;
+        const own = new Set(); [].concat(d.photos || [], d.mapPhotoRef ? [d.mapPhotoRef] : []).forEach(r => collectIndexedDbPhotoIdsFromRefs(r).forEach(id => own.add(String(id))));
+        [...own].forEach((id, i) => m.set(id, { dig: d, what: 'Map photo - ' + (i + 1), when: d.creationDate || d.dateCreated }));
+        (d.targets || []).forEach(t => { if (!t || t.deleted) return; const tids = new Set(); [].concat(t.photos || [], t.placePhotoRef ? [t.placePhotoRef] : [], t.photoRef ? [t.photoRef] : []).forEach(r => collectIndexedDbPhotoIdsFromRefs(r).forEach(id => tids.add(String(id))));
+            [...tids].forEach((id, i) => { if (!m.has(id)) m.set(id, { dig: d, what: (t.description || 'Place') + ' - ' + (i + 1), when: t.time || t.dateCreated || d.creationDate }); }); });
+        collectIndexedDbPhotoIdsFromMap(d).forEach(id => { if (!m.has(String(id))) m.set(String(id), { dig: d, what: 'Map photo', when: d.creationDate || d.dateCreated }); });   // anything else in the dig
+    });
+    (favourites || []).forEach(f => { if (!f || f.deleted) return; const d = (maps || []).find(s => String(s.id) === String(f.mapId));
+        [...collectIndexedDbPhotoIdsFromFavourite(f)].forEach((id, i) => m.set(String(id), { dig: d, what: (f.description || f.type || 'Find') + ' - ' + (i + 1), when: f.dateCreated || f.dateLogged })); });
+    return m;
+}
+function bkCountPending() {
+    const owners = bkPhotoOwners(), done = bkCopiedSet();
+    bkPending = [...owners.keys()].filter(id => !done.has(id)).length;
+    return bkPending;
+}
+/** Copy every photo not yet copied: verified, logged, remembered. Runs after photos are taken, at start, and on return. */
+async function bkCopyPending() {
+    try { lgFlush(); } catch (e) {}
+    if (bkBusy) return;
+    try { await bkTrackRemovals(); } catch (e) { console.warn(e); }
+    bkCountPending();
+    const was = bkState; try { await bkRefreshState(); } catch (e) {}
+    if (was === 'unknown' && bkState !== 'ok') bkLog('Backup folder', '', '', '', '', bkState === 'prompt' ? 'needs allowing' : bkState === 'none' ? 'not set up' : bkState);
+    if (!bkPending) { try { if (currentPage === 'Home' || currentPage === 'Settings') bkSoftRender(); } catch (e) {} return; }
+    if ((await bkRefreshState()) !== 'ok') { try { if (currentPage === 'Home' || currentPage === 'Settings') bkSoftRender(); } catch (e) {} return; }
+    bkBusy = true; bkLastError = '';
+    const owners = bkPhotoOwners(), done = bkCopiedSet();
+    for (const [id, o] of owners) {
+        if (done.has(id)) continue;
+        try {
+            const blob = await loadPhotoBlob(isNaN(Number(id)) ? id : Number(id));
+            if (!blob) continue;   // already missing from the phone: nothing to copy
+            const day = new Date(o.when || Date.now()); const ds = isNaN(day) ? '' : day.toISOString().slice(0, 10) + ' ';
+            const ext = /png/.test(blob.type) ? 'png' : 'jpg';
+            const name = `${ds}${bkSafe(o.dig ? o.dig.name : 'Trekta')} - ${bkSafe(o.what)} [${id}].${ext}`;
+            const r = await bkWriteVerified('Photos', name, blob);
+            if (!r.ok || r.size !== blob.size) { bkLastError = 'A photo copy did not check out; it will be tried again.'; continue; }
+            done.add(id); bkSaveCopiedSet(done);
+            await bkLog('Photo', 'Photos', name, o.dig ? o.dig.name : '', r.size, 'verified');
+        } catch (e) { bkLastError = (e && (e.message || e.name)) || 'copy failed'; if (e && /NotAllowed|Security/.test(e.name)) { bkState = 'prompt'; break; } }
+    }
+    bkBusy = false; bkCountPending(); bkCopiesBytes = null;
+    try { if (currentPage === 'Home' || currentPage === 'Settings') bkSoftRender(); } catch (e) {}
+}
+let bkCopyTimer = 0;
+function bkCopySoon() { clearTimeout(bkCopyTimer); bkCopyTimer = setTimeout(bkCopyPending, 2500); }
+setTimeout(bkCopyPending, 3000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') bkCopySoon(); });
+// ---- V3.20: REMOVED PHOTOS. Every photo a dig, stake or find has ever had stays on record: what it has now, and what you removed. ----
+function bkOwnerKey(kind, o, d) { return kind === 'find' ? 'f:' + o.id : kind === 'stake' ? 't:' + (d && d.id) + ':' + o.id : 'd:' + o.id; }
+function bkIdsOf(refsList) { const s = new Set(); refsList.forEach(r => { try { collectIndexedDbPhotoIdsFromRefs(r).forEach(id => s.add(String(id))); } catch (e) {} }); return s; }
+function bkCurrentByOwner() {
+    const m = new Map();
+    (maps || []).forEach(d => { if (!d || d.deleted || String(d.id).startsWith('__')) return;
+        m.set(bkOwnerKey('dig', d), { o: d, ids: bkIdsOf([].concat(d.photos || [], d.mapPhotoRef ? [d.mapPhotoRef] : [])), dig: d });
+        (d.targets || []).forEach(t => { if (t && !t.deleted) m.set(bkOwnerKey('stake', t, d), { o: t, ids: bkIdsOf([].concat(t.photos || [], t.placePhotoRef ? [t.placePhotoRef] : [], t.photoRef ? [t.photoRef] : [])), dig: d }); }); });
+    (favourites || []).forEach(f => { if (f && !f.deleted) m.set(bkOwnerKey('find', f), { o: f, ids: new Set([...collectIndexedDbPhotoIdsFromFavourite(f)].map(String)), dig: (maps || []).find(s => String(s.id) === String(f.mapId)) }); });
+    return m;
+}
+async function bkTrackRemovals() {
+    let known = {}; try { known = JSON.parse(localStorage.getItem('trekta_bk_known') || '{}'); } catch (e) {}
+    const cur = bkCurrentByOwner(), next = {}; let changed = false;
+    for (const [k, v] of cur) {
+        next[k] = [...v.ids];
+        const before = known[k] || [];
+        const gone = before.filter(id => !v.ids.has(String(id)));
+        if (gone.length) {
+            v.o.removedPhotoIds = [...new Set([...(v.o.removedPhotoIds || []).map(String), ...gone.map(String)])];
+            changed = true;
+            if (bkState === 'ok') for (const id of gone) await bkLog('Deleted', 'Photos', '[' + id + ']', v.dig ? v.dig.name : '', '', 'removed in Trekta (copy kept)');
+        }
+    }
+    try { localStorage.setItem('trekta_bk_known', JSON.stringify(next)); } catch (e) {}
+    if (changed) { _mapsDirty = true; try { flushMapsSave(); } catch (e) {} }
+}
+// ---- V3.20: REPAIR a dig from Downloads/Trekta/Photos. Only photos that are lost; deleted ones only if asked. ----
+function bkDigPhotoSets(digId) {
+    const owners = [...bkCurrentByOwner().values()].filter(v => v.dig && String(v.dig.id) === String(digId));
+    const current = new Set(), removed = [];
+    owners.forEach(v => { v.ids.forEach(id => current.add(id)); (v.o.removedPhotoIds || []).forEach(id => { if (!v.ids.has(String(id))) removed.push({ id: String(id), owner: v.o }); }); });
+    return { owners, current, removed };
+}
+function bkMissingInDig(digId) {
+    const gone = new Set((photoSafety.goneIds || []).map(String));
+    return [...bkDigPhotoSets(digId).current].filter(id => gone.has(id));
+}
+async function bkFindCopies(ids) {
+    const want = new Set(ids.map(String)), found = new Map();
+    const d = await bkDir.getDirectoryHandle('Photos', { create: true });
+    for await (const [name, h] of d.entries()) { const m = h.kind === 'file' && name.match(/\[([^\]]+)\]\.[a-z0-9]+$/i); if (m && want.has(m[1])) found.set(m[1], { name, h }); }
+    return found;
+}
+async function bkPutBlobWithId(id, blob) {
+    const db = await openPhotoDB();
+    await new Promise((res, rej) => { const tx = db.transaction(PHOTO_STORE_NAME, 'readwrite'); tx.objectStore(PHOTO_STORE_NAME).put({ id: isNaN(Number(id)) ? id : Number(id), blob, createdAt: Date.now() }); tx.oncomplete = res; tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error); });
+}
+let bkRepairing = false;
+async function bkRepairDig(digId, alsoDeleted) {
+    if (bkRepairing) return;
+    if ((await bkRefreshState()) === 'prompt' && bkDir) { try { bkState = (await bkDir.requestPermission({ mode: 'readwrite' })) === 'granted' ? 'ok' : 'prompt'; } catch (e) {} if (bkState === 'ok') bkLog('Backup folder', '', '', '', '', 'allowed from Repair'); }
+    if (bkState !== 'ok') { bkLog('Repair', '', '', '', '', 'stopped: backup folder ' + (bkState === 'prompt' ? 'not allowed' : 'not set up')); showMessage(bkState === 'prompt' ? 'Repair needs the backup folder allowed. Tap Allow when the phone asks.' : 'Choose the backup folder first (Settings → Backup folder).', 'error'); return; }
+    bkRepairing = true; render();
+    const dig = (maps || []).find(s => String(s.id) === String(digId));
+    let restored = 0, back = 0, notFound = 0;
+    try {
+        await checkPhotoSafety();
+        const lost = bkMissingInDig(digId);
+        const sets = bkDigPhotoSets(digId);
+        const deleted = alsoDeleted ? sets.removed : [];
+        const copies = await bkFindCopies(lost.concat(deleted.map(r => r.id)));
+        for (const id of lost) {
+            const c = copies.get(String(id)); if (!c) { notFound++; continue; }
+            const f = await c.h.getFile(); await bkPutBlobWithId(id, f); restored++;
+            await bkLog('Restored', 'Photos', c.name, dig ? dig.name : '', f.size, 'lost photo put back');
+        }
+        for (const r of deleted) {
+            const c = copies.get(String(r.id)); if (!c) { notFound++; continue; }
+            const f = await c.h.getFile(); await bkPutBlobWithId(r.id, f);
+            r.owner.photos = Array.isArray(r.owner.photos) ? r.owner.photos : [];
+            r.owner.photos.push('idb:' + r.id);
+            r.owner.removedPhotoIds = (r.owner.removedPhotoIds || []).filter(x => String(x) !== String(r.id));
+            back++;
+            await bkLog('Restored', 'Photos', c.name, dig ? dig.name : '', f.size, 'deleted photo brought back');
+        }
+        if (back) { _mapsDirty = true; await flushMapsSave(); try { localStorage.removeItem('trekta_bk_known'); } catch (e) {} await bkTrackRemovals(); }
+        await checkPhotoSafety();
+        if (photoSafety.missing <= photoLockAckMissing()) { try { localStorage.setItem('trekta_photo_lock_ack', String(photoSafety.missing)); } catch (e) {} }
+        const parts = [];
+        if (restored) parts.push(`${restored} lost photo${restored === 1 ? '' : 's'} put back`);
+        if (back) parts.push(`${back} deleted photo${back === 1 ? '' : 's'} brought back`);
+        if (notFound) parts.push(`${notFound} not found in Downloads/Trekta/Photos`);
+        showMessage(parts.length ? 'Repair: ' + parts.join(', ') + '.' : 'Nothing to repair: no photos in this map are lost.', notFound && !restored && !back ? 'error' : 'success');
+    } catch (e) { showMessage('Repair stopped: ' + (e.message || e.name), 'error'); }
+    bkRepairing = false; mapMenuMode = ''; bkRepairOpenId = null; render();
+}
+// ---- V3.20: backups (ZIP), the dig as JSON, and a photo gallery, saved into their folders ----
+async function bkSaveBackupSet(digName, zipBlob, zipName, payload, live) {
+    if ((await bkRefreshState()) !== 'ok') return false;
+    const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ').replace(':', '.');
+    const base = `${stamp} ${bkSafe(digName)}`;
+    const z = await bkWriteVerified('Zips', base + '.zip', zipBlob);
+    await bkLog('Backup', 'Zips', base + '.zip', digName, z.size, z.ok ? 'verified' : 'FAILED');
+    const jb = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const j = await bkWriteVerified('JSON', base + '.json', jb);
+    await bkLog('Map data', 'JSON', base + '.json', digName, j.size, j.ok ? 'verified' : 'FAILED');
+    try { const g = await bkGalleryBlob(digName, live || payload); const gr = await bkWriteVerified('Galleries', base + '.html', g); await bkLog('Gallery', 'Galleries', base + '.html', digName, gr.size, gr.ok ? 'verified' : 'FAILED'); } catch (e) { console.warn('Gallery failed', e); }
+    bkFiles = null;
+    return z.ok && j.ok;
+}
+async function bkThumb(ref) {
+    try { const url = await getPhotoUrlFromRef(ref); if (!url) return '';
+        const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+        const k = Math.min(1, 600 / Math.max(img.naturalWidth, img.naturalHeight)); const c = document.createElement('canvas');
+        c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        return c.toDataURL('image/jpeg', 0.75); } catch (e) { return ''; }
+}
+async function bkGalleryBlob(digName, payload) {
+    const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const d = payload.map || payload.survey || payload || {}, fs = (d.targets || []).filter(t => t && !t.deleted);
+    const pics = async refs => (await Promise.all([].concat(refs || []).filter(Boolean).slice(0, 6).map(bkThumb))).filter(Boolean).map(u => `<img src="${u}">`).join('');
+    let body = `<h1>${esc(digName)}</h1><p>${fs.length} place${fs.length === 1 ? '' : 's'} · made ${esc(new Date().toLocaleString('en-GB'))}</p>`;
+    const dp = await pics([].concat(d.photos || [], d.mapPhotoRef ? [d.mapPhotoRef] : [])); if (dp) body += `<h2>Map photos</h2><div class="p">${dp}</div>`;
+    for (const f of fs) {
+        const p = await pics([].concat(f.photos || [], f.placePhotoRef ? [f.placePhotoRef] : [], f.photoRef ? [f.photoRef] : []));
+        body += `<div class="f"><h3>${esc(f.description || f.type || 'Place')}</h3><p>${esc([f.type, f.category, f.status, f.coordinates, f.time ? new Date(f.time).toLocaleString('en-GB') : ''].filter(Boolean).join(' · '))}</p>${f.notes ? `<p>${esc(f.notes)}</p>` : ''}${p ? `<div class="p">${p}</div>` : ''}</div>`;
+    }
+    return new Blob([`<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(digName)} - Trekta</title><style>body{font-family:system-ui,sans-serif;margin:16px;color:#1f2937}h1{color:#1d4ed8;margin:0 0 4px}.f{border-top:1px solid #e5e7eb;padding:10px 0}.f h3{margin:0}.p{display:flex;flex-wrap:wrap;gap:6px}.p img{width:calc(50% - 3px);border-radius:8px}p{color:#4b5563;margin:4px 0}</style></head><body>${body}<p style="margin-top:20px;font-size:12px">Made by Trekta.</p></body></html>`], { type: 'text/html' });
+}
+
+/** What the copies take up (for Settings). */
+async function bkMeasure() {
+    if (bkState !== 'ok') return;
+    try { const d = await bkDir.getDirectoryHandle('Photos', { create: true }); let n = 0, b = 0; for await (const [, h] of d.entries()) { if (h.kind === 'file') { n++; b += (await h.getFile()).size; } } bkCopiesBytes = b; bkCopiesCount = n; } catch (e) { bkCopiesBytes = null; }
+    if (currentPage === 'Settings') render();
+}
+function bkMB(b) { return b == null ? '…' : b < 1048576 ? Math.max(1, Math.round(b / 1024)) + ' KB' : (b / 1048576).toFixed(1) + ' MB'; }
+/** The warning on the My Maps page: photos not copied yet, and why. */
+/** V3.24: the backup folder's state inside the open dig's tile, so a lost permission can't go unnoticed. */
+function bkTileHtml() {
+    try { bkCountPending(); } catch (e) {}
+    const n = bkPending, ph = n === 1 ? '1 photo' : n + ' photos';
+    const box = (col, icon, title, text, btn) => `<div onclick="event.stopPropagation()" class="mt-3 p-3 rounded-xl border-2 border-${col}-500 bg-${col}-50">
+        <p class="font-bold text-${col}-800 text-sm mb-1"><i class="fas ${icon} mr-1"></i>${title}</p>
+        <p class="text-sm text-gray-800 mb-2">${text}</p>${btn}</div>`;
+    if (bkState === 'prompt') return box('amber', 'fa-hand-pointer', 'Backup folder needs allowing' + (n ? ` - ${ph} not yet copied` : ''), 'The phone asks again after Trekta has been closed. Until you allow it, new photos are not copied and the log is not saved to Downloads.',
+        `<button type="button" onclick="event.stopPropagation();bkAllow()" class="w-full py-3 rounded-xl bg-amber-600 text-white font-bold shadow"><i class="fas fa-check mr-1"></i>Allow Downloads/Trekta</button>`);
+    if (bkState === 'none' && n) return box('amber', 'fa-folder-plus', `${ph} only inside Trekta`, 'Choose a backup folder so every photo is copied to Downloads/Trekta, where the phone can’t delete it.',
+        `<button type="button" onclick="event.stopPropagation();bkChooseFolder()" class="w-full py-3 rounded-xl bg-amber-600 text-white font-bold shadow"><i class="fas fa-folder-open mr-1"></i>Choose backup folder</button>`);
+    if (bkState === 'ok' && bkLastError && n) return box('red', 'fa-exclamation-triangle', `${ph} not copied yet`, escapeHtml(bkLastError),
+        `<button type="button" onclick="event.stopPropagation();bkCopyPending()" class="w-full py-3 rounded-xl bg-red-600 text-white font-bold shadow"><i class="fas fa-redo mr-1"></i>Try again</button>`);
+    if (bkState === 'ok') return `<p class="mt-3 text-xs font-bold text-green-700"><i class="fas fa-check-circle mr-1"></i>Photos copied to Downloads/Trekta${n ? ` (${ph} copying now)` : ''}</p>`;
+    return '';
+}
+function bkBannerHtml() {
+    try { bkCountPending(); } catch (e) {}
+    if (!bkPending || bkState === 'unsupported' || bkState === 'unknown') return '';
+    const n = bkPending, ph = n === 1 ? '1 photo is' : n + ' photos are';
+    if (bkState === 'none') return `
+        <div class="mb-4 p-3 rounded-xl border-2 border-amber-500 bg-amber-50">
+            <p class="font-bold text-amber-800 mb-1"><i class="fas fa-folder-plus mr-1"></i>${ph} only inside Trekta</p>
+            <p class="text-sm text-gray-800 mb-2">Choose a backup folder and Trekta will keep a copy of every photo in Downloads/Trekta, where the phone's browser can't delete it.</p>
+            <button type="button" onclick="bkChooseFolder()" class="w-full py-3 rounded-xl bg-amber-600 text-white font-bold shadow"><i class="fas fa-folder-open mr-1"></i>Choose backup folder</button>
+        </div>`;
+    if (bkState === 'prompt') return `
+        <div class="mb-4 p-3 rounded-xl border-2 border-amber-500 bg-amber-50">
+            <p class="font-bold text-amber-800 mb-1"><i class="fas fa-hand-pointer mr-1"></i>${ph} waiting to be copied</p>
+            <p class="text-sm text-gray-800 mb-2">The phone wants you to allow the backup folder again (it asks after a restart).</p>
+            <button type="button" onclick="bkAllow()" class="w-full py-3 rounded-xl bg-amber-600 text-white font-bold shadow"><i class="fas fa-check mr-1"></i>Allow Downloads/Trekta</button>
+        </div>`;
+    if (bkLastError) return `
+        <div class="mb-4 p-3 rounded-xl border-2 border-red-600 bg-red-50">
+            <p class="font-bold text-red-700 mb-1"><i class="fas fa-exclamation-triangle mr-1"></i>${ph} not copied yet</p>
+            <p class="text-sm text-gray-800 mb-2">${escapeHtml(bkLastError)}</p>
+            <button type="button" onclick="bkCopyPending()" class="w-full py-3 rounded-xl bg-red-600 text-white font-bold shadow"><i class="fas fa-redo mr-1"></i>Try again</button>
+        </div>`;
+    return '';
+}
+/** Settings: the backup folder card. */
+function bkSettingsHtml() {
+    if (bkState === 'ok' && bkCopiesBytes == null) setTimeout(bkMeasure, 50);
+    const status = { unsupported: ['Not available on this phone’s browser', '#6b7280'], none: ['Not chosen yet', '#b45309'], prompt: ['Needs allowing again', '#b45309'], ok: ['Downloads/Trekta ✓', '#15803d'], unknown: ['Checking…', '#6b7280'] }[bkState];
+    return `
+    <div class="bg-white p-4 rounded-xl shadow-lg mb-6 border-l-4 border-emerald-600">
+        <h3 class="text-lg font-bold text-emerald-700 mb-1">Backup folder</h3>
+        <p class="text-sm text-gray-700 mb-3">A copy of every photo is kept in <strong>Downloads/Trekta/Photos</strong>, outside the browser, so it survives even if the phone clears Trekta's storage. Deleting a photo in Trekta never deletes its copy.</p>
+        <div class="grid grid-cols-2 gap-2 mb-3 text-center">
+            <div class="p-2 rounded-lg bg-gray-50 border border-gray-200"><div class="text-xs uppercase text-gray-500">Folder</div><div class="text-sm font-bold" style="color:${status[1]}">${status[0]}</div></div>
+            <div class="p-2 rounded-lg bg-gray-50 border border-gray-200"><div class="text-xs uppercase text-gray-500">Waiting to copy</div><div class="text-sm font-bold ${bkPending ? 'text-amber-700' : 'text-green-700'}">${bkPending ? bkPending + ' photo' + (bkPending === 1 ? '' : 's') : 'None ✓'}</div></div>
+            <div class="p-2 rounded-lg bg-gray-50 border border-gray-200 col-span-2"><div class="text-xs uppercase text-gray-500">The copies use</div><div class="text-sm font-bold">${bkState === 'ok' ? `${bkCopiesCount == null ? '…' : bkCopiesCount} photo${bkCopiesCount === 1 ? '' : 's'} · ${bkMB(bkCopiesBytes)}` : '—'}</div></div>
+        </div>
+        ${bkState === 'unsupported' ? '' : bkState === 'prompt'
+            ? `<button type="button" onclick="bkAllow()" class="w-full py-3 rounded-xl bg-amber-600 text-white font-bold shadow mb-2"><i class="fas fa-check mr-1"></i>Allow Downloads/Trekta</button>`
+            : `<button type="button" onclick="bkChooseFolder()" class="w-full py-3 rounded-xl ${bkState === 'ok' ? 'bg-gray-200 text-gray-800' : 'bg-emerald-600 text-white'} font-bold shadow mb-2"><i class="fas fa-folder-open mr-1"></i>${bkState === 'ok' ? 'Choose a different folder' : 'Choose backup folder'}</button>`}
+        ${bkState === 'ok' ? `<button type="button" onclick="currentPage='SavedFiles';render();" class="w-full py-3 rounded-xl bg-emerald-600 text-white font-bold shadow"><i class="fas fa-list mr-1"></i>Saved files</button>` : ''}
+        <button type="button" onclick="lgShareLog()" class="w-full py-3 rounded-xl bg-slate-600 text-white font-bold shadow"><i class="fas fa-paper-plane mr-1"></i>Send log to Trekta support</button>
+        <p class="text-xs text-gray-500">The log records every change to maps, places, routes and photos, plus exports, backups and errors. If something goes wrong, sending it helps find out why. Send it to <strong>support.trekta@gmail.com</strong>: tap the button, choose your email app, and put that address in To. It stays on your phone unless you send it.</p>
+        <div class="text-sm text-gray-700 mt-3 p-3 rounded-lg bg-emerald-50 border border-emerald-200">
+            <p class="font-bold mb-1">Choosing the folder, step by step</p>
+            <ol class="list-decimal ml-5 space-y-1">
+                <li>Tap <strong>Choose backup folder</strong>. The phone's folder picker opens.</li>
+                <li>Tap <strong>Download</strong>. (The phone won't let Trekta use Download itself, so it says “Can't use this folder”. That's expected.)</li>
+                <li>If there's already a <strong>Trekta</strong> folder, tap it. If not, tap <strong>Create new folder</strong>, type <strong>Trekta</strong>, and tap OK.</li>
+                <li>Inside Trekta, tap <strong>Use this folder</strong>, then <strong>Allow</strong>.</li>
+            </ol>
+            <p class="mt-2">Trekta then makes Photos, Zips, JSON, Galleries and Log inside it. The phone may ask you to <strong>Allow</strong> again the next time you open Trekta; that's one tap on the Digs page.</p>
+        </div>
+    </div>`;
+}
+// ---- Saved files: built from the folders themselves (the log is a convenience, the folders are the truth) ----
+let bkFiles = null, bkFilesLoading = false;
+async function bkLoadFiles() {
+    if (bkFilesLoading) return; bkFilesLoading = true; const out = [];
+    try { for (const s of BK_SUBS) { let d; try { d = await bkDir.getDirectoryHandle(s); } catch (e) { continue; }
+        for await (const [name, h] of d.entries()) if (h.kind === 'file') { const f = await h.getFile(); out.push({ sub: s, name, size: f.size, t: f.lastModified, h }); } } } catch (e) { bkLastError = e.message || e.name; }
+    out.sort((a, b) => b.t - a.t); bkFiles = out; bkFilesLoading = false; render();
+}
+async function bkOpenFile(i) { const x = bkFiles && bkFiles[i]; if (!x) return; const f = await x.h.getFile(); const u = URL.createObjectURL(f); window.open(u, '_blank'); setTimeout(() => URL.revokeObjectURL(u), 60000); }
+async function bkShareFile(i) {
+    const x = bkFiles && bkFiles[i]; if (!x) return; const f = await x.h.getFile();
+    const file = new File([f], x.name, { type: f.type || 'application/octet-stream' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: x.name }); } catch (e) {} }
+    else showMessage('Sharing files isn’t available here.', 'error');
+}
+function renderSavedFilesPage() {
+    if (bkState !== 'ok') { setTimeout(async () => { await bkRefreshState(); render(); }, 0); }
+    else if (!bkFiles && !bkFilesLoading) setTimeout(bkLoadFiles, 0);
+    const icon = { Photos: 'fa-image', Zips: 'fa-file-archive', JSON: 'fa-file-code', Galleries: 'fa-images', Log: 'fa-list' };
+    const rows = (bkFiles || []).map((x, i) => `
+        <div class="flex items-center gap-2 p-2 border-b border-gray-100">
+            <i class="fas ${icon[x.sub] || 'fa-file'} text-gray-500 w-5 text-center"></i>
+            <button type="button" onclick="bkOpenFile(${i})" class="flex-1 min-w-0 text-left"><span class="block text-sm font-semibold text-gray-800 truncate">${escapeHtml(x.name)}</span>
+                <span class="block text-xs text-gray-500">${x.sub} · ${bkMB(x.size)} · ${new Date(x.t).toLocaleString('en-GB')}</span></button>
+            <button type="button" onclick="bkShareFile(${i})" title="Share" class="flex-none w-10 h-10 rounded-lg bg-gray-100"><i class="fas fa-share-alt text-gray-700"></i></button>
+        </div>`).join('');
+    return `
+    <div class="p-4">
+        <button type="button" onclick="currentPage='Settings';render();" class="h-11 px-4 mb-3 rounded-xl border-2 border-gray-300 bg-white font-bold text-gray-800 shadow-sm"><i class="fas fa-arrow-left mr-2"></i>Settings</button>
+        <h2 class="text-3xl font-bold text-primary mb-1">Saved files</h2>
+        <p class="text-sm text-gray-600 mb-3">Everything in Downloads/Trekta, newest first. Tap a file to open it, or <i class="fas fa-share-alt"></i> to send it by email, WhatsApp and so on.</p>
+        <button type="button" onclick="bkFiles=null;render();" class="w-full py-2 mb-3 rounded-lg bg-gray-200 font-bold text-sm"><i class="fas fa-sync mr-1"></i>Refresh</button>
+        <div class="bg-white rounded-xl shadow border border-gray-200">${bkState !== 'ok' ? '<p class="p-4 text-sm text-gray-500">Allow the backup folder in Settings first.</p>' : bkFiles === null ? '<p class="p-4 text-sm text-gray-500">Reading the folder…</p>' : rows || '<p class="p-4 text-sm text-gray-500">No files yet.</p>'}</div>
+    </div>`;
+}
+
+// ---------------------------------------------------------------------
+// V3.11: PHOTO SAFETY. The phone's browser may delete a website's stored data when the phone runs
+// low on space, unless it has agreed to keep it permanently. Trekta checks both, and says so loudly.
+// ---------------------------------------------------------------------
+let photoSafety = { checked: false, persisted: null, missing: 0, total: 0, digs: [] };
+let photoSafetyHidden = false;   // "Hide for now" (this session only)
+// V3.12: PHOTO LOCK. Once photos have gone, or the phone refuses to save, taking photos is switched off
+// until a storage test passes (a test photo is written, read back and removed).
+function photoLocked() { try { return localStorage.getItem('trekta_photo_lock') === '1'; } catch (e) { return false; } }
+function setPhotoLock(on, why) {
+    try { if (on) { localStorage.setItem('trekta_photo_lock', '1'); localStorage.setItem('trekta_photo_lock_why', why || ''); } else { localStorage.removeItem('trekta_photo_lock'); localStorage.removeItem('trekta_photo_lock_why'); } } catch (e) {}
+    try { render(); } catch (e) {}
+}
+function photoLockAckMissing() { try { return Number(localStorage.getItem('trekta_photo_lock_ack') || 0); } catch (e) { return 0; } }
+// Every way of taking or choosing a photo opens a picture file box; while locked, none of them open.
+document.addEventListener('click', e => {
+    const t = e.target && e.target.closest ? e.target.closest('input[type=file]') : null;
+    if (!t || !photoLocked()) return;
+    const acc = String(t.getAttribute('accept') || '');
+    if (acc && !/image/.test(acc)) return;   // backups and GPX files can still be imported
+    e.preventDefault(); e.stopPropagation();
+    showMessage('Photos are switched off: the phone could not keep them. Free some space, then tap Test photo storage on the My Maps page.', 'error');
+}, true);
+let photoTestRunning = false;
+async function testPhotoStorage() {
+    if (photoTestRunning) return; photoTestRunning = true; render();
+    let ok = false, why = '';
+    try {
+        // a test "photo" the size of a real one (2 MB), written, read back, checked and removed
+        const n = 2 * 1024 * 1024, bytes = new Uint8Array(n);
+        for (let i = 0; i < n; i += 4096) bytes[i] = (i / 4096) % 251;
+        const id = await savePhotoBlob(new Blob([bytes], { type: 'image/jpeg' }));
+        const back = await loadPhotoBlob(id);
+        const size = back ? (back.size !== undefined ? back.size : (back.blob && back.blob.size)) : 0;
+        await deletePhotoBlob(id);
+        ok = size === n;
+        if (!ok) why = 'the test photo did not come back whole';
+        if (ok && navigator.storage && navigator.storage.estimate) {
+            const est = await navigator.storage.estimate();
+            if (est && est.quota && est.usage !== undefined && est.quota - est.usage < 200 * 1024 * 1024) { ok = false; why = 'there is still very little space for Trekta'; }
+        }
+    } catch (e) { ok = false; why = (e && (e.name || e.message)) || 'the phone refused'; }
+    photoTestRunning = false;
+    if (ok) {
+        try { localStorage.setItem('trekta_photo_lock_ack', String(photoSafety.missing || 0)); } catch (e) {}
+        setPhotoLock(false);
+        showMessage('Test photo saved and read back. Photos are switched on again.', 'success');
+    } else { render(); showMessage('Photos stay off: ' + why + '. Free more space on the phone and try again.', 'error'); }
+}
+async function checkPhotoSafety() {
+    try {
+        let persisted = null;
+        try { if (navigator.storage && navigator.storage.persisted) persisted = await navigator.storage.persisted(); } catch (e) {}
+        const inUse = collectAllPhotoIdsInUse({ visibleOnly: true });
+        let keys = [];
+        if (inUse.size) {
+            const db = await openPhotoDB();
+            keys = await new Promise((res, rej) => { try { const r = db.transaction(PHOTO_STORE_NAME, 'readonly').objectStore(PHOTO_STORE_NAME).getAllKeys(); r.onsuccess = () => res(r.result || []); r.onerror = () => rej(r.error); } catch (e) { rej(e); } });
+        }
+        const have = new Set(keys.map(String));
+        const gone = new Set([...inUse].map(String).filter(k => !have.has(k)));
+        // which digs lost photos
+        const digs = new Map();
+        const note = (digId, ids) => { const n = [...(ids || [])].filter(x => gone.has(String(x))).length; if (n) digs.set(String(digId), (digs.get(String(digId)) || 0) + n); };
+        (maps || []).forEach(d => { if (d && !d.deleted) note(d.id, collectIndexedDbPhotoIdsFromMap(d)); });
+        (favourites || []).forEach(f => { if (f && !f.deleted) note(f.mapId, collectIndexedDbPhotoIdsFromFavourite(f)); });
+        if (gone.size > photoLockAckMissing()) setPhotoLock(true, gone.size + ' photos missing');
+        else if (gone.size < photoLockAckMissing()) { try { localStorage.setItem('trekta_photo_lock_ack', String(gone.size)); } catch (e) {} }   // some restored
+        const prev = photoSafety;
+        photoSafety = { checked: true, persisted, missing: gone.size, total: inUse.size, goneIds: [...gone],
+            digs: [...digs.entries()].map(([id, n]) => ({ id, name: ((maps || []).find(d => String(d.id) === id) || {}).name || 'A map', n })) };
+        if (prev.missing !== photoSafety.missing || prev.persisted !== photoSafety.persisted || !prev.checked) { try { if (currentPage === 'Home' || currentPage === 'Settings') bkSoftRender(); } catch (e) {} }
+    } catch (e) { console.warn('Photo safety check failed', e); }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(checkPhotoSafety, 800); });
+function photoSafetyBannerHtml() {
+    const ps = photoSafety;
+    const lock = photoLocked() ? `
+        <div class="mb-4 p-4 rounded-xl border-2 border-red-600 bg-red-50" role="alert">
+            <p class="font-extrabold text-red-700 text-lg mb-1"><i class="fas fa-camera mr-1"></i><i class="fas fa-ban mr-1"></i>Photo taking is switched off</p>
+            <p class="text-sm text-gray-800 mb-3">The phone could not keep Trekta's photos, so new ones would be lost too. Free some space on the phone (a few GB), then test it. Photos come back on only when a test photo is saved and read back.</p>
+            <button type="button" onclick="testPhotoStorage()" ${photoTestRunning ? 'disabled' : ''} class="w-full py-3 rounded-xl bg-red-600 text-white font-bold shadow">
+                <i class="fas ${photoTestRunning ? 'fa-spinner fa-spin' : 'fa-vial'} mr-1"></i>${photoTestRunning ? 'Testing…' : 'Test photo storage'}</button>
+        </div>` : '';
+    if (!ps.checked) return lock;
+    if (lock && ps.missing > 0) return lock + photoSafetyMissingHtml(ps);
+    if (lock) return lock;
+    if (ps.missing > 0) return photoSafetyMissingHtml(ps);
+    return photoSafetyPersistHtml(ps);
+}
+function photoSafetyMissingHtml(ps) {
+    {
+        return `
+        <div class="mb-4 p-4 rounded-xl border-2 border-red-600 bg-red-50" role="alert">
+            <p class="font-extrabold text-red-700 text-lg mb-1"><i class="fas fa-exclamation-triangle mr-1"></i>${ps.missing} photo${ps.missing === 1 ? ' is' : 's are'} missing from this phone</p>
+            <p class="text-sm text-gray-800 mb-2">The phone's web browser deleted ${ps.missing === 1 ? 'it' : 'them'}, usually because the phone ran low on space. Your maps and places are safe; only the photos have gone.</p>
+            ${ps.digs.length ? `<div class="mb-2">${ps.digs.slice(0, 8).map(d => `<div class="flex items-center justify-between gap-2 py-1"><span class="text-sm font-semibold text-gray-800">${escapeHtml(d.name)} (${d.n})</span>
+                <button type="button" onclick="bkRepairDig('${escapeHtml(String(d.id))}', false)" class="flex-none px-3 py-2 rounded-lg bg-red-600 text-white text-sm font-bold"><i class="fas fa-tools mr-1"></i>Repair</button></div>`).join('')}</div>` : ''}
+            <p class="text-sm text-gray-800 mb-1"><strong>To get them back:</strong> tap Repair: Trekta puts them back from the copies in Downloads/Trekta/Photos. Without copies, import your latest backup ZIP (More → Export → Import Map).</p>
+            <p class="text-sm text-gray-800"><strong>To stop it happening again:</strong> keep a few GB free on the phone, and install Trekta as an app (Chrome menu ⋮ → Add to Home screen → Install).</p>
+        </div>`;
+    }
+}
+function photoSafetyPersistHtml(ps) {
+    if (ps.persisted === false && !photoSafetyHidden) {
+        return `
+        <div class="mb-4 p-3 rounded-xl border-2 border-amber-500 bg-amber-50">
+            <p class="font-bold text-amber-800 mb-1"><i class="fas fa-shield-alt mr-1"></i>Your photos are not protected yet</p>
+            <p class="text-sm text-gray-800 mb-2">If the phone runs low on space, its web browser can delete them without asking. To protect them, install Trekta as an app (Chrome menu ⋮ → Add to Home screen → Install), keep a few GB free, and back up your maps.</p>
+            <button type="button" onclick="photoSafetyHidden=true;render()" class="text-sm font-semibold text-amber-800 underline">Hide for now</button>
+        </div>`;
+    }
+    return '';
+}
+
 function collectAllPhotoIdsInUse({ visibleOnly = false } = {}) {
     const ids = new Set();
     const walk = (v, depth) => {
@@ -8869,6 +9696,7 @@ async function dataDbPut(key, value) {
 function showSaveProblemBanner(show, detail) {
     let el = document.getElementById('save-problem-banner');
     if (!show) { if (el) el.remove(); return; }
+    if (!photoLocked()) setPhotoLock(true, 'the phone refused to save');
     if (!el) {
         el = document.createElement('div');
         el.id = 'save-problem-banner';
@@ -8951,16 +9779,18 @@ async function loadMapsFromDataDbAtStartup() {
     }
     _mapsIdbReady = true;
     if (waited && (!Array.isArray(maps) || !maps.length)) { try { createDemoMapIfNeeded(); } catch (_) {} }
-    if (waited && currentPage === 'Home' && Array.isArray(maps) && maps.some(m => m && m.status === 'Open')) currentPage = 'Compass';
+    if (waited && !startupTouched) startupChooseTab();   // V1.950: the maps arrived late - choose again
     try { localStorage.removeItem('trektaFavourites'); } catch (_) {}   // old, no longer used
-    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (_) {}
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().then(() => checkPhotoSafety()); } catch (_) {}
     await flushMapsSave();
+    setTimeout(checkPhotoSafety, 1500);
+    try { lgSetupHooks(); lgDiff(); } catch (e) { console.warn('Log setup', e); }
     try { render(); } catch (_) {}
 }
 
 function saveMapsToLocalStorage() {
     // (name kept from older versions; the maps now go to IndexedDB, see above)
-    _mapsDirty = true;
+    _mapsDirty = true; try { bkCopySoon(); lgDiffSoon(); } catch (e) {}
     if (_mapsIdbReady && !_mapsSaveTimer) _mapsSaveTimer = setTimeout(() => { _mapsSaveTimer = null; flushMapsSave(); }, 700);
     try {
         localStorage.setItem('trektaProfile', JSON.stringify(userProfile));
@@ -9364,6 +10194,7 @@ function createDemoMapIfNeeded() {
 
         /** Renders the current page content into the main container. */
         function render() {
+    try { if (!document.getElementById('tour-layer')) localStorage.setItem('trekta_last_tab', getNavTabForPage(currentPage)); } catch (e) {}   // V1.950
     if (typeof exploreFullscreen !== 'undefined' && exploreFullscreen && currentPage !== 'Explore') exitExploreFullscreen(false);
             const appContent = document.getElementById('app-content');
             let contentHtml = '';
@@ -9461,6 +10292,9 @@ switch (currentPage) {
         break;
     case 'Settings':
         contentHtml = renderSettingsPage();
+        break;
+    case 'SavedFiles':
+        contentHtml = renderSavedFilesPage();
         break;
     case 'Help':
         contentHtml = renderHelpPage();
@@ -11932,72 +12766,111 @@ async function confirmInlinePlaceDelete(placeId, mapId) {
     render();
 }
 
-function saveInlinePlaceEdit(placeId, mapId) {
-    const map = maps.find(s => s.id === mapId);
-    const place = map && Array.isArray(map.targets) ? map.targets.find(t => t.id === placeId) : null;
-    if (!place) return;
-
-    const descEl  = document.getElementById('inline-desc-'  + placeId);
-    const typeEl  = document.getElementById('inline-type-'  + placeId);
-    const notesEl = document.getElementById('inline-notes-' + placeId);
-
-    if (descEl)  place.description = descEl.value.trim();
-    if (typeEl)  place.type        = typeEl.value;
-    if (notesEl) place.notes       = notesEl.value.trim();
-
-    place.dateLastChanged = Date.now();
+/** V1.950: find a place in its own map (the Places tab can show places from any map). */
+function getPlaceRef(placeId, mapId) {
+    const order = [].concat(maps.filter(m => m && m.id === mapId), maps.filter(m => m && m.id !== mapId));
+    for (const m of order) { const t = Array.isArray(m.targets) ? m.targets.find(x => x && x.id === placeId) : null; if (t) return { map: m, place: t }; }
+    return { map: null, place: null };
+}
+/** "Map name - 17 Dec 06:30" */
+function placeNameStamp(t) { const d = new Date(t || Date.now()); return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ' ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); }
+function placeAutoName(map, t) { return `${(map && map.name) || 'Map'} - ${placeNameStamp(t)}`; }
+/** V1.950: how each place looked when its card was opened, so Undo changes can put it back. */
+const PLACE_UNDO_FIELDS = ['description', 'type', 'rating', 'status', 'notes', 'dateLastChanged'];
+let placeUndoSnap = {};
+let placeSavedTimer = null;
+function placeSnap(place) { if (!placeUndoSnap[place.id]) { const sn = {}; PLACE_UNDO_FIELDS.forEach(k => { sn[k] = place[k]; }); placeUndoSnap[place.id] = sn; } }
+function placeSavedFlash(lab) {
+    document.querySelectorAll('[data-saved-flash]').forEach(x => x.remove());
+    if (!lab) return;
+    const sp = document.createElement('span');
+    sp.setAttribute('data-saved-flash', '1');
+    sp.style.cssText = 'margin-left:.6rem;color:#15803d !important;font-weight:800;font-size:1rem;white-space:nowrap;';
+    sp.innerHTML = '<i class="fas fa-check-circle" style="margin-right:.25rem"></i>Saved';
+    lab.style.display = 'flex'; lab.style.alignItems = 'center';
+    lab.appendChild(sp);
+    clearTimeout(placeSavedTimer); placeSavedTimer = setTimeout(() => sp.remove(), 3000);
+}
+function placeShowUndo(placeId) { const c = document.querySelector(`[data-place-card-id="${placeId}"]`), b = c && c.querySelector('[data-place-undo]'); if (b) b.style.display = ''; }
+function placeFieldSave(placeId, mapId, field, el) {
+    const { map, place } = getPlaceRef(placeId, mapId); if (!place) return;
+    placeSnap(place);
+    let v = String(el.value || '').trim();
+    if (field === 'description' && !v) { v = placeAutoName(map, place.time); el.value = v; }   // empty: named automatically
+    place[field] = v;
+    place.dateLastChanged = Date.now(); if (map) map.dateLastChanged = Date.now();
     saveMapsToLocalStorage();
-    showMessage('Place saved.', 'success');
-    render();
+    const card = el.closest('[data-place-card-id]');
+    if (card && field === 'description') { const h = card.querySelector('[data-place-title]'); if (h) h.textContent = v || 'Unnamed Place'; }
+    placeSavedFlash(el.parentElement && el.parentElement.querySelector(':scope > label'));
+    placeShowUndo(placeId);
 }
-
-function cancelInlinePlaceEdit(placeId, mapId) {
-    // Just re-render to discard unsaved field changes
-    render();
+function placeFlashAfterRender(placeId, key) {
+    const c = document.querySelector(`[data-place-card-id="${placeId}"]`);
+    placeSavedFlash(c && c.querySelector(`[data-place-label="${key}"]`));
 }
+function placeUndoChanges(placeId, mapId) {
+    const { map, place } = getPlaceRef(placeId, mapId); const snap = placeUndoSnap[placeId];
+    if (!place || !snap) return;
+    PLACE_UNDO_FIELDS.forEach(k => { if (snap[k] === undefined) delete place[k]; else place[k] = snap[k]; });
+    delete placeUndoSnap[placeId];
+    saveMapsToLocalStorage();
+    render();
+    showMessage('Changes undone.', 'success');
+}
+/** Kept for older callers: the boxes save themselves now. */
+function saveInlinePlaceEdit(placeId, mapId) { render(); }
+function cancelInlinePlaceEdit(placeId, mapId) { render(); }
 
-function toggleInlinePlaceRating(placeId, stars) {
-    // Save current field values first so they aren't lost on re-render
-    const descEl  = document.getElementById('inline-desc-'  + placeId);
-    const typeEl  = document.getElementById('inline-type-'  + placeId);
-    const notesEl = document.getElementById('inline-notes-' + placeId);
-
-    const map = maps.find(s => s.status === 'Open');
-    if (!map) return;
-    const place = Array.isArray(map.targets) ? map.targets.find(t => t.id === placeId) : null;
-    if (!place) return;
-
-    // Preserve unsaved text field edits
-    if (descEl)  place.description = descEl.value.trim();
-    if (typeEl)  place.type        = typeEl.value;
-    if (notesEl) place.notes       = notesEl.value.trim();
-
+function toggleInlinePlaceRating(placeId, stars, mapId) {
+    const { map, place } = getPlaceRef(placeId, mapId); if (!place) return;
+    placeSnap(place);
     place.rating = String(place.rating) === String(stars) ? '' : String(stars);
+    place.dateLastChanged = Date.now(); if (map) map.dateLastChanged = Date.now();
     saveMapsToLocalStorage();
     render();
+    placeFlashAfterRender(placeId, 'rating');
 }
 
-function setInlinePlaceStatus(placeId, status) {
-    // Save current field values first so they aren't lost on re-render
-    const descEl  = document.getElementById('inline-desc-'  + placeId);
-    const typeEl  = document.getElementById('inline-type-'  + placeId);
-    const notesEl = document.getElementById('inline-notes-' + placeId);
-
-    const map = maps.find(s => s.status === 'Open');
-    if (!map) return;
-    const place = Array.isArray(map.targets) ? map.targets.find(t => t.id === placeId) : null;
-    if (!place) return;
-
-    // Preserve unsaved text field edits
-    if (descEl)  place.description = descEl.value.trim();
-    if (typeEl)  place.type        = typeEl.value;
-    if (notesEl) place.notes       = notesEl.value.trim();
-
+function setInlinePlaceStatus(placeId, status, mapId) {
+    const { map, place } = getPlaceRef(placeId, mapId); if (!place) return;
+    placeSnap(place);
     place.status = status;
+    place.dateLastChanged = Date.now(); if (map) map.dateLastChanged = Date.now();
     saveMapsToLocalStorage();
     render();
+    placeFlashAfterRender(placeId, 'status');
 }
 
+/** V1.950: Log New Place saves the place where you are, names it, opens it and puts the cursor in Name. */
+function logNewPlaceQuick() {
+    const m = maps.find(s => s.status === 'Open');
+    if (!m) { showMessage('Open a map first, on the My Maps tab.', 'error'); return; }
+    const ok = quickLogPlaceByCategory('', '', { description: placeAutoName(m, Date.now()) });
+    if (ok === false) return;
+    const p = Array.isArray(m.targets) ? m.targets[0] : null; if (!p) return;
+    if (placesFilter.mapId !== 'All') placesFilter.mapId = 'open';
+    placesFilter.query = ''; placesFilter.type = 'All'; placesFilter.status = 'All'; placesFilter.favourite = 'All';
+    expandedPlaceIds.add(p.id);
+    currentPage = 'Places';
+    render();
+    setTimeout(() => {
+        const c = document.querySelector(`[data-place-card-id="${p.id}"]`); if (!c) return;
+        c.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        const n = c.querySelector('[data-place-name] input'); if (n) { n.focus({ preventScroll: true }); n.select(); }
+    }, 80);
+}
+let placesSearchTimer = null;
+function placesSearchInput(el) {
+    placesFilter.query = el.value || '';
+    clearTimeout(placesSearchTimer);
+    placesSearchTimer = setTimeout(() => {
+        const pos = el.selectionStart;
+        render();
+        const n = document.getElementById('places-search-input');
+        if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} }
+    }, 300);
+}
 
 async function openMapPhotoGallery(mapId) {
     const map = maps.find(m => m.id === mapId);
@@ -13081,22 +13954,8 @@ function toggleMapCard(mapId) {
 
 function togglePlaceCard(placeId) {
     if (expandedPlaceIds.has(placeId)) {
-        // Collapsing — auto-save inline fields
-        const openMap = maps.find(s => s.status === 'Open');
-        const place = openMap && Array.isArray(openMap.targets)
-            ? openMap.targets.find(t => t.id === placeId) : null;
-        if (place) {
-            const descEl  = document.getElementById('inline-desc-'  + placeId);
-            const typeEl  = document.getElementById('inline-type-'  + placeId);
-            const notesEl = document.getElementById('inline-notes-' + placeId);
-            if (descEl)  place.description = descEl.value.trim();
-            if (typeEl)  place.type        = typeEl.value;
-            if (notesEl) place.notes       = notesEl.value.trim();
-            if (descEl || typeEl || notesEl) {
-                place.dateLastChanged = Date.now();
-                saveMapsToLocalStorage();
-            }
-        }
+        // Collapsing: every box has saved itself; closing keeps the changes (V1.950)
+        delete placeUndoSnap[placeId];
         expandedPlaceIds.delete(placeId);
     } else {
         expandedPlaceIds.add(placeId);
@@ -13383,7 +14242,7 @@ case 'edit': {
     const fillColor = getPlaceCategoryColor(place.type);
     const iconColor = getContrastIconColor(fillColor);
     const textColor = statusColor === '#1f2937' ? '#fff' : '#111';
-    const notesHtml = place.notes ? '<div style="font-size:11px;color:#666;margin-bottom:8px;font-style:italic;">' + place.notes + '</div>' : '';
+    const notesHtml = place.notes ? '<div style="font-size:11px;color:#666;margin-bottom:8px;font-style:italic;">' + escapeHtml(place.notes) + '</div>' : '';
     const starsHtml = stars ? ' &middot; <span style="color:#d97706;">' + stars + '</span>' : '';
 
     const div = document.createElement('div');
@@ -13393,9 +14252,9 @@ case 'edit': {
         '<div style="width:24px;height:24px;border-radius:50%;background:' + fillColor + ';border:2px solid ' + statusColor + ';display:flex;align-items:center;justify-content:center;flex-shrink:0;">',
         '<i class="fas ' + getPlaceTypeIcon(place.type) + '" style="font-size:10px;color:' + iconColor + ';"></i>',
         '</div>',
-        '<strong style="font-size:13px;color:#111;line-height:1.2;">' + (place.description || 'Unnamed Place') + '</strong>',
+        '<strong style="font-size:13px;color:#111;line-height:1.2;">' + escapeHtml(place.description || 'Unnamed Place') + '</strong>',
         '</div>',
-        '<div style="font-size:11px;color:#555;margin-bottom:4px;">' + (place.type || '') + starsHtml + '</div>',
+        '<div style="font-size:11px;color:#555;margin-bottom:4px;">' + escapeHtml(place.type || '') + starsHtml + '</div>',
         '<div style="display:inline-block;font-size:10px;font-weight:600;padding:2px 6px;border-radius:9px;background:' + statusColor + ';color:' + textColor + ';margin-bottom:4px;">' + status + '</div>',
         notesHtml
     ].join('');
@@ -13882,7 +14741,7 @@ function mapFolderCreate() {
     const el = document.getElementById('map-lib-new-folder'); const name = el ? el.value.trim() : '';
     if (!name) { showMessage('Type a name for the folder.', 'error'); return; }
     mapFolderSaveList(mapFolderNames().concat([name])); mapLibNewFolderOpen = false;
-    showMessage(`Folder '${name}' made. Use ⋯ on a map to move it in.`, 'success'); render();
+    showMessage(`Folder '${name}' made. Open a map's card and tap Move to folder.`, 'success'); render();
 }
 function mapFolderRename(oldName) {
     const el = document.getElementById('map-folder-rename-' + mapFolderKey(oldName)); const name = el ? el.value.trim() : '';
@@ -14031,48 +14890,49 @@ function mapMatches(m, q) {
     const n = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
     const k = n(q); return [m.name, m.description, m.folder, m.mapType].concat(m.aka || []).some(x => n(x).includes(k));
 }
-/** The ⋯ panel on a map card. */
+/** V1.951: 'More for this map' at the bottom of an opened map card. */
 function mapMenuHtml(map) {
-    if (mapMenuOpenId !== map.id) return '';
+    if (!expandedMapIds.has(map.id)) return '';
+    const mode = mapMenuOpenId === map.id ? mapMenuMode : '';   // V1.951: the menu sits at the bottom of the opened card
     const isOpen = map.status === 'Open';
     const btn = (on, icon, label, col) => `<button type="button" onclick="${on}" style="display:flex;align-items:center;gap:8px;justify-content:center;padding:10px 8px;border-radius:10px;border:1px solid ${col};color:${col};background:#fff;font-weight:700;font-size:14px;"><i class="fas ${icon}"></i>${label}</button>`;
     let body = '';
-    if (mapMenuMode === 'rename') {
+    if (mode === 'rename') {
         body = `<div style="font-size:13px;font-weight:700;color:#374151;margin-bottom:6px;">New name</div>
             <input id="map-rename-${map.id}" type="text" value="${escapeHtml(map.name || '')}" class="w-full border border-gray-300 rounded-md p-2 text-sm">
             <p style="font-size:12px;color:#6b7280;margin-top:4px;">The old name is remembered, so searching for it still finds this map.</p>
-            <div style="display:flex;gap:8px;margin-top:8px;">${btn(`mapMenuMode='';render()`, 'fa-arrow-left', 'Back', '#6b7280')}${btn(`mapRename('${map.id}')`, 'fa-check', 'Save', '#15803d')}</div>`;
-    } else if (mapMenuMode === 'duplicate') {
+            <div style="display:flex;gap:8px;margin-top:8px;">${btn(`mapMenuOpenId='${map.id}';mapMenuMode='';render()`, 'fa-arrow-left', 'Back', '#6b7280')}${btn(`mapRename('${map.id}')`, 'fa-check', 'Save', '#15803d')}</div>`;
+    } else if (mode === 'duplicate') {
         body = `<div style="display:grid;gap:8px;">
             ${btn(`mapDuplicate('${map.id}', false)`, 'fa-copy', 'Copy everything', '#1d4ed8')}
             <p style="font-size:12px;color:#6b7280;margin:-4px 0 4px;">A full copy: places, routes and photos.</p>
             ${btn(`mapDuplicate('${map.id}', true)`, 'fa-file', 'Empty copy', '#1d4ed8')}
             <p style="font-size:12px;color:#6b7280;margin:-4px 0 4px;">Same name, description and type, but no places or routes. Handy for a new trip to the same place.</p>
-            ${btn(`mapMenuMode='';render()`, 'fa-arrow-left', 'Back', '#6b7280')}</div>`;
-    } else if (mapMenuMode === 'delete') {
+            ${btn(`mapMenuOpenId='${map.id}';mapMenuMode='';render()`, 'fa-arrow-left', 'Back', '#6b7280')}</div>`;
+    } else if (mode === 'delete') {
         body = `<p style="font-size:14px;color:#374151;">Delete <strong>${escapeHtml(map.name || 'this map')}</strong> with its places, favourites and photos? It goes to <strong>Recently deleted</strong> at the bottom of My Maps for ${MAP_BIN_DAYS} days, so you can still restore it.</p>
-            <div style="display:flex;gap:8px;margin-top:8px;">${btn(`mapMenuMode='';render()`, 'fa-arrow-left', 'Cancel', '#6b7280')}${btn(`confirmInlineMapDelete('${map.id}')`, 'fa-trash', 'Delete', '#dc2626')}</div>`;
-    } else if (mapMenuMode === 'folder') {
+            <div style="display:flex;gap:8px;margin-top:8px;">${btn(`mapMenuOpenId='${map.id}';mapMenuMode='';render()`, 'fa-arrow-left', 'Cancel', '#6b7280')}${btn(`confirmInlineMapDelete('${map.id}')`, 'fa-trash', 'Delete', '#dc2626')}</div>`;
+    } else if (mode === 'folder') {
         const fs = mapFolderNames();
         body = `<div style="font-size:13px;font-weight:700;color:#374151;margin-bottom:6px;">Move to folder</div>
             <select id="map-folder-sel-${map.id}" class="w-full border border-gray-300 rounded-md p-2 text-sm bg-white">
                 <option value="" ${!map.folder ? 'selected' : ''}>Not in a folder</option>
                 ${fs.map(f => `<option value="${escapeHtml(f)}" ${map.folder === f ? 'selected' : ''}>${escapeHtml(f)}</option>`).join('')}</select>
             <input id="map-folder-new-${map.id}" type="text" placeholder="…or type a new folder name" class="w-full border border-gray-300 rounded-md p-2 text-sm" style="margin-top:6px;">
-            <div style="display:flex;gap:8px;margin-top:8px;">${btn(`mapMenuMode='';render()`, 'fa-arrow-left', 'Back', '#6b7280')}${btn(`mapMoveToFolder('${map.id}')`, 'fa-folder', 'Move', '#b45309')}</div>`;
+            <div style="display:flex;gap:8px;margin-top:8px;">${btn(`mapMenuOpenId='${map.id}';mapMenuMode='';render()`, 'fa-arrow-left', 'Back', '#6b7280')}${btn(`mapMoveToFolder('${map.id}')`, 'fa-folder', 'Move', '#b45309')}</div>`;
     } else {
         body = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-            ${btn(`mapMenuMode='rename';render()`, 'fa-pen', 'Rename', '#374151')}
-            ${btn(`mapMenuMode='duplicate';render()`, 'fa-copy', 'Duplicate', '#1d4ed8')}
-            ${btn(`mapMenuMode='folder';render()`, 'fa-folder', map.folder ? 'Change folder' : 'Move to folder', '#b45309')}
+            ${btn(`mapMenuOpenId='${map.id}';mapMenuMode='rename';render()`, 'fa-pen', 'Rename', '#374151')}
+            ${btn(`mapMenuOpenId='${map.id}';mapMenuMode='duplicate';render()`, 'fa-copy', 'Duplicate', '#1d4ed8')}
+            ${btn(`mapMenuOpenId='${map.id}';mapMenuMode='folder';render()`, 'fa-folder', map.folder ? 'Change folder' : 'Move to folder', '#b45309')}
             ${isOpen ? '' : (map.status === 'Archived' ? btn(`mapSetArchived('${map.id}', false)`, 'fa-box-open', 'Restore', '#0f766e') : btn(`mapSetArchived('${map.id}', true)`, 'fa-archive', 'Archive', '#0f766e'))}
             ${btn(`mapSaveAsZip('${map.id}')`, 'fa-file-archive', 'Save as ZIP', '#0369a1')}
-            ${isOpen ? '' : btn(`mapMenuMode='delete';render()`, 'fa-trash', 'Delete', '#dc2626')}
+            ${isOpen ? '' : btn(`mapMenuOpenId='${map.id}';mapMenuMode='delete';render()`, 'fa-trash', 'Delete', '#dc2626')}
             </div>
             ${isOpen ? '<p style="font-size:12px;color:#6b7280;margin-top:6px;">Close the map to archive or delete it.</p>' : ''}
             <p style="font-size:12px;color:#6b7280;margin-top:6px;"><strong>To free up space:</strong> Save as ZIP (keep the file on a computer or cloud drive), then Delete. The ZIP can be imported again any time.</p>`;
     }
-    return `<div onclick="event.stopPropagation()" style="margin-top:12px;padding:12px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0;">${body}</div>`;
+    return `<div onclick="event.stopPropagation()" style="margin-top:12px;padding:12px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0;"><div style="font-size:14px;font-weight:700;color:#374151;margin-bottom:8px;">More for this map</div>${body}</div>`;
 }
 /** My Maps: search, sort, folders, archive and Recently deleted. */
 function renderMapLibraryHtml(activeMaps, archivedMaps, openMap) {
@@ -14114,7 +14974,7 @@ function renderMapLibraryHtml(activeMaps, archivedMaps, openMap) {
                 <button type="button" onclick="mapFolderRename(${JSON.stringify(f).replace(/"/g, '&quot;')})" class="px-3 rounded-md text-white font-bold text-sm" style="background:#15803d;">Rename</button>
                 <button type="button" onclick="mapFolderRemove(${JSON.stringify(f).replace(/"/g, '&quot;')})" class="px-3 rounded-md font-bold text-sm" style="border:1px solid #dc2626;color:#dc2626;background:#fff;">Remove folder</button>
                 <p class="w-full text-xs text-gray-600">Removing a folder keeps its maps; they just aren't in a folder any more.</p></div>` : ''}
-            ${open ? `<div class="space-y-4 px-2 pb-3">${inF.map(card).join('') || '<p class="text-sm text-gray-600 px-2">Empty. Use ⋯ on a map to move it here.</p>'}</div>` : ''}
+            ${open ? `<div class="space-y-4 px-2 pb-3">${inF.map(card).join('') || '<p class="text-sm text-gray-600 px-2">Empty. Open a map card and tap Move to folder.</p>'}</div>` : ''}
         </div>`;
     });
     if (archivedMaps.length) {
@@ -14227,6 +15087,8 @@ function renderHomePage() {
     </div>
 
     <h2 class="text-3xl font-bold text-primary mb-2">My Maps</h2>
+    ${photoSafetyBannerHtml()}
+    ${bkBannerHtml()}
     ${tourWelcomeHtml()}
 
     <!-- Open Map (rendered like any other card, just highlighted) -->
@@ -14238,7 +15100,7 @@ function renderHomePage() {
         `
         : `
         <div class="bg-white p-4 rounded-xl shadow-lg mb-6 border-l-4 border-yellow-500">
-            <p class="text-gray-600">${NO_MAP_OPEN_TEXT}</p>
+            <p class="text-gray-600">No map is open. Tap one of your maps below, then <strong>Open this map</strong>, or create a new one, to log places and record routes.</p>
         </div>
         `
     }
@@ -14352,12 +15214,8 @@ function renderMapCard(map, isOpen = false) {
     // Status badge
     if (map.status === 'Open') {
         statusBadge = `<span class="inline-block mr-2 px-2 py-1 rounded-lg text-xs font-bold bg-yellow-100 text-yellow-800">OPEN</span>`;
-    } else if (map.status === 'Active') {
-        statusBadge = `<span class="inline-block mr-2 px-2 py-1 rounded-lg text-xs font-bold" style="background:${secondaryColor}; color:white;">ACTIVE</span>`;
-    } else if (map.status === 'Archived') {
+    } else if (map.status === 'Archived') {   // V1.951: no ACTIVE label - an ordinary map needs none
         statusBadge = `<span class="inline-block mr-2 px-2 py-1 rounded-lg text-xs font-bold bg-gray-200 text-gray-700">ARCHIVED</span>`;
-    } else if (map.status === 'Closed') {
-        statusBadge = `<span class="inline-block mr-2 px-2 py-1 rounded-lg text-xs font-bold bg-red-100 text-red-800">CLOSED</span>`;
     }
 
     // Map type badge
@@ -14513,27 +15371,10 @@ function renderMapCard(map, isOpen = false) {
             actions = `
                 <div class="flex gap-2 mt-4">
                     <button
-                        class="flex-1 bg-emerald-600 text-white font-bold py-2 rounded-lg shadow hover:bg-emerald-700 transition"
-                        onclick="handleMapAction(this)"
-                        data-id="${map.id}"
-                        data-action="open"
-                        data-name="${map.name || ''}"
-                    >
-                        <i class="fas fa-folder-open mr-1"></i> Open
-                    </button>
-</div>
-                <div class="flex gap-2 mt-2">
-                    <button
                         class="flex-1 bg-green-600 text-white font-bold py-2 rounded-lg shadow hover:bg-green-700 transition"
                         onclick="handleMapAction(this)" data-action="edit" data-id="${map.id}" data-name="${map.name || ''}"
                     >
                         <i class="fas fa-edit mr-1"></i> Edit
-                    </button>
-                    <button
-                        class="flex-1 bg-red-600 text-white font-bold py-2 rounded-lg shadow hover:bg-red-700 transition"
-                        onclick="openInlineMapDelete('${map.id}')"
-                    >
-                        <i class="fas fa-trash mr-1"></i> Delete
                     </button>
                 </div>
                 ${expandedMapDeleteId === map.id ? `
@@ -14559,12 +15400,6 @@ function renderMapCard(map, isOpen = false) {
                         onclick="handleMapAction(this)" data-action="edit" data-id="${map.id}" data-name="${map.name || ''}"
                     >
                         <i class="fas fa-edit mr-1"></i> Edit
-                    </button>
-                    <button
-                        class="flex-1 bg-red-600 text-white font-bold py-2 rounded-lg shadow hover:bg-red-700 transition"
-                        onclick="openInlineMapDelete('${map.id}')"
-                    >
-                        <i class="fas fa-trash mr-1"></i> Delete
                     </button>
                </div>
                 ${expandedMapDeleteId === map.id ? `
@@ -14636,19 +15471,13 @@ function renderMapCard(map, isOpen = false) {
 
     // Collapsed summary line: places / favourites counts in small badges
     const summaryBadges = `
-        <div class="flex flex-wrap gap-2 mt-1">
-            <span class="text-xs bg-gray-100 text-gray-600 rounded-full px-2 py-0.5">
-                <i class="fas fa-map-marker-alt mr-1"></i>${placesCount} places
-            </span>
-            <span class="text-xs bg-gray-100 text-gray-600 rounded-full px-2 py-0.5">
-                <span class="text-red-400 mr-1">♥</span>${favouritesCount} favourites
-            </span>
-            ${createdStr ? `<span class="text-xs bg-gray-100 text-gray-600 rounded-full px-2 py-0.5">
-                <i class="fas fa-calendar mr-1"></i>${createdStr}
-            </span>` : ''}
-            ${mapSizeText(map) ? `<span class="text-xs bg-gray-100 text-gray-600 rounded-full px-2 py-0.5"><i class="fas fa-hdd mr-1"></i>${mapSizeText(map)}</span>` : ''}
-            ${map.folder && mapLibQuery.trim() ? `<span class="text-xs rounded-full px-2 py-0.5" style="background:#fef3c7;color:#92400e;"><i class="fas fa-folder mr-1"></i>${escapeHtml(map.folder)}</span>` : ''}
-        </div>`;
+        <p class="mt-1 text-sm text-gray-600">${[
+            _mapTypeEmojiBadge + ' ' + escapeHtml(_mapType),
+            placesCount + (placesCount === 1 ? ' place' : ' places'),
+            favouritesCount + (favouritesCount === 1 ? ' favourite' : ' favourites'),
+            mapSizeText(map) || '',
+            map.folder && mapLibQuery.trim() ? '📁 ' + escapeHtml(map.folder) : ''
+        ].filter(Boolean).join(' · ')}</p>`;
 
     return `
         <div class="bg-white rounded-xl shadow-sm border-l-4 ${isOpen ? 'border-yellow-500' : 'border-primary'} overflow-hidden">
@@ -14657,22 +15486,24 @@ function renderMapCard(map, isOpen = false) {
             <div class="flex items-center justify-between p-4 cursor-pointer select-none"
                  onclick="toggleMapCard('${map.id}')">
                 <div class="flex-1 min-w-0">
-                    <div class="flex items-center gap-2 flex-wrap">
-                        ${statusBadge}${mapTypeBadge}
-                        <h3 class="text-xl font-bold text-primary truncate">${map.name || 'Unnamed Map'}</h3>
-                    </div>
-                    ${!isExpanded ? summaryBadges : ''}
+                    ${statusBadge ? `<div class="mb-1">${statusBadge}</div>` : ''}
+                    <h3 class="text-xl font-bold text-primary" style="overflow-wrap:anywhere;">${escapeHtml(map.name || 'Unnamed Map')}</h3>
+                    ${!isExpanded ? summaryBadges : `<p class="mt-1 text-sm text-gray-600">${_mapTypeEmojiBadge} ${escapeHtml(_mapType)}</p>`}
                 </div>
-                <div class="ml-2 flex-shrink-0 flex items-center gap-1">
-                    <button type="button" onclick="event.stopPropagation();mapMenuToggle('${map.id}')" title="Rename, duplicate, folder, archive…"
-                            class="w-10 h-10 rounded-lg flex items-center justify-center" style="${mapMenuOpenId === map.id ? 'background:#e5e7eb;' : ''}color:#374151;"><i class="fas fa-ellipsis-h"></i></button>
-                    ${chevron}</div>
+                <div class="ml-2 flex-shrink-0 flex items-center">${chevron}</div>
             </div>
 
             <!-- Expandable body -->
             ${isExpanded ? `
             <div class="px-4 pb-4 border-t border-gray-100">
-                ${mapMenuHtml(map)}
+                ${map.status !== 'Open' && map.status !== 'Archived' ? `
+                <button type="button" class="mt-3 w-full inline-flex items-center justify-center px-3 py-3 rounded-xl bg-emerald-600 text-white text-base font-bold shadow"
+                    onclick="handleMapAction(this)" data-id="${map.id}" data-action="open" data-name="${escapeHtml(map.name || '')}">
+                    <i class="fas fa-folder-open mr-2"></i> Open this map
+                </button>
+                <p class="mt-1 text-xs text-gray-500 text-center">The open map is the one the Map and Places tabs show, and where new places are saved.</p>` : ''}
+                ${map.status === 'Open' ? bkTileHtml() : ''}
+                ${mapRepairHtml(map)}
 
                 <div class="mt-3 overflow-x-auto">
                     <table class="w-full text-sm">
@@ -14704,6 +15535,7 @@ function renderMapCard(map, isOpen = false) {
                 ${photoHtml}
 
                 ${actions}
+                ${mapMenuHtml(map)}
             </div>
             ` : ''}
         </div>
@@ -14732,12 +15564,16 @@ const allActive = mapsToShow.flatMap(m =>
         .map(t => ({ ...t, _mapName: m.name, _mapId: m.id }))
 );
 
+// V1.951: no map open - say so, offer to open one, and still show the filter (All maps works)
+let noMapHtml = '';
 if (!openMap && placesFilter.mapId !== 'All') {
-    return '<div class="p-4"><h2 class="text-3xl font-bold text-primary mb-2">Places</h2>'
-         + '<div class="bg-white p-6 rounded-xl shadow-lg border-l-4 border-amber-400">'
-         + '<h3 class="text-xl font-bold text-amber-600 mb-3">No Map Open</h3>'
-         + '<p class="text-gray-700">Please open a map on the My Maps tab, or use the All Maps filter below.</p>'
-         + '</div></div>';
+    const _last = maps.filter(m => m && !m.deleted && m.status !== 'Archived').sort((a, b) => (b.dateLastChanged || 0) - (a.dateLastChanged || 0))[0];
+    noMapHtml = '<div class="bg-white p-5 rounded-xl shadow border-l-4 border-amber-400 mb-4">'
+         + '<h3 class="text-xl font-bold text-amber-600 mb-2">No map open</h3>'
+         + '<p class="text-gray-700 mb-3">Open a map to see its places and to log new ones. To see places from every map, open <strong>Search &amp; Filter</strong> above and choose <strong>All maps</strong>.</p>'
+         + (_last ? '<button type="button" onclick="handleMapAction(this)" data-action="open" data-id="' + _last.id + '" data-name="' + escapeHtml(_last.name || '') + '" class="w-full mb-2 inline-flex items-center justify-center px-3 py-3 rounded-xl bg-emerald-600 text-white text-base font-bold shadow"><i class="fas fa-folder-open mr-2"></i> Open ' + escapeHtml(_last.name || 'your map') + '</button>' : '')
+         + '<button type="button" onclick="currentPage=\'Home\';render();try{updateActiveNavButtons()}catch(e){}" class="w-full inline-flex items-center justify-center px-3 py-3 rounded-xl border-2 border-gray-800 text-gray-800 text-base font-bold"><i class="fas fa-layer-group mr-2"></i> Go to My Maps</button>'
+         + '</div>';
 }
 
 // Build type options from actual data
@@ -14747,6 +15583,8 @@ const placeTypeOptions = Array.from(placeTypeSet).sort();
 
 // Apply filters
 let places = allActive.filter(t => {
+    // V1.950: Name search
+    if (placesFilter.query && !String(t.description || '').toLowerCase().includes(String(placesFilter.query).toLowerCase())) return false;
     // Type filter
     if (placesFilter.type !== 'All' && (t.type || 'Unknown') !== placesFilter.type) return false;
     // Status filter
@@ -14767,7 +15605,7 @@ if (placeSortMode === 'id') {
 }
 
 const listHeading = `Places (${places.length} of ${allActive.length})`;
-const emptyMsg = placesFilter.mapId === 'All' || placesFilter.type !== 'All' || placesFilter.status !== 'All' || placesFilter.favourite !== 'All'
+const emptyMsg = placesFilter.query || placesFilter.mapId === 'All' || placesFilter.type !== 'All' || placesFilter.status !== 'All' || placesFilter.favourite !== 'All'
     ? 'No places match the current filter.'
     : 'No places logged in this map yet.';
 
@@ -14779,7 +15617,7 @@ const filterBarHtml = `
             <h3 class="text-sm font-semibold text-gray-700 flex items-center gap-2">
                 <i class="fas fa-filter text-primary"></i>
                 Search &amp; Filter
-                ${placesFilter.mapId === 'All' || placesFilter.type !== 'All' || placesFilter.status !== 'All' || placesFilter.favourite !== 'All'
+                ${placesFilter.query || placesFilter.mapId === 'All' || placesFilter.type !== 'All' || placesFilter.status !== 'All' || placesFilter.favourite !== 'All'
                     ? '<span class="text-xs bg-primary text-white px-2 py-0.5 rounded-full" style="background-color:rgb(var(--color-primary))">Active</span>'
                     : ''}
             </h3>
@@ -14787,6 +15625,11 @@ const filterBarHtml = `
         </div>
         ${placesFilterExpanded ? `
         <div class="px-4 pb-4 space-y-3 border-t border-gray-100">
+            <div class="pt-3">
+                <label class="block text-xs font-semibold text-gray-600 mb-1" for="places-search-input">Name</label>
+                <input id="places-search-input" type="text" value="${escapeHtml(placesFilter.query || '')}" oninput="placesSearchInput(this)"
+                       class="w-full border border-gray-300 rounded-md p-2 text-sm">
+            </div>
 
             <div class="grid grid-cols-2 gap-3">
                 <div>
@@ -14831,7 +15674,7 @@ const filterBarHtml = `
                     ).join('')}
                 </select>
             </div>
-            <button onclick="placesFilter={mapId:'open',type:'All',status:'All',favourite:'All'};render()"
+            <button onclick="placesFilter={mapId:'open',type:'All',status:'All',favourite:'All',query:''};render()"
                     class="mt-3 w-full py-2 text-sm font-semibold bg-gray-100 text-gray-600 rounded-lg hover:bg-gray-200">
                 <i class="fas fa-times mr-1"></i> Clear filters
             </button>
@@ -14855,183 +15698,22 @@ const filterBarHtml = `
 
             return `
                 <div class="p-4">
-                    <h2 class="text-3xl font-bold text-primary mb-2">${placesFilter.mapId === 'All' ? 'Places: All Maps' : 'Places: ' + (openMap ? openMap.name : '')}</h2>
+                    <h2 class="text-3xl font-bold text-primary mb-2">${placesFilter.mapId === 'All' ? 'Places: All Maps' : (openMap ? 'Places: ' + escapeHtml(openMap.name || '') : 'Places')}</h2>
 
                     ${filterBarHtml}
 
-                    <!-- Log New Place inline panel -->
-                    <div class="bg-white rounded-xl shadow-sm border border-gray-200 mb-6 overflow-hidden">
-                        <div class="px-4 py-3 ${newPlacePanelOpen ? 'border-b border-gray-100' : ''} flex items-center justify-between cursor-pointer select-none"
-                             onclick="newPlacePanelOpen ? closeNewPlaceModal() : showNewPlaceModal()">
-                            <h3 class="text-xl font-semibold text-gray-700 flex items-center">
-                                <i class="fas fa-map-marker-alt mr-2 text-primary"></i> Log New Place
-                            </h3>
-                            <i class="fas ${newPlacePanelOpen ? 'fa-chevron-up' : 'fa-chevron-down'} text-gray-400"></i>
-                        </div>
-                        ${newPlacePanelOpen ? `
-                        <div class="p-4">
-                            <form id="new-place-form">
-                                <input type="hidden" id="new-place-map-id" name="placeMapId" />
-                                <div id="place-map-display" class="bg-gray-100 p-2 rounded-md mb-4 text-sm font-semibold text-gray-700">
-                                    Logging for: <span id="current-place-map-name" class="text-primary">${openMap.name}</span>
-                                </div>
-                                <div class="grid grid-cols-2 gap-4">
-                                    <div class="mb-4 col-span-2">
-                                        <label for="place-description" class="block text-sm font-medium text-gray-700">Description *</label>
-                                        <input type="text" id="place-description" name="placeDescription" required
-                                               placeholder="e.g. The Red Lion, Ancient Oak, War Memorial"
-                                               class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2 focus:ring-primary focus:border-primary">
-                                    </div>
-                                    <div class="mb-4 col-span-2">
-                                        <label for="place-type" class="block text-sm font-medium text-gray-700">Type</label>
-                                        <select id="place-type" name="placeType"
-                                                class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2 focus:ring-primary focus:border-primary">
-                                            <option value="">— select type —</option>
-                                            <optgroup label="Access &amp; Navigation">
-                                            <option value="Bridge">Bridge</option>
-                                            <option value="Dead End">Dead End</option>
-                                            <option value="Gate">Gate</option>
-                                            <option value="One Way">One Way</option>
-                                            </optgroup>
-                                            <optgroup label="Accommodation">
-                                            <option value="Camping Barn">Camping Barn</option>
-                                            <option value="Campsite">Campsite</option>
-                                            <option value="Home">Home</option>
-                                            <option value="Hostel">Hostel</option>
-                                            <option value="Hotel">Hotel</option>
-                                            <option value="House">House</option>
-                                            </optgroup>
-                                            <optgroup label="Food &amp; Drink">
-                                            <option value="Bakery">Bakery</option>
-                                            <option value="Bar">Bar</option>
-                                            <option value="Café">Café</option>
-                                            <option value="Fast Food">Fast Food</option>
-                                            <option value="Pub">Pub</option>
-                                            <option value="Restaurant">Restaurant</option>
-                                            <option value="Shop">Shop</option>
-                                            <option value="Supermarket">Supermarket</option>
-                                            </optgroup>
-                                            <optgroup label="Nature &amp; Landscape">
-                                            <option value="Beach">Beach</option>
-                                            <option value="Cliff Edge">Cliff Edge</option>
-                                            <option value="Field">Field</option>
-                                            <option value="Forest / Wood">Forest / Wood</option>
-                                            <option value="Hill / Summit">Hill / Summit</option>
-                                            <option value="Lake / Reservoir">Lake / Reservoir</option>
-                                            <option value="Mountain">Mountain</option>
-                                            <option value="Moorland">Moorland</option>
-                                            <option value="Quarry">Quarry</option>
-                                            <option value="Standing Stones">Standing Stones</option>
-                                            <option value="River">River</option>
-                                            <option value="Stile">Stile</option>
-                                            <option value="Stream">Stream</option>
-                                            <option value="Trig Point">Trig Point</option>
-                                            <option value="Valley">Valley</option>
-                                            <option value="Viewpoint">Viewpoint</option>
-                                            <option value="Woods">Woods</option>
-                                            </optgroup>
-                                            <optgroup label="Places of Interest">
-                                            <option value="Castle / Ruins">Castle / Ruins</option>
-                                            <option value="Church / Chapel">Church / Chapel</option>
-                                            <option value="Cinema">Cinema</option>
-                                            <option value="City Centre">City Centre</option>
-<option value="Historic Site">Historic Site</option>
-                                            <option value="Museum">Museum</option>
-<option value="Old Town">Old Town</option>
-                                            <option value="Park">Park</option>
-                                            <option value="Playground">Playground</option>
-<option value="Shopping Centre / Mall">Shopping Centre / Mall</option>
-                                            <option value="Sports Field">Sports Field</option>
-                            <option value="Town Centre">Town Centre</option>
-<option value="Town Square">Town Square</option>
-                                            </optgroup>
-                                            <optgroup label="Services">
-                                            <option value="ATM">ATM</option>
-                                            <option value="Bank">Bank</option>
-                                            <option value="Dentist">Dentist</option>
-                                            <option value="Emergency Department">Emergency Department</option>
-                                            <option value="GP Surgery">GP Surgery</option>
-                                            <option value="Hospital">Hospital</option>
-                                            <option value="Information Point">Information Point</option>
-                                            <option value="Minor Injuries Unit">Minor Injuries Unit</option>
-                                            <option value="Pharmacy">Pharmacy</option>
-                                            <option value="Police Station">Police Station</option>
-                                            <option value="Public Toilet">Public Toilet</option>
-<option value="Town Hall">Town Hall</option>
-                                            </optgroup>
-                                            <optgroup label="Transport">
-                                            <option value="Airport">Airport</option>
-                                            <option value="Bus Stop">Bus Stop</option>
-                                            <option value="Ferry Terminal">Ferry Terminal</option>
-                                            <option value="Free Parking">Free Parking</option>
-                                            <option value="Long Stay Parking">Long Stay Parking</option>
-<option value="Metro / Underground">Metro / Underground</option>
-                                            <option value="Petrol Station">Petrol Station</option>
-                                            <option value="Short Stay Parking">Short Stay Parking</option>
-                                            <option value="Train Station">Train Station</option>
-                                            </optgroup>
-                                            <optgroup label="Other">
-                                            <option value="Something else">Something else</option>
-                                            </optgroup>
-                                        </select>
-                                    </div>
-                                    <div class="mb-4 col-span-2">
-                                        <label class="block text-sm font-medium text-gray-700 mb-2">Rating</label>
-                                        <div class="flex gap-2">
-                                            <label class="flex-1 text-center cursor-pointer"><input type="radio" name="placeRating" value="1" class="sr-only" onclick="onStarRatingClick(this,'placeRating')"><span class="block py-2 rounded-lg border-2 border-gray-300 text-gray-600 text-lg font-bold" style="transition:all 0.15s">★</span></label>
-                                            <label class="flex-1 text-center cursor-pointer"><input type="radio" name="placeRating" value="2" class="sr-only" onclick="onStarRatingClick(this,'placeRating')"><span class="block py-2 rounded-lg border-2 border-gray-300 text-gray-600 text-lg font-bold" style="transition:all 0.15s">★★</span></label>
-                                            <label class="flex-1 text-center cursor-pointer"><input type="radio" name="placeRating" value="3" class="sr-only" onclick="onStarRatingClick(this,'placeRating')"><span class="block py-2 rounded-lg border-2 border-gray-300 text-gray-600 text-lg font-bold" style="transition:all 0.15s">★★★</span></label>
-                                            <label class="flex-1 text-center cursor-pointer"><input type="radio" name="placeRating" value="4" class="sr-only" onclick="onStarRatingClick(this,'placeRating')"><span class="block py-2 rounded-lg border-2 border-gray-300 text-gray-600 text-lg font-bold" style="transition:all 0.15s">★★★★</span></label>
-                                            <label class="flex-1 text-center cursor-pointer"><input type="radio" name="placeRating" value="5" class="sr-only" onclick="onStarRatingClick(this,'placeRating')"><span class="block py-2 rounded-lg border-2 border-gray-300 text-gray-600 text-lg font-bold" style="transition:all 0.15s">★★★★★</span></label>
-                                        </div>
-                                    </div>
-                                    <div class="mb-4 col-span-2">
-                                        <label for="place-coords" class="block text-sm font-medium text-gray-700">GPS Location</label>
-                                        <input type="text" id="place-coords" name="placeCoords" placeholder="Requesting location..."
-                                               class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2 focus:ring-primary focus:border-primary">
-                                        <input type="hidden" id="place-accuracy" name="placeAccuracy">
-                                        <p id="gps-accuracy-display" class="text-xs text-gray-600 mt-1">
-                                            Accuracy (Radius): <span class="font-semibold text-red-600">N/A</span>
-                                        </p>
-                                    </div>
-                                    <div class="mb-4 col-span-2">
-                                        <label class="block text-sm font-medium text-gray-700 mb-1">Place Photo</label>
-                                        <p id="new-place-photo-status" class="text-xs text-gray-600 mb-2">No photo captured yet.</p>
-                                        <div id="new-place-photo-preview-wrapper" class="hidden mb-2">
-                                            <img id="new-place-photo-preview" alt="Place preview"
-                                                 class="w-full max-h-64 object-contain rounded-lg border border-gray-300" />
-                                        </div>
-                                        <input type="hidden" id="place-photo-data" name="placePhotoData">
-                                        <input type="file" id="new-place-photo-input" accept="image/*" capture="environment"
-                                               class="hidden" onchange="handleNewPlacePhotoSelected(event)">
-                                        <button type="button"
-                                                class="px-3 py-2 text-sm font-semibold rounded-lg shadow text-white"
-                                                style="background-color: rgb(var(--color-secondary));"
-                                                onclick="triggerNewPlacePhotoInput()">
-                                            Take / Choose Photo
-                                        </button>
-                                    </div>
-                                </div>
-                                <div class="flex gap-3 mt-4">
-                                    <button type="button" onclick="closeNewPlaceModal()"
-                                            class="flex-1 py-2 bg-gray-200 text-gray-700 font-semibold rounded-lg hover:bg-gray-300">Cancel</button>
-                                    <button type="submit"
-                                            class="flex-1 py-2 text-white font-semibold rounded-lg shadow-md hover:opacity-90 transition"
-                                            style="background-color: rgb(var(--color-secondary));">Log Place</button>
-                                </div>
-                            </form>
-                        </div>
-                        ` : ''}
-                    </div>
+                    ${noMapHtml}
+                    <!-- V1.950: Log New Place saves the place where you are and opens it, ready to name -->
+                    <button type="button" onclick="logNewPlaceQuick()" style="${openMap ? '' : 'display:none'}"
+                        class="w-full mb-4 inline-flex items-center justify-center px-3 py-3 rounded-xl bg-emerald-600 text-white text-base font-bold shadow">
+                        <i class="fas fa-plus mr-2"></i> Log New Place
+                    </button>
 
-
-
-        
-                    <h3 class="text-2xl font-bold text-gray-700 mb-3 mt-4">${listHeading}</h3>
+                    ${noMapHtml ? '' : `<h3 class="text-2xl font-bold text-gray-700 mb-3 mt-4">${listHeading}</h3>`}
                     <div id="places-list" class="space-y-4">
-                        ${places.length === 0 ? 
+                        ${noMapHtml ? '' : places.length === 0 ?
                             buildEmptyStateHtml('fa-map-marker-alt', 'No places yet', emptyMsg) : 
-                            places.map(t => renderPlaceCard(t, openMap.id)).join('')}
+                            places.map(t => renderPlaceCard(t, t._mapId || (openMap && openMap.id))).join('')}
                     </div>
                 </div>
             `;
@@ -15216,6 +15898,7 @@ function renderPlaceCard(place, mapId) {
         : 'N/A';
 
     const isExpanded = expandedPlaceIds.has(place.id);
+    if (!isExpanded) delete placeUndoSnap[place.id];   // V1.950: closing the card keeps the changes
     const chevron = isExpanded
         ? `<i class="fas fa-chevron-up text-gray-400"></i>`
         : `<i class="fas fa-chevron-down text-gray-400"></i>`;
@@ -15232,7 +15915,7 @@ function renderPlaceCard(place, mapId) {
                     </span>
                     <div class="min-w-0">
                         <h3 class="text-lg font-bold text-gray-800 truncate">
-                            ${place.favourite ? '<span class="text-red-500 mr-1">♥</span>' : ''}${place.description || 'Unnamed Place'}
+                            ${place.favourite ? '<span class="text-red-500 mr-1">♥</span>' : ''}<span data-place-title>${escapeHtml(place.description || 'Unnamed Place')}</span>
                         </h3>
                         <p class="text-xs text-gray-500">
                             ${place.type || 'Unknown'} · ${place.rating ? '★'.repeat(Number(place.rating)) : 'No rating'}
@@ -15270,31 +15953,32 @@ function renderPlaceCard(place, mapId) {
                 <!-- Inline edit fields -->
                 <div class="mt-3 space-y-3">
 
-                    <!-- Description -->
-                    <div>
-                        <label class="block text-xs font-semibold text-gray-600 mb-1">Description</label>
+                    <!-- Name (V1.950: every box saves itself) -->
+                    <div data-place-name>
+                        <label class="block text-sm font-bold text-gray-800 mb-1">Name</label>
                         <input type="text" id="inline-desc-${place.id}"
-                               value="${(place.description || '').replace(/"/g, '&quot;')}"
-                               class="w-full border border-gray-300 rounded-md p-2 text-sm focus:ring-primary focus:border-primary">
+                               value="${escapeHtml(place.description || '')}" placeholder="e.g. The Red Lion"
+                               onchange="placeFieldSave('${place.id}','${mapId}','description',this)" onkeydown="if(event.key==='Enter')this.blur()"
+                               class="w-full border border-gray-300 rounded-md px-3 py-2 text-base focus:ring-primary focus:border-primary">
                     </div>
 
                     <!-- Type -->
                     <div>
-                        <label class="block text-xs font-semibold text-gray-600 mb-1">Type</label>
-                        <select id="inline-type-${place.id}"
-                                class="w-full border border-gray-300 rounded-md p-2 text-sm bg-white focus:ring-primary focus:border-primary">
+                        <label class="block text-sm font-bold text-gray-800 mb-1">Type</label>
+                        <select id="inline-type-${place.id}" onchange="placeFieldSave('${place.id}','${mapId}','type',this)"
+                                class="w-full border border-gray-300 rounded-md px-3 py-2 text-base bg-white focus:ring-primary focus:border-primary">
                             ${_placeTypeOpts}
                         </select>
                     </div>
 
                     <!-- Rating -->
                     <div>
-                        <label class="block text-xs font-semibold text-gray-600 mb-1">Rating</label>
+                        <label class="block text-sm font-bold text-gray-800 mb-1" data-place-label="rating">Rating</label>
                         <div class="flex gap-2">
                             ${['1','2','3','4','5'].map(function(v) {
                                 const sel = String(place.rating || '') === v;
-                                return '<button type="button" onclick="toggleInlinePlaceRating(&quot;' + place.id + '&quot;,' + v + ')" '
-                                    + 'class="flex-1 py-1 rounded text-xs font-bold border text-center ' + (sel ? 'bg-yellow-400 text-gray-900 border-yellow-500' : 'bg-white text-gray-600 border-gray-400') + '">'
+                                return '<button type="button" onclick="toggleInlinePlaceRating(&quot;' + place.id + '&quot;,' + v + ',&quot;' + mapId + '&quot;)" '
+                                    + 'class="flex-1 py-2 rounded text-sm font-bold border text-center ' + (sel ? 'bg-yellow-400 text-gray-900 border-yellow-500' : 'bg-white text-gray-600 border-gray-400') + '">'
                                     + '★'.repeat(Number(v)) + '</button>';
                             }).join('')}
                         </div>
@@ -15302,16 +15986,16 @@ function renderPlaceCard(place, mapId) {
 
                     <!-- Status -->
                     <div>
-                        <label class="block text-xs font-semibold text-gray-600 mb-1">Status</label>
-                        <div class="grid grid-cols-4 gap-1">
+                        <label class="block text-sm font-bold text-gray-800 mb-1" data-place-label="status">Status</label>
+                        <div class="grid grid-cols-2 gap-2">
                             ${['Not visited','Visited','To return','Avoid'].map(function(st) {
                                 const sel = (place.status || 'Not visited') === st;
                                 const col = st==='Not visited' ? (sel?'bg-green-500 text-white':'pc-choice')
                                           : st==='Visited'     ? (sel?'bg-gray-900 text-white':'pc-choice')
                                           : st==='To return'   ? (sel?'bg-yellow-400 text-gray-900':'pc-choice')
                                           :                      (sel?'bg-red-500 text-white':'pc-choice');
-                                return '<button type="button" onclick="setInlinePlaceStatus(&quot;' + place.id + '&quot;,&quot;' + st + '&quot;)" '
-                                    + 'class="py-1 text-xs rounded font-semibold ' + col + '">'
+                                return '<button type="button" onclick="setInlinePlaceStatus(&quot;' + place.id + '&quot;,&quot;' + st + '&quot;,&quot;' + mapId + '&quot;)" '
+                                    + 'class="py-2 text-sm rounded font-bold ' + col + '">'
                                     + st + '</button>';
                             }).join('')}
                         </div>
@@ -15319,10 +16003,15 @@ function renderPlaceCard(place, mapId) {
 
                     <!-- Notes -->
                     <div>
-                        <label class="block text-xs font-semibold text-gray-600 mb-1">Notes</label>
-                        <textarea id="inline-notes-${place.id}" rows="2"
-                                  class="w-full border border-gray-300 rounded-md p-2 text-sm focus:ring-primary focus:border-primary">${place.notes || ''}</textarea>
+                        <label class="block text-sm font-bold text-gray-800 mb-1">Notes</label>
+                        <textarea id="inline-notes-${place.id}" rows="3" data-fixed="1" style="resize:none;overflow-y:auto" placeholder="e.g. opening times, what to bring"
+                                  onchange="placeFieldSave('${place.id}','${mapId}','notes',this)"
+                                  class="w-full border border-gray-300 rounded-md px-3 py-2 text-base focus:ring-primary focus:border-primary">${escapeHtml(place.notes || '')}</textarea>
                     </div>
+                    <button type="button" data-place-undo onclick="placeUndoChanges('${place.id}','${mapId}')" style="${placeUndoSnap[place.id] ? '' : 'display:none'}"
+                        class="w-full inline-flex items-center justify-center px-3 py-3 rounded-md bg-amber-500 text-white text-sm font-semibold">
+                        <i class="fas fa-undo mr-2"></i> Undo changes
+                    </button>
 
                 </div>
 
@@ -15399,19 +16088,6 @@ function renderPlaceCard(place, mapId) {
                     ` : ''}
 
 
-                    <!-- Save / Cancel -->
-                    <div class="flex gap-3 mt-4">
-                        <button type="button"
-                                onclick="cancelInlinePlaceEdit('${place.id}', '${mapId}')"
-                                class="pc-cancel flex-1 py-2 font-semibold text-sm">
-                            Cancel
-                        </button>
-                        <button type="button"
-                                onclick="saveInlinePlaceEdit('${place.id}', '${mapId}')"
-                                class="flex-1 py-2 rounded-lg bg-green-600 text-white font-semibold text-sm hover:bg-green-700 shadow">
-                            Save
-                        </button>
-                    </div>
                 </div>
             </div>
             ` : ''}
@@ -16849,11 +17525,35 @@ function renderPlacePlot(places, userCoordsOrNull = null) {
         allCoords.push(userCoord);
     }
 
-    // If nothing to plot, show message
+    // V1.952: nothing on the map yet and no GPS fix - show somewhere useful instead of a tiny message
+    if (hasUserGPS) { try { const now = Date.now(); if (!window._lastFixSaved || now - window._lastFixSaved > 60000) { window._lastFixSaved = now; localStorage.setItem('trekta_last_fix', JSON.stringify({ lat: effectiveUserCoords.lat, lon: effectiveUserCoords.lon, t: now })); } } catch (e) {} }
     if (!allCoords.length) {
+        const addBound = (la, lo) => allCoords.push({ id: 'empty-bound', lat: la, lon: lo, type: 'Bound', description: '', category: '', status: '', accuracy: 0, centerOnMap: false, isFavourite: false, isUser: false });
+        // 1. an area Trekta saved for this map's name (e.g. a map called Redruth)
+        try {
+            const om = (maps || []).find(m => m && m.status === 'Open'), nm = String(om && om.name || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').trim();
+            const a = nm ? offlineAreas().find(x => { const an = String(x.name || '').toLowerCase(); return an && (an.includes(nm) || nm.includes(an.split(',')[0].trim())); }) : null;
+            if (a && Array.isArray(a.bbox)) { addBound(a.bbox[1], a.bbox[0]); addBound(a.bbox[3], a.bbox[2]); }
+        } catch (e) {}
+        // 2. where you were last seen (this session, or saved from an earlier one)
+        if (!allCoords.length) {
+            let c = (typeof lastKnownMapCoords !== 'undefined' && lastKnownMapCoords) || null;
+            if (!c) { try { c = JSON.parse(localStorage.getItem('trekta_last_fix') || 'null'); } catch (e) {} }
+            if (c && isFinite(c.lat) && isFinite(c.lon)) {
+                const dLat = 400 / M_PER_DEG_LAT, dLon = 400 / (M_PER_DEG_LON_AT_EQUATOR * Math.cos(c.lat * Math.PI / 180));
+                addBound(c.lat - dLat, c.lon - dLon); addBound(c.lat + dLat, c.lon + dLon);
+            }
+        }
+    }
+    if (!allCoords.length) {
+        const _h = isMapFullscreen ? 'calc(100vh - 140px)' : Math.min(window.innerWidth - 32, 480) + 'px';
         return `
-            <div class="bg-white p-4 rounded-xl shadow-md border border-gray-200">
-                <p class="text-sm text-gray-600">No valid place coordinates to plot.</p>
+            <div class="relative w-full bg-gray-100 rounded-xl border border-gray-200 overflow-hidden flex items-center justify-center" style="height:${_h};">
+                <div class="text-center" style="max-width:22rem;padding:0 3.75rem;">
+                    <i class="fas fa-location-arrow fa-2x mb-3 text-gray-400 block"></i>
+                    <p class="text-base font-bold text-gray-700">Waiting for your position…</p>
+                    <p class="text-sm text-gray-600 mt-1">Your blue dot appears here as soon as the phone finds you, usually within a minute outdoors.</p>
+                </div>
             </div>
         `;
     }
@@ -16979,6 +17679,7 @@ const toPercent = (x, y) => {
     if (!t) return false;
     if (t.isUser) return false;
     if (t.type === 'Route') return false;
+    if (t.type === 'Bound') return false;
     // draw-only toggles (bounds still includes all coords)
     if (t.isFavourite) return !!showMapFavourites;
     return !!showMapPlaces;
@@ -18448,7 +19149,11 @@ function renderSettingsPage() {
                 <div class="text-xs uppercase routing-wide text-gray-500">Storage Free</div>
                 <div id="settings-storage-free" class="text-2xl font-bold text-gray-800">—</div>
             </div>
-            <div class="p-3 rounded-lg bg-transparent border border-transparent text-center"></div>
+            <div class="p-3 rounded-lg ${photoSafety.persisted === true ? 'bg-green-50 border border-green-300' : photoSafety.persisted === false ? 'bg-amber-50 border border-amber-300' : 'bg-gray-50 border border-gray-200'} text-center"
+                 title="Whether the phone's web browser has agreed to keep Trekta's data even when the phone runs low on space">
+                <div class="text-xs uppercase tracking-wide text-gray-500">Photo storage</div>
+                <div class="text-sm leading-tight mt-1 font-bold ${photoSafety.persisted === true ? 'text-green-700' : photoSafety.persisted === false ? 'text-amber-700' : 'text-gray-500'}">${photoSafety.persisted === true ? 'Protected ✓' : photoSafety.persisted === false ? 'Not protected' : 'Checking…'}</div>
+            </div>
         </div>
     </div>`;
 
@@ -18563,6 +19268,8 @@ return `
       <span class="block text-sm text-gray-600">When you close a map that has changed since its last backup, Trekta saves a ZIP backup (map, places, routes and photos) first. Your phone may still show its usual save or download step. If the backup isn't saved, the map stays open. Maps with no changes, and the demo map, close at once.</span></span>
   </label>
 </div>
+
+            ${bkSettingsHtml()}
 
             <!-- 3. PHOTO SETTINGS -->
 <div class="bg-white p-4 rounded-xl shadow-lg mb-6 border-l-4 border-sky-500">
@@ -20365,21 +21072,24 @@ if (payload.map) {
             return zipBlob;
         }
 
-        const url = URL.createObjectURL(zipBlob);
-
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-
-        setTimeout(() => URL.revokeObjectURL(url), 2000);
+        // Into Downloads/Trekta (Zips, JSON and a Gallery), checked and logged; plain Downloads only if the folder isn't set up
+        let inFolder = false;
+        try { inFolder = await bkSaveBackupSet(openMap.name || 'Map', zipBlob, filename, payload, { map: maps.find(x => String(x.id) === String(openMap.id)) || openMap }); } catch (e) { console.warn('Backup folder save failed', e); }
+        if (!inFolder) {
+            const url = URL.createObjectURL(zipBlob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 2000);
+        }
 
         updateProgressOverlay(100, 'Done.');
         setTimeout(() => hideProgressOverlay(), 400);
 
-        log(`Export complete. "${filename}" saved to Downloads.`);
+        log(inFolder ? `Export complete: ZIP, JSON and gallery saved in Downloads/Trekta.` : `Export complete. "${filename}" saved to Downloads.`);
         showMessage('Map export completed (ZIP with photos).', 'success');
 
         // Record the export date on the live map object
@@ -22443,8 +23153,8 @@ try { const b = document.getElementById('hc-toggle-btn'); if (b) b.setAttribute(
 // The old tester limits are gone; tidy their settings away
 try { localStorage.removeItem('trekta_app_limits_v1'); localStorage.removeItem('trekta_app_runs_v1'); } catch (e) {}
 
-    // Open straight onto the Map if a map is open (as Detekta does); otherwise the My Maps tab
-    if (Array.isArray(maps) && maps.some(m => m && m.status === 'Open')) currentPage = 'Compass';
+    // V1.950: open on the Map if you are near the open map, otherwise on the tab you last used (as Detekta)
+    startupChooseTab();
     render();                    // renders Home by default
     updateActiveNavButtons();    // highlights Home
     loadMapsFromDataDbAtStartup();   // V1.871: maps are kept in IndexedDB

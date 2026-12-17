@@ -393,7 +393,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.951
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.952
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1514,8 +1514,8 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '1.951';         // change whenever you publish (also the header)
-const APP_BUILD = '2026-11-06';      // optional, you can keep as a date string
+const APP_VERSION = '1.952';         // change whenever you publish (also the header)
+const APP_BUILD = '2026-12-17';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
         
@@ -17525,11 +17525,35 @@ function renderPlacePlot(places, userCoordsOrNull = null) {
         allCoords.push(userCoord);
     }
 
-    // If nothing to plot, show message
+    // V1.952: nothing on the map yet and no GPS fix - show somewhere useful instead of a tiny message
+    if (hasUserGPS) { try { const now = Date.now(); if (!window._lastFixSaved || now - window._lastFixSaved > 60000) { window._lastFixSaved = now; localStorage.setItem('trekta_last_fix', JSON.stringify({ lat: effectiveUserCoords.lat, lon: effectiveUserCoords.lon, t: now })); } } catch (e) {} }
     if (!allCoords.length) {
+        const addBound = (la, lo) => allCoords.push({ id: 'empty-bound', lat: la, lon: lo, type: 'Bound', description: '', category: '', status: '', accuracy: 0, centerOnMap: false, isFavourite: false, isUser: false });
+        // 1. an area Trekta saved for this map's name (e.g. a map called Redruth)
+        try {
+            const om = (maps || []).find(m => m && m.status === 'Open'), nm = String(om && om.name || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').trim();
+            const a = nm ? offlineAreas().find(x => { const an = String(x.name || '').toLowerCase(); return an && (an.includes(nm) || nm.includes(an.split(',')[0].trim())); }) : null;
+            if (a && Array.isArray(a.bbox)) { addBound(a.bbox[1], a.bbox[0]); addBound(a.bbox[3], a.bbox[2]); }
+        } catch (e) {}
+        // 2. where you were last seen (this session, or saved from an earlier one)
+        if (!allCoords.length) {
+            let c = (typeof lastKnownMapCoords !== 'undefined' && lastKnownMapCoords) || null;
+            if (!c) { try { c = JSON.parse(localStorage.getItem('trekta_last_fix') || 'null'); } catch (e) {} }
+            if (c && isFinite(c.lat) && isFinite(c.lon)) {
+                const dLat = 400 / M_PER_DEG_LAT, dLon = 400 / (M_PER_DEG_LON_AT_EQUATOR * Math.cos(c.lat * Math.PI / 180));
+                addBound(c.lat - dLat, c.lon - dLon); addBound(c.lat + dLat, c.lon + dLon);
+            }
+        }
+    }
+    if (!allCoords.length) {
+        const _h = isMapFullscreen ? 'calc(100vh - 140px)' : Math.min(window.innerWidth - 32, 480) + 'px';
         return `
-            <div class="bg-white p-4 rounded-xl shadow-md border border-gray-200">
-                <p class="text-sm text-gray-600">No valid place coordinates to plot.</p>
+            <div class="relative w-full bg-gray-100 rounded-xl border border-gray-200 overflow-hidden flex items-center justify-center" style="height:${_h};">
+                <div class="text-center" style="max-width:22rem;padding:0 3.75rem;">
+                    <i class="fas fa-location-arrow fa-2x mb-3 text-gray-400 block"></i>
+                    <p class="text-base font-bold text-gray-700">Waiting for your position…</p>
+                    <p class="text-sm text-gray-600 mt-1">Your blue dot appears here as soon as the phone finds you, usually within a minute outdoors.</p>
+                </div>
             </div>
         `;
     }
@@ -17655,6 +17679,7 @@ const toPercent = (x, y) => {
     if (!t) return false;
     if (t.isUser) return false;
     if (t.type === 'Route') return false;
+    if (t.type === 'Bound') return false;
     // draw-only toggles (bounds still includes all coords)
     if (t.isFavourite) return !!showMapFavourites;
     return !!showMapPlaces;
