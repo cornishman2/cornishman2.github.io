@@ -283,6 +283,11 @@ return maplibregl$1;
   .ql-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ql-chip-on { background: var(--pc); color: #fff; }
   .ql-none { font-size: 12px; color: #6b7280; }
+  /* V1.959: in the type picker, one type per line, full width */
+  html .ql-picker .ql-row, html.hc .ql-picker .ql-row { flex-direction: column; flex-wrap: nowrap; gap: 6px; }
+  html .ql-picker .ql-chip, html.hc .ql-picker .ql-chip { display: flex; width: 100%; justify-content: flex-start; border-radius: 10px; padding: 10px 12px; font-size: 15px; }
+  html .ql-picker .ql-chip i { width: 1.25rem; text-align: center; }
+  html .ql-picker .ql-label { margin-top: 10px; }
   /* V1.914: editable text boxes grow with their text instead of showing a drag handle */
   textarea:not([readonly]) { resize: none; overflow-y: hidden; }
   textarea[readonly] { resize: none; overflow-y: auto; }
@@ -393,7 +398,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.958
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.959
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1554,7 +1559,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '1.958';         // change whenever you publish (also the header)
+const APP_VERSION = '1.959';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-17';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -22291,10 +22296,13 @@ function qlTypeBtnInner(t) {
     return t ? `<i class="fas ${getPlaceTypeIcon(t)}" style="color:${getPlaceTypeColour(t)};width:1.25rem;text-align:center;"></i><span class="flex-1 font-semibold text-gray-800">${qlEsc(t)}</span><i class="fas fa-chevron-down text-gray-500"></i>`
              : `<i class="fas fa-tag text-gray-400" style="width:1.25rem;text-align:center;"></i><span class="flex-1 text-gray-500">Choose a type</span><i class="fas fa-chevron-down text-gray-500"></i>`;
 }
+// V1.959: the picker stays open (and keeps its search) if the panel is redrawn
+let qlPickerOpenFor = '', qlSearchText = '';
 function qlToggleTypePicker(force) {
     const box = qlEl('ql-picker'); if (!box) return;
     const show = typeof force === 'boolean' ? force : box.style.display === 'none';
     box.style.display = show ? '' : 'none';
+    qlPickerOpenFor = show ? qlP : ''; qlSearchText = '';
     const btn = qlEl('ql-type-btn'); if (btn) btn.innerHTML = qlTypeBtnInner(_quickFormType).replace('fa-chevron-down', show ? 'fa-chevron-up' : 'fa-chevron-down');
     if (show) { qlRenderTypeRows(); const inp = qlEl('ql-search'); if (inp) { inp.value = ''; qlRenderTypeRows(); } }
 }
@@ -22302,6 +22310,7 @@ function qlPickType(t) {
     _quickFormType = t;
     const sel = qlEl('quick-form-type'); if (sel) sel.value = t;
     const inp = qlEl('ql-search'); if (inp) inp.value = '';
+    qlSearchText = '';
     qlToggleTypePicker(false);
     qlRenderTypeRows();
 }
@@ -22447,7 +22456,11 @@ function buildQuickFormHtml(openMap, p = '', panel = false) {
        'Town Centre','Town Hall','Town Square','Train Station','Trig Point',
        'Valley','Viewpoint','Woods','Something else'];
 
-    setTimeout(() => { const keep = qlP; qlP = p; qlRenderTypeRows(); qlShowNearby(); qlFetchNearby(); qlP = keep; }, 0);   // V1.916
+    const _wasSearching = !!(document.activeElement && document.activeElement.id === p + 'ql-search');
+    setTimeout(() => { const keep = qlP; qlP = p; qlRenderTypeRows(); qlShowNearby(); qlFetchNearby();
+        if (qlPickerOpenFor === p) { const b = qlEl('ql-type-btn'); if (b) b.innerHTML = qlTypeBtnInner(_quickFormType).replace('fa-chevron-down', 'fa-chevron-up');
+            if (_wasSearching) { const i = qlEl('ql-search'); if (i) { i.focus(); try { i.setSelectionRange(i.value.length, i.value.length); } catch (e) {} } } }
+        qlP = keep; }, 0);   // V1.916
     const typeOpts = '<option value=""' + (_quickFormType === '' ? ' selected' : '') + '>…or choose from all types</option>'
         + buildGroupedPlaceTypeOptions(allowed || fullTypeList, _quickFormType);
 
@@ -22489,9 +22502,9 @@ function buildQuickFormHtml(openMap, p = '', panel = false) {
                     class="w-full flex items-center gap-2 border border-gray-300 rounded-md px-3 py-2 text-base bg-white text-left">
                 ${qlTypeBtnInner(_quickFormType)}
             </button>
-            <div id="${p}ql-picker" style="display:none;" class="rounded-lg border border-green-300 bg-white p-2 space-y-2">
-                <input type="search" id="${p}ql-search" placeholder="Search types (e.g. sta, pub, beach)" autocomplete="off"
-                       onfocus="qlP='${p}'" oninput="qlP='${p}';qlRenderTypeRows()" class="w-full border border-gray-300 rounded-md p-2 text-sm">
+            <div id="${p}ql-picker" style="${qlPickerOpenFor === p ? '' : 'display:none;'}" class="ql-picker rounded-lg border border-green-300 bg-white p-2 space-y-2">
+                <input type="search" id="${p}ql-search" placeholder="Search types (e.g. sta, pub, beach)" autocomplete="off" value="${qlPickerOpenFor === p ? qlEsc(qlSearchText) : ''}"
+                       onfocus="qlP='${p}'" oninput="qlP='${p}';qlSearchText=this.value;qlRenderTypeRows()" class="w-full border border-gray-300 rounded-md p-2 text-sm">
                 <div id="${p}ql-search-results" onclick="qlP='${p}'"></div>
                 <div id="${p}ql-recent"></div>
                 <div id="${p}ql-all" style="max-height:40vh;overflow-y:auto;"></div>
