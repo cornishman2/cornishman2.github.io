@@ -393,7 +393,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.953
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.954
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1514,7 +1514,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '1.953';         // change whenever you publish (also the header)
+const APP_VERSION = '1.954';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-17';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -4484,12 +4484,10 @@ const TOUR_COMING = [['Places in depth', 'logging, photos, editing, navigating']
 const TOUR_PC = id => document.querySelector(`[data-place-card-id="${id}"]`);
 TOURS.places = { title: 'Places in depth', mins: 4, icon: 'fa-map-marker-alt', steps: [
     { text: "This tour goes deeper into places: logging them quickly, adding photos, editing them, and finding your way back." },
-    { page: 'Compass', setup: () => { quickLogMin = false; }, target: () => tourVisible('#ql-search'),
-      text: "In Quick Log, start typing in the search box to find a type fast. For example, type s t a for station." },
-    { page: 'Compass', target: () => { const n = document.getElementById('ql-nearby'), r = document.getElementById('ql-recent'); return (n && n.children.length && n) || (r && r.children.length && r) || tourVisible('#quick-form-type'); },
-      text: "The types you use most appear as buttons at the top. With signal, Trekta also suggests what's around you, like the café you're standing in. Or choose from the full list." },
-    { page: 'Compass', target: () => tourVisible('#quick-form-name'),
-      text: "Give it a name, or leave this blank and Trekta names it for you, from the type and the nearest town." },
+    { page: 'Compass', setup: () => { quickLogMin = false; }, target: () => tourVisible('#quick-form-name'),
+      text: "In Quick Log, the name comes first. Type one, or leave it blank and Trekta names the place for you from its type and the nearest town." },
+    { page: 'Compass', target: () => { const n = document.getElementById('ql-nearby'), r = document.getElementById('ql-recent'); return tourVisible('#ql-type-btn'); },
+      text: "Tap the Type box to choose a type. Search at the top (type s t a for station), pick one of your recent types, or choose from the full list. With signal, Trekta also suggests what's around you, like the café you're standing in." },
     { page: 'Compass', target: () => document.querySelector('[onclick^="qlP=\'\';document.getElementById(\'quick-form-photo-input\')"]'),
       text: "Tap Photo to take a picture first. Then tap Quick Save, and the place and photo are saved together." },
     { page: 'Compass', target: () => { const g = [...document.querySelectorAll('#map-canvas-controls .grid-cols-5')]; return g.length ? g[0].parentElement : null; },
@@ -4654,12 +4652,10 @@ TOURS.start = { title: 'Getting Started', mins: 3, icon: 'fa-flag-checkered', st
 ] };
 TOURS.places = { title: 'Places in depth', mins: 4, icon: 'fa-map-marker-alt', steps: [
     { text: "This tour shows how to save places quickly, add photos, and keep useful notes about them." },
-    { page: 'Compass', setup: () => { quickLogMin = false; }, target: () => tourVisible('#ql-search'),
-      text: "In Quick Log, tap the search box and type part of a type's name. For example, type S T A for station. The matching types appear straight away, which is much quicker than scrolling through the whole list." },
-    { page: 'Compass', target: () => { const n = document.getElementById('ql-nearby'), r = document.getElementById('ql-recent'); return (n && n.children.length && n) || (r && r.children.length && r) || tourVisible('#quick-form-type'); },
-      text: "The types you use most appear as buttons here, so you can pick them with one tap. When there's an internet connection, Trekta also suggests what's around you, like the café you're standing in, and fills in its name for you." },
-    { page: 'Compass', target: () => tourVisible('#quick-form-name'),
-      text: "Type a name here if you want one. If you leave it blank, Trekta names the place for you from its type and the nearest town, so you never end up with a list of places called Unnamed." },
+    { page: 'Compass', setup: () => { quickLogMin = false; }, target: () => tourVisible('#quick-form-name'),
+      text: "In Quick Log, the name comes first. Type one if you want, or leave it blank and Trekta names the place for you from its type and the nearest town, so you never end up with a list of places called Unnamed." },
+    { page: 'Compass', target: () => { const n = document.getElementById('ql-nearby'), r = document.getElementById('ql-recent'); return tourVisible('#ql-type-btn'); },
+      text: "Tap the Type box to choose a type. At the top you can search: type S T A for station. Below are the types you use most, then the full list. Tap one and the box closes. When there's an internet connection, Trekta also suggests what's around you, like the café you're standing in, and fills in its name for you." },
     { page: 'Compass', target: () => document.querySelector('[onclick^="qlP=\'\';document.getElementById(\'quick-form-photo-input\')"]'),
       text: "Tap Photo to take a picture first, then tap Quick Save. The photo is kept with the place, so later you can see exactly what it was." },
     { page: 'Compass', target: () => { const g = [...document.querySelectorAll('#map-canvas-controls .grid-cols-5')]; return g.length ? g[0].parentElement : null; },
@@ -4688,7 +4684,7 @@ TOURS.mapbtns = { title: 'The map buttons', mins: 3, icon: 'fa-map-marked-alt', 
     { page: 'Compass', target: () => document.getElementById('toggle-gps-btn'),
       text: "The arrow shows or hides your position, the blue dot. When it's dark, your position is shown and the map can centre on you." },
     { page: 'Compass', target: () => tourVisible('button[onclick="toggleMapLock()"]'),
-      text: "The padlock locks the map, so it can't be moved or zoomed by accident, for example when the phone is in a pocket or bag. Tap it again to unlock." },
+      text: "The padlock locks the map, so it can't be moved or zoomed by accident, and the page scrolls normally when you swipe over it. The map starts locked. Tap the padlock to unlock it when you want to drag or pinch the map, and again to lock it." },
     { page: 'Compass', setup: () => { try { if (!isMapFullscreen) enterMapFullscreen(); } catch (e) {} }, target: () => tourVisible('[onclick="exitMapFullscreen()"]'),
       text: "This is the full-screen map. The button in the top-left corner takes you back to the normal screen." },
     { page: 'Compass', target: () => tourVisible('[onclick="fsCentreOnMe()"]'),
@@ -14906,9 +14902,28 @@ function mapMatches(m, q) {
     const k = n(q); return [m.name, m.description, m.folder, m.mapType].concat(m.aka || []).some(x => n(x).includes(k));
 }
 /** V1.951: 'More for this map' at the bottom of an opened map card. */
+/** V1.954: which maps have More for this map opened (closed again whenever the card closes). */
+const mapMoreOpen = new Set();
+function mapMoreToggle(id) { if (mapMoreOpen.has(id)) { mapMoreOpen.delete(id); if (mapMenuOpenId === id) { mapMenuMode = ''; } } else mapMoreOpen.add(id); render(); }
+function mapMergeListHtml(map) {
+    const others = maps.filter(m => m && m.id !== map.id && !m.deleted);
+    if (!others.length) return '<p style="font-size:14px;color:#374151;">There are no other maps to merge.</p>';
+    return '<p style="font-size:14px;color:#374151;margin-bottom:8px;">Tick the maps to merge into <strong>' + escapeHtml(map.name || 'this map') + '</strong>. Their places, routes and photos are added to it; the other maps are not changed.</p>'
+        + others.map(m => {
+            const n = Array.isArray(m.targets) ? m.targets.filter(t => t && !t.deleted).length : 0;
+            return '<label style="display:flex;align-items:center;gap:12px;padding:8px;background:white;border:1px solid #e5e7eb;border-radius:8px;margin-bottom:6px;">'
+                + '<input type="checkbox" class="merge-map-checkbox" data-map-id="' + m.id + '" style="width:18px;height:18px;">'
+                + '<span style="font-size:14px;font-weight:600;color:#374151;">' + escapeHtml(m.name || 'Unnamed map') + '</span>'
+                + '<span style="font-size:12px;color:#6b7280;margin-left:auto;">' + n + (n === 1 ? ' place' : ' places') + '</span></label>';
+        }).join('');
+}
 function mapMenuHtml(map) {
-    if (!expandedMapIds.has(map.id)) return '';
-    const mode = mapMenuOpenId === map.id ? mapMenuMode : '';   // V1.951: the menu sits at the bottom of the opened card
+    if (!expandedMapIds.has(map.id) && map.status !== 'Open') return '';
+    const mode = mapMenuOpenId === map.id ? mapMenuMode : '';
+    const moreOpen = mapMoreOpen.has(map.id) || !!mode;
+    const moreHead = `<button type="button" onclick="event.stopPropagation();mapMoreToggle('${map.id}')" style="display:flex;align-items:center;width:100%;background:none;border:0;padding:0;text-align:left;">
+        <span style="flex:1;font-size:15px;font-weight:700;color:#374151;">More for this map</span><i class="fas fa-chevron-${moreOpen ? 'up' : 'down'}" style="color:#6b7280;"></i></button>`;
+    if (!moreOpen) return `<div onclick="event.stopPropagation()" style="margin-top:12px;padding:12px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0;">${moreHead}</div>`;   // V1.951: the menu sits at the bottom of the opened card
     const isOpen = map.status === 'Open';
     const btn = (on, icon, label, col) => `<button type="button" onclick="${on}" style="display:flex;align-items:center;gap:8px;justify-content:center;padding:10px 8px;border-radius:10px;border:1px solid ${col};color:${col};background:#fff;font-weight:700;font-size:14px;"><i class="fas ${icon}"></i>${label}</button>`;
     let body = '';
@@ -14927,6 +14942,9 @@ function mapMenuHtml(map) {
     } else if (mode === 'delete') {
         body = `<p style="font-size:14px;color:#374151;">Delete <strong>${escapeHtml(map.name || 'this map')}</strong> with its places, favourites and photos? It goes to <strong>Recently deleted</strong> at the bottom of My Maps for ${MAP_BIN_DAYS} days, so you can still restore it.</p>
             <div style="display:flex;gap:8px;margin-top:8px;">${btn(`mapMenuOpenId='${map.id}';mapMenuMode='';render()`, 'fa-arrow-left', 'Cancel', '#6b7280')}${btn(`confirmInlineMapDelete('${map.id}')`, 'fa-trash', 'Delete', '#dc2626')}</div>`;
+    } else if (mode === 'merge') {
+        body = mapMergeListHtml(map)
+            + `<div style="display:flex;gap:8px;margin-top:8px;">${btn(`mapMenuOpenId='${map.id}';mapMenuMode='';render()`, 'fa-arrow-left', 'Cancel', '#6b7280')}${maps.some(m => m && m.id !== map.id && !m.deleted) ? btn(`executeMergeMaps('${map.id}')`, 'fa-compress-arrows-alt', 'Merge', '#0d9488') : ''}</div>`;
     } else if (mode === 'share') {
         body = `<p style="font-size:14px;color:#374151;">Share <strong>${escapeHtml(map.name || 'this map')}</strong> as a ZIP by WhatsApp, email or any other app? The person you send it to can open it in their own Trekta.</p>
             <p style="font-size:13px;color:#b45309;margin-top:6px;"><i class="fas fa-exclamation-triangle" style="margin-right:4px;"></i>It includes your name, the GPS positions of your places, and stamped photos.</p>
@@ -14947,12 +14965,13 @@ function mapMenuHtml(map) {
             ${isOpen ? '' : (map.status === 'Archived' ? btn(`mapSetArchived('${map.id}', false)`, 'fa-box-open', 'Restore', '#0f766e') : btn(`mapSetArchived('${map.id}', true)`, 'fa-archive', 'Archive', '#0f766e'))}
             ${btn(`mapSaveAsZip('${map.id}')`, 'fa-file-archive', 'Save as ZIP', '#0369a1')}
             ${btn(`mapMenuOpenId='${map.id}';mapMenuMode='share';render()`, 'fa-share-alt', 'Share as ZIP', '#4f46e5')}
+            ${isOpen ? btn(`mapMenuOpenId='${map.id}';mapMenuMode='merge';render()`, 'fa-compress-arrows-alt', 'Merge maps into this one', '#0d9488') : ''}
             ${isOpen ? '' : btn(`mapMenuOpenId='${map.id}';mapMenuMode='delete';render()`, 'fa-trash', 'Delete', '#dc2626')}
             </div>
             ${isOpen ? '<p style="font-size:12px;color:#6b7280;margin-top:6px;">Close the map to archive or delete it.</p>' : ''}
             <p style="font-size:12px;color:#6b7280;margin-top:6px;"><strong>To free up space:</strong> Save as ZIP (keep the file on a computer or cloud drive), then Delete. The ZIP can be imported again any time.</p>`;
     }
-    return `<div onclick="event.stopPropagation()" style="margin-top:12px;padding:12px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0;"><div style="font-size:14px;font-weight:700;color:#374151;margin-bottom:8px;">More for this map</div>${body}</div>`;
+    return `<div onclick="event.stopPropagation()" style="margin-top:12px;padding:12px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0;">${moreHead}<div style="margin-top:10px;">${body}</div></div>`;
 }
 /** My Maps: search, sort, folders, archive and Recently deleted. */
 function renderMapLibraryHtml(activeMaps, archivedMaps, openMap) {
@@ -15325,15 +15344,7 @@ function renderMapCard(map, isOpen = false) {
                     </div>
                 </div>
                 <!-- V1.953: Save as ZIP and Share as ZIP are in More for this map -->
-                <div class="mt-2">
-                    <button
-                        class="w-full bg-teal-600 text-white font-bold py-2 rounded-lg shadow hover:bg-teal-700 transition"
-                        onclick="mergeMapsOpen=!mergeMapsOpen;render()"
-                    >
-                        <i class="fas fa-compress-arrows-alt mr-1"></i> Merge Maps
-                    </button>
-                    ${_mergePanelHtml}
-                </div>
+                <!-- V1.954: Merge is in More for this map -->
                 <div class="mt-2">
                     <button
                         class="w-full bg-red-600 text-white font-bold py-2 rounded-lg shadow hover:bg-red-700 transition"
@@ -15447,6 +15458,7 @@ function renderMapCard(map, isOpen = false) {
     const favouritesCount = allPins.filter(t => t.favourite).length;
 
     const isExpanded = expandedMapIds.has(map.id);
+    if (!isExpanded && map.status !== 'Open') mapMoreOpen.delete(map.id);   // V1.954
     const chevron = isExpanded
         ? `<i class="fas fa-chevron-up text-gray-400 ml-2"></i>`
         : `<i class="fas fa-chevron-down text-gray-400 ml-2"></i>`;
@@ -16589,7 +16601,7 @@ function keepUserOnMap(userCoord) {
 }
 
 // ---- Map lock (V1.886): stops touches moving or zooming the map (taps on places still work) ----
-let mapLocked = (() => { try { return localStorage.getItem('trekta_map_locked') === '1'; } catch (e) { return false; } })();
+let mapLocked = (() => { try { return localStorage.getItem('trekta_map_locked') !== '0'; } catch (e) { return false; } })();
 function applyMapLock() {
     if (!_mlMap) return;
     const how = mapLocked ? 'disable' : 'enable';
@@ -16679,6 +16691,23 @@ function buttonTipText(b) {
 })();
 
 function toggleMapLock() { setMapLocked(!mapLocked); }
+// V1.954: the map starts locked (until you choose otherwise). If you try to drag sideways or pinch a locked map, say how to unlock it.
+(function () {
+    let st = null, last = 0;
+    const hint = () => { const n = Date.now(); if (n - last < 30000) return; last = n; showMessage('Map locked — tap the padlock to move or zoom it.', 'info'); };
+    const onMap = e => e.target && e.target.closest && e.target.closest('#place-map-container,#target-map-container');
+    document.addEventListener('touchstart', e => {
+        st = null; if (!mapLocked || !onMap(e)) return;
+        if (e.touches.length > 1) { hint(); return; }
+        st = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    }, { passive: true, capture: true });
+    document.addEventListener('touchmove', e => {
+        if (!st || !mapLocked) return;
+        const t = e.touches[0], dx = Math.abs(t.clientX - st.x), dy = Math.abs(t.clientY - st.y);
+        if (e.touches.length > 1 || (dx > 40 && dx > dy * 1.5)) { hint(); st = null; }   // up-and-down is scrolling the page: no hint
+    }, { passive: true, capture: true });
+})();
+
 /** The position button in the map's corner: highlighted while your position is shown. */
 function updateGpsBtnLook(btn) {
     btn.innerHTML = '<i class="fas fa-location-arrow"></i>';
@@ -21876,7 +21905,7 @@ async function executeMergeMaps(targetMapId) {
 
     targetMap.dateLastChanged = Date.now();
     saveMapsToLocalStorage();
-    mergeMapsOpen = false;
+    mergeMapsOpen = false; mapMenuMode = '';
     showMessage('Merged: ' + placesAdded + ' places and ' + routesAdded + ' routes added.', 'success');
     render();
 }
@@ -22203,10 +22232,23 @@ function qlChip(type, label, onclick, selected) {
     return '<button type="button" onclick="qlP=\'' + qlP + '\';' + onclick + '" class="ql-chip' + (selected ? ' ql-chip-on' : '') + '" style="--pc:' + col + ';">'
         + '<i class="fas ' + getPlaceTypeIcon(type) + '"></i><span>' + qlEsc(label) + '</span></button>';
 }
+/** V1.954: the Type box shows the chosen type, and opens the picker. */
+function qlTypeBtnInner(t) {
+    return t ? `<i class="fas ${getPlaceTypeIcon(t)}" style="color:${getPlaceTypeColour(t)};width:1.25rem;text-align:center;"></i><span class="flex-1 font-semibold text-gray-800">${qlEsc(t)}</span><i class="fas fa-chevron-down text-gray-500"></i>`
+             : `<i class="fas fa-tag text-gray-400" style="width:1.25rem;text-align:center;"></i><span class="flex-1 text-gray-500">Choose a type</span><i class="fas fa-chevron-down text-gray-500"></i>`;
+}
+function qlToggleTypePicker(force) {
+    const box = qlEl('ql-picker'); if (!box) return;
+    const show = typeof force === 'boolean' ? force : box.style.display === 'none';
+    box.style.display = show ? '' : 'none';
+    const btn = qlEl('ql-type-btn'); if (btn) btn.innerHTML = qlTypeBtnInner(_quickFormType).replace('fa-chevron-down', show ? 'fa-chevron-up' : 'fa-chevron-down');
+    if (show) { qlRenderTypeRows(); const inp = qlEl('ql-search'); if (inp) { inp.value = ''; qlRenderTypeRows(); } }
+}
 function qlPickType(t) {
     _quickFormType = t;
     const sel = qlEl('quick-form-type'); if (sel) sel.value = t;
-    document.querySelectorAll('#' + qlP + 'ql-recent .ql-chip[data-t]').forEach(b => b.classList.toggle('ql-chip-on', b.getAttribute('data-t') === t));
+    const inp = qlEl('ql-search'); if (inp) inp.value = '';
+    qlToggleTypePicker(false);
     qlRenderTypeRows();
 }
 function qlPickNearby(i) {
@@ -22225,6 +22267,16 @@ function qlRenderTypeRows() {
         rec.innerHTML = r.length ? '<div class="ql-label">Recent</div><div class="ql-row">'
             + r.map(t => qlChip(t, t, "qlPickType('" + t.replace(/'/g, "\\'") + "')", t === _quickFormType).replace('<button ', '<button data-t="' + qlEsc(t) + '" ')).join('') + '</div>' : '';
     }
+    const all = qlEl('ql-all');
+    if (all) {
+        const groups = {}; const order = Object.keys(PLACE_TYPE_CATEGORIES); const other = [];
+        allowed.forEach(t => { const c = PLACE_TYPE_TO_CATEGORY[t]; if (c) (groups[c] = groups[c] || []).push(t); else other.push(t); });
+        const sec = (label, list) => '<div class="ql-label" style="margin-top:6px;">' + qlEsc(label) + '</div><div class="ql-row">'
+            + list.map(t => qlChip(t, t, "qlPickType('" + t.replace(/'/g, "\\'") + "')", t === _quickFormType)).join('') + '</div>';
+        all.innerHTML = '<div class="ql-label" style="font-size:12px;">All types</div>'
+            + order.filter(c => groups[c] && groups[c].length).map(c => sec(c, groups[c])).join('')
+            + (other.length ? sec('Other', other) : '');
+    }
     const res = qlEl('ql-search-results');
     const inp = qlEl('ql-search');
     if (res) {
@@ -22232,8 +22284,8 @@ function qlRenderTypeRows() {
         if (!q) { res.innerHTML = ''; return; }
         const hits = allowed.filter(t => t.toLowerCase().includes(q))
             .sort((a, b) => (a.toLowerCase().startsWith(q) ? 0 : 1) - (b.toLowerCase().startsWith(q) ? 0 : 1)).slice(0, 8);
-        res.innerHTML = hits.length ? '<div class="ql-row">' + hits.map(t => qlChip(t, t, "qlPickType('" + t.replace(/'/g, "\\'") + "');qlEl('ql-search').value='';qlRenderTypeRows()", t === _quickFormType)).join('') + '</div>'
-            : '<div class="ql-none">No type matches "' + qlEsc(q) + '". Use the full list below.</div>';
+        res.innerHTML = hits.length ? '<div class="ql-row">' + hits.map(t => qlChip(t, t, "qlPickType('" + t.replace(/'/g, "\\'") + "')", t === _quickFormType)).join('') + '</div>'
+            : '<div class="ql-none">No type matches "' + qlEsc(q) + '". Look in the list of all types below.</div>';
     }
 }
 
@@ -22373,18 +22425,23 @@ function buildQuickFormHtml(openMap, p = '', panel = false) {
         </div>
         <div class="space-y-2">
             <div id="${p}ql-nearby"></div>
-            <div id="${p}ql-recent"></div>
-            <input type="search" id="${p}ql-search" placeholder="Find a type (e.g. sta, pub, beach)" autocomplete="off"
-                   onfocus="qlP='${p}'" oninput="qlP='${p}';qlRenderTypeRows()" class="w-full border border-gray-300 rounded-md p-2 text-sm">
-            <div id="${p}ql-search-results" onclick="qlP='${p}'"></div>
-            <select id="${p}quick-form-type" onchange="qlP='${p}';_quickFormType=this.value;qlRenderTypeRows()"
-                    class="w-full border border-gray-300 rounded-md p-2 text-sm bg-white">
-                ${typeOpts}
-            </select>
-            <input type="text" id="${p}quick-form-name" placeholder="Give it a name (or leave blank to use the type)"
-                   value="${_quickFormName.replace(/"/g,'&quot;')}"
+            <!-- V1.954: Name first, then one Type box that opens a picker -->
+            <input type="text" id="${p}quick-form-name" placeholder="Name (or leave blank and Trekta names it)"
+                   value="${qlEsc(_quickFormName)}"
                    oninput="_quickFormName=this.value"
-                   class="w-full border border-gray-300 rounded-md p-2 text-sm">
+                   class="w-full border border-gray-300 rounded-md p-2 text-base">
+            <input type="hidden" id="${p}quick-form-type" value="${qlEsc(_quickFormType)}">
+            <button type="button" id="${p}ql-type-btn" onclick="qlP='${p}';qlToggleTypePicker()"
+                    class="w-full flex items-center gap-2 border border-gray-300 rounded-md px-3 py-2 text-base bg-white text-left">
+                ${qlTypeBtnInner(_quickFormType)}
+            </button>
+            <div id="${p}ql-picker" style="display:none;" class="rounded-lg border border-green-300 bg-white p-2 space-y-2">
+                <input type="search" id="${p}ql-search" placeholder="Search types (e.g. sta, pub, beach)" autocomplete="off"
+                       onfocus="qlP='${p}'" oninput="qlP='${p}';qlRenderTypeRows()" class="w-full border border-gray-300 rounded-md p-2 text-sm">
+                <div id="${p}ql-search-results" onclick="qlP='${p}'"></div>
+                <div id="${p}ql-recent"></div>
+                <div id="${p}ql-all" style="max-height:40vh;overflow-y:auto;"></div>
+            </div>
             <div class="flex gap-2">
                 <button type="button"
                         onclick="qlP='${p}';document.getElementById('quick-form-photo-input').click()"
