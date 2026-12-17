@@ -393,7 +393,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.952
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.953
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1514,7 +1514,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '1.952';         // change whenever you publish (also the header)
+const APP_VERSION = '1.953';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-17';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -4566,7 +4566,7 @@ TOURS.sharing = { title: 'Sharing & Reports', mins: 2, icon: 'fa-share-alt', ste
     { page: 'Export', target: () => TOUR_H('h4', /Import Map \(ZIP or JSON\)/),
       text: "Import brings a map back in from a ZIP file. Further down, Import GPX brings in routes from other apps." },
     { page: 'Home', setup: () => { expandedMapIds.add('__tour'); }, target: () => document.querySelector('[onclick="shareMapAsZip()"]'),
-      text: "On My Maps, Share Map as ZIP sends a map to a friend by WhatsApp, email or any other app, and they open it in their own Trekta. Each place can also be shared by its QR code." }
+      text: "On My Maps, open a map's card: Share as ZIP, at the bottom in More for this map, sends a map to a friend by WhatsApp, email or any other app, and they open it in their own Trekta. Each place can also be shared by its QR code." }
 ] };
 TOURS.yours = { title: 'Make it yours', mins: 2, icon: 'fa-sliders-h', steps: [
     { text: "This last tour shows how to make Trekta suit you." },
@@ -4795,7 +4795,7 @@ TOURS.sharing = { title: 'Sharing & Reports', mins: 3, icon: 'fa-share-alt', ste
     { page: 'Export', target: () => TOUR_H('h4', /Import Map \(ZIP or JSON\)/),
       text: "Import brings a map back in from a ZIP file, for example on a new phone. Further down, Import GPX brings in routes from other apps.", say: "Import brings a map back in from a zip file, for example on a new phone. Further down, Import G P X brings in routes from other apps." },
     { page: 'Home', setup: () => { expandedMapIds.add('__tour'); }, target: () => document.querySelector('[onclick="shareMapAsZip()"]'),
-      text: "On My Maps, Share Map as ZIP sends a map to a friend by WhatsApp, email or any other app, and they open it in their own Trekta. That's sharing.", say: "On My Maps, Share Map as zip sends a map to a friend by WhatsApp, email or any other app, and they open it in their own Trekta. That's sharing." }
+      text: "On My Maps, open a map's card: Share as ZIP, at the bottom in More for this map, sends a map to a friend by WhatsApp, email or any other app, and they open it in their own Trekta. That's sharing.", say: "On My Maps, open a map's card: Share as zip, at the bottom in More for this map, sends a map to a friend by WhatsApp, email or any other app, and they open it in their own Trekta. That's sharing." }
 ] };
 TOURS.yours = { title: 'Make it yours', mins: 2, icon: 'fa-sliders-h', steps: [
     { text: "This last tour shows how to make Trekta suit you, in Settings." },
@@ -5179,7 +5179,7 @@ function renderHelpPage() {
       <!-- HOME PAGE -->
       <div class="bg-white rounded-xl shadow border border-gray-100 p-4">
         <h3 class="text-lg font-bold text-primary mb-2 flex items-center gap-2"><i class="fas fa-layer-group"></i> My Maps</h3>
-        <p class="text-sm text-gray-700 mb-3">Your map dashboard. Shows all maps with counts. Only one map can be <strong>Open</strong> at a time: it's marked OPEN, and it's the one the Map and Places tabs show and where new places are saved. Tap any other map to open its card, then tap <strong>Open this map</strong>. At the bottom of each card, <strong>More for this map</strong> has Rename, Duplicate, Move to folder, Archive, Save as ZIP and Delete.</p>
+        <p class="text-sm text-gray-700 mb-3">Your map dashboard. Shows all maps with counts. Only one map can be <strong>Open</strong> at a time: it's marked OPEN, and it's the one the Map and Places tabs show and where new places are saved. Tap any other map to open its card, then tap <strong>Open this map</strong>. At the bottom of each card, <strong>More for this map</strong> has Rename, Duplicate, Move to folder, Archive, Save as ZIP (keep a copy), Share as ZIP (send it to someone) and Delete.</p>
 
         <p class="text-sm font-bold text-gray-700 mb-1">Creating a map</p>
         <p class="text-sm text-gray-700 mb-3">Tap <strong>Create New Map</strong>, enter a name, description and choose a <strong>Map Type</strong> (Town/City, Countryside, Road Trip, Flight, Train/Rail, Water, Coastal/Beach, or General). The map type filters the route and place type dropdowns to show only relevant options.</p>
@@ -14821,6 +14821,21 @@ async function mapSaveAsZip(id) {
         saveMapsToLocalStorage(); mapMenuOpenId = null; render();
     }
 }
+/** V1.953: Share as ZIP for any map (the open one or not). */
+async function mapShareAsZip(id) {
+    const map = maps.find(m => m.id === id); if (!map) return;
+    const open = maps.find(m => m.status === 'Open');
+    if (open && open.id !== id && isAnyRouteRecording()) { showMessage('Stop recording the route first.', 'error'); return; }
+    const was = map.status;
+    if (open && open.id !== id) open.status = 'Active';
+    map.status = 'Open';
+    try { await actuallyShareMapAsZip(); }
+    finally {
+        map.status = was;
+        if (open && open.id !== id) open.status = 'Open';
+        saveMapsToLocalStorage(); mapMenuMode = ''; render();
+    }
+}
 // --- Recently deleted ---
 function mapBin() { try { const b = JSON.parse(localStorage.getItem(MAP_BIN_KEY) || '[]'); return Array.isArray(b) ? b : []; } catch (e) { return []; } }
 function mapBinSave(b) { localStorage.setItem(MAP_BIN_KEY, JSON.stringify(b)); }
@@ -14912,6 +14927,10 @@ function mapMenuHtml(map) {
     } else if (mode === 'delete') {
         body = `<p style="font-size:14px;color:#374151;">Delete <strong>${escapeHtml(map.name || 'this map')}</strong> with its places, favourites and photos? It goes to <strong>Recently deleted</strong> at the bottom of My Maps for ${MAP_BIN_DAYS} days, so you can still restore it.</p>
             <div style="display:flex;gap:8px;margin-top:8px;">${btn(`mapMenuOpenId='${map.id}';mapMenuMode='';render()`, 'fa-arrow-left', 'Cancel', '#6b7280')}${btn(`confirmInlineMapDelete('${map.id}')`, 'fa-trash', 'Delete', '#dc2626')}</div>`;
+    } else if (mode === 'share') {
+        body = `<p style="font-size:14px;color:#374151;">Share <strong>${escapeHtml(map.name || 'this map')}</strong> as a ZIP by WhatsApp, email or any other app? The person you send it to can open it in their own Trekta.</p>
+            <p style="font-size:13px;color:#b45309;margin-top:6px;"><i class="fas fa-exclamation-triangle" style="margin-right:4px;"></i>It includes your name, the GPS positions of your places, and stamped photos.</p>
+            <div style="display:flex;gap:8px;margin-top:8px;">${btn(`mapMenuOpenId='${map.id}';mapMenuMode='';render()`, 'fa-arrow-left', 'Cancel', '#6b7280')}${btn(`mapShareAsZip('${map.id}')`, 'fa-share-alt', 'Share', '#4f46e5')}</div>`;
     } else if (mode === 'folder') {
         const fs = mapFolderNames();
         body = `<div style="font-size:13px;font-weight:700;color:#374151;margin-bottom:6px;">Move to folder</div>
@@ -14927,6 +14946,7 @@ function mapMenuHtml(map) {
             ${btn(`mapMenuOpenId='${map.id}';mapMenuMode='folder';render()`, 'fa-folder', map.folder ? 'Change folder' : 'Move to folder', '#b45309')}
             ${isOpen ? '' : (map.status === 'Archived' ? btn(`mapSetArchived('${map.id}', false)`, 'fa-box-open', 'Restore', '#0f766e') : btn(`mapSetArchived('${map.id}', true)`, 'fa-archive', 'Archive', '#0f766e'))}
             ${btn(`mapSaveAsZip('${map.id}')`, 'fa-file-archive', 'Save as ZIP', '#0369a1')}
+            ${btn(`mapMenuOpenId='${map.id}';mapMenuMode='share';render()`, 'fa-share-alt', 'Share as ZIP', '#4f46e5')}
             ${isOpen ? '' : btn(`mapMenuOpenId='${map.id}';mapMenuMode='delete';render()`, 'fa-trash', 'Delete', '#dc2626')}
             </div>
             ${isOpen ? '<p style="font-size:12px;color:#6b7280;margin-top:6px;">Close the map to archive or delete it.</p>' : ''}
@@ -15304,45 +15324,7 @@ function renderMapCard(map, isOpen = false) {
                         </select>
                     </div>
                 </div>
-                <div class="mt-2">
-                    <button
-                        class="w-full bg-sky-600 text-white font-bold py-2 rounded-lg shadow hover:bg-sky-700 transition"
-                        onclick="exportOpenMapWithPhotos()"
-                    >
-                        <i class="fas fa-file-archive mr-1"></i> Export Map as ZIP
-                    </button>
-                    ${exportMapConfirmOpen ? `
-                    <div class="mt-2 p-3 bg-sky-50 border border-sky-200 rounded-lg">
-                        <p class="text-sm text-gray-700 mb-3">Export <strong>${map.name || 'Map'}</strong> as a ZIP file including all places, favourites and photos?</p>
-                        <div class="flex gap-3">
-                            <button type="button" onclick="exportMapConfirmOpen=false;render()"
-                                    class="flex-1 py-2 rounded-lg bg-gray-200 text-gray-700 font-semibold text-sm hover:bg-gray-300">Cancel</button>
-                            <button type="button" onclick="exportMapConfirmOpen=false;render();actuallyExportOpenMap()"
-                                    class="flex-1 py-2 rounded-lg bg-sky-600 text-white font-semibold text-sm hover:bg-sky-700 shadow">Export</button>
-                        </div>
-                    </div>
-                    ` : ''}
-                </div>
-                <div class="mt-2">
-                    <button
-                        class="w-full bg-indigo-600 text-white font-bold py-2 rounded-lg shadow hover:bg-indigo-700 transition"
-                        onclick="shareMapAsZip()"
-                    >
-                        <i class="fas fa-share-alt mr-1"></i> Share Map as ZIP
-                    </button>
-                    ${shareMapConfirmOpen ? `
-                    <div class="mt-2 p-3 bg-indigo-50 border border-indigo-200 rounded-lg">
-                        <p class="text-sm text-gray-700 mb-3">Share <strong>${map.name || 'Map'}</strong> as a ZIP via your device's share sheet? Includes your name, GPS location and stamped photos.</p>
-                        <div class="flex gap-3">
-                            <button type="button" onclick="shareMapConfirmOpen=false;render()"
-                                    class="flex-1 py-2 rounded-lg bg-gray-200 text-gray-700 font-semibold text-sm hover:bg-gray-300">Cancel</button>
-                            <button type="button" onclick="shareMapConfirmOpen=false;render();actuallyShareMapAsZip()"
-                                    class="flex-1 py-2 rounded-lg bg-indigo-600 text-white font-semibold text-sm hover:bg-indigo-700 shadow">Share</button>
-                        </div>
-                    </div>
-                    ` : ''}
-                    <p class="text-xs text-amber-700 mt-1 text-center"><i class="fas fa-exclamation-triangle mr-1"></i>Sharing includes your name, GPS location, and stamped photos.</p>
-                </div>
+                <!-- V1.953: Save as ZIP and Share as ZIP are in More for this map -->
                 <div class="mt-2">
                     <button
                         class="w-full bg-teal-600 text-white font-bold py-2 rounded-lg shadow hover:bg-teal-700 transition"
