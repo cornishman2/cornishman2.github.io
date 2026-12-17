@@ -283,6 +283,11 @@ return maplibregl$1;
   .ql-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ql-chip-on { background: var(--pc); color: #fff; }
   .ql-none { font-size: 12px; color: #6b7280; }
+  /* V1.959: in the type picker, one type per line, full width */
+  html .ql-picker .ql-row, html.hc .ql-picker .ql-row { flex-direction: column; flex-wrap: nowrap; gap: 6px; }
+  html .ql-picker .ql-chip, html.hc .ql-picker .ql-chip { display: flex; width: 100%; justify-content: flex-start; border-radius: 10px; padding: 10px 12px; font-size: 15px; }
+  html .ql-picker .ql-chip i { width: 1.25rem; text-align: center; }
+  html .ql-picker .ql-label { margin-top: 10px; }
   /* V1.914: editable text boxes grow with their text instead of showing a drag handle */
   textarea:not([readonly]) { resize: none; overflow-y: hidden; }
   textarea[readonly] { resize: none; overflow-y: auto; }
@@ -393,7 +398,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.952
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.959
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1463,6 +1468,46 @@ return maplibregl$1;
     
 
 <script>
+// V1.956: a GPS diary (shown under 'GPS details' in Current GPS) - every request to the phone for its position, every answer, and when the position is lost
+window.gpsDiary = [];
+function gpsDiaryAdd(t) {
+    const d = new Date(); const hh = n => String(n).padStart(2, '0');
+    gpsDiary.unshift(hh(d.getHours()) + ':' + hh(d.getMinutes()) + ':' + hh(d.getSeconds()) + '  ' + t);
+    if (gpsDiary.length > 40) gpsDiary.length = 40;
+}
+(function () {
+    const geo = navigator.geolocation; if (!geo) { gpsDiaryAdd('no geolocation in this browser'); return; }
+    const who = () => { try { const l = (new Error().stack || '').split('\n').slice(3, 4)[0] || ''; const m = l.match(/at ([\w$.]+)/); return m ? m[1] : '?'; } catch (e) { return '?'; } };
+    const errTxt = e => ({ 1: 'PERMISSION DENIED', 2: 'POSITION UNAVAILABLE', 3: 'TIMEOUT' }[e && e.code] || 'error') + (e && e.message ? ' (' + e.message + ')' : '');
+    const fixTxt = p => { try { return 'fix ±' + Math.round(p.coords.accuracy) + 'm'; } catch (e) { return 'fix'; } };
+    const ow = geo.watchPosition.bind(geo), oc = geo.clearWatch.bind(geo), og = geo.getCurrentPosition.bind(geo);
+    let firstFix = {};
+    geo.watchPosition = function (ok, err, o) {
+        const by = who(); let id;
+        id = ow(p => { if (!firstFix[id]) { firstFix[id] = 1; gpsDiaryAdd('watch ' + id + ' first ' + fixTxt(p)); } try { ok && ok(p); } catch (e) { gpsDiaryAdd('watch ' + id + ' handler crashed: ' + e.message); } },
+                e => { gpsDiaryAdd('watch ' + id + ' ' + errTxt(e)); try { err && err(e); } catch (x) {} }, o);
+        gpsDiaryAdd('watch ' + id + ' started by ' + by);
+        return id;
+    };
+    geo.clearWatch = function (id) { gpsDiaryAdd('watch ' + id + ' stopped by ' + who()); return oc(id); };
+    geo.getCurrentPosition = function (ok, err, o) {
+        const by = who(); gpsDiaryAdd('one-off request by ' + by);
+        return og(p => { gpsDiaryAdd('one-off ' + fixTxt(p) + ' (' + by + ')'); try { ok && ok(p); } catch (e) { gpsDiaryAdd('one-off handler crashed: ' + e.message); } },
+                  e => { gpsDiaryAdd('one-off ' + errTxt(e) + ' (' + by + ')'); try { err && err(e); } catch (x) {} }, o);
+    };
+    document.addEventListener('visibilitychange', () => gpsDiaryAdd('app ' + (document.hidden ? 'hidden' : 'visible')));
+    let had = false;
+    setInterval(() => {
+        let now = false; try { now = !!currentUserCoords; } catch (e) {}
+        if (had && !now) gpsDiaryAdd('POSITION CLEARED');
+        if (!had && now) gpsDiaryAdd('position set');
+        had = now;
+        const el = document.getElementById('gps-diary'); if (el) el.textContent = gpsDiary.slice(0, 15).join('\n') || '(nothing yet)';
+    }, 500);
+    gpsDiaryAdd('diary started' + (matchMedia('(display-mode: standalone)').matches ? ' (installed app)' : ' (browser)'));
+})();
+</script>
+<script>
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
@@ -1514,7 +1559,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '1.952';         // change whenever you publish (also the header)
+const APP_VERSION = '1.959';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-17';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -2705,17 +2750,17 @@ function renderFsControls() {
         class="fs-ctl w-12 h-12 rounded-xl font-bold text-lg flex items-center justify-center">${inner}</button>`;
     el.innerHTML = `
         <div style="position:fixed;top:calc(8px + env(safe-area-inset-top));left:8px;z-index:47;" class="flex gap-2">
-            ${btn('exitMapFullscreen()', '<i class="fas fa-compress"></i>', 'Leave full screen')}
             ${rec ? `<span class="fs-ctl h-12 px-3 rounded-xl text-sm font-bold flex items-center gap-2"><i class="fas fa-circle text-red-600"></i>Recording</span>` : ''}
         </div>
         <div style="position:fixed;right:8px;top:calc(8px + env(safe-area-inset-top));z-index:47;" class="flex flex-col gap-2">
+            ${btn('exitMapFullscreen()', '<i class="fas fa-compress"></i>', 'Leave full screen')}
             ${btn('fsCentreOnMe()', '<i class="fas fa-location-arrow"></i>', 'Centre on me')}
             ${btn('fsFitAll()', '<i class="fas fa-expand-arrows-alt"></i>', 'Show everything')}
             ${btn('exploreFromMap()', '<i class="fas fa-binoculars"></i>', 'Explore from here')}
             ${mapLockBtnHtml('', true)}
         </div>
         ${qlPanelOpen === 'fs-' ? `<div class="ql-sheet-wrap" style="z-index:60;">${qlPanelHtml('fs-')}</div>` : ''}
-        <div style="position:fixed;left:8px;right:8px;bottom:calc(40px + env(safe-area-inset-bottom));z-index:47;${qlPanelOpen === 'fs-' ? 'display:none;' : ''}" class="flex gap-2">
+        <div style="position:fixed;left:8px;right:8px;bottom:calc(66px + env(safe-area-inset-bottom));z-index:47;${qlPanelOpen === 'fs-' ? 'display:none;' : ''}" class="flex gap-2">
             <button type="button" onclick="openQlPanel('fs-')" class="fs-ctl flex-1 h-12 rounded-xl font-extrabold text-sm"><i class="fas fa-map-pin mr-1"></i> QUICK LOG A PLACE HERE</button>
             ${rec ? `<button type="button" onclick="handleStopRouteClick();setTimeout(renderFsControls,300)" class="fs-ctl h-12 px-4 rounded-xl font-extrabold text-sm" style="color:#b91c1c;"><i class="fas fa-stop mr-1"></i> STOP ROUTE</button>
                      <button type="button" onclick="pocketLock(true)" title="Pocket lock" class="pocket-btn h-12 px-3 rounded-xl font-extrabold text-sm text-white" style="background:#111827;">${POCKET_ICO}</button>` : ''}
@@ -4484,12 +4529,10 @@ const TOUR_COMING = [['Places in depth', 'logging, photos, editing, navigating']
 const TOUR_PC = id => document.querySelector(`[data-place-card-id="${id}"]`);
 TOURS.places = { title: 'Places in depth', mins: 4, icon: 'fa-map-marker-alt', steps: [
     { text: "This tour goes deeper into places: logging them quickly, adding photos, editing them, and finding your way back." },
-    { page: 'Compass', setup: () => { quickLogMin = false; }, target: () => tourVisible('#ql-search'),
-      text: "In Quick Log, start typing in the search box to find a type fast. For example, type s t a for station." },
-    { page: 'Compass', target: () => { const n = document.getElementById('ql-nearby'), r = document.getElementById('ql-recent'); return (n && n.children.length && n) || (r && r.children.length && r) || tourVisible('#quick-form-type'); },
-      text: "The types you use most appear as buttons at the top. With signal, Trekta also suggests what's around you, like the café you're standing in. Or choose from the full list." },
-    { page: 'Compass', target: () => tourVisible('#quick-form-name'),
-      text: "Give it a name, or leave this blank and Trekta names it for you, from the type and the nearest town." },
+    { page: 'Compass', setup: () => { quickLogMin = false; }, target: () => tourVisible('#quick-form-name'),
+      text: "In Quick Log, the name comes first. Type one, or leave it blank and Trekta names the place for you from its type and the nearest town." },
+    { page: 'Compass', target: () => { const n = document.getElementById('ql-nearby'), r = document.getElementById('ql-recent'); return tourVisible('#ql-type-btn'); },
+      text: "Tap the Type box to choose a type. Search at the top (type s t a for station), pick one of your recent types, or choose from the full list. With signal, Trekta also suggests what's around you, like the café you're standing in." },
     { page: 'Compass', target: () => document.querySelector('[onclick^="qlP=\'\';document.getElementById(\'quick-form-photo-input\')"]'),
       text: "Tap Photo to take a picture first. Then tap Quick Save, and the place and photo are saved together." },
     { page: 'Compass', target: () => { const g = [...document.querySelectorAll('#map-canvas-controls .grid-cols-5')]; return g.length ? g[0].parentElement : null; },
@@ -4566,7 +4609,7 @@ TOURS.sharing = { title: 'Sharing & Reports', mins: 2, icon: 'fa-share-alt', ste
     { page: 'Export', target: () => TOUR_H('h4', /Import Map \(ZIP or JSON\)/),
       text: "Import brings a map back in from a ZIP file. Further down, Import GPX brings in routes from other apps." },
     { page: 'Home', setup: () => { expandedMapIds.add('__tour'); }, target: () => document.querySelector('[onclick="shareMapAsZip()"]'),
-      text: "On My Maps, Share Map as ZIP sends a map to a friend by WhatsApp, email or any other app, and they open it in their own Trekta. Each place can also be shared by its QR code." }
+      text: "On My Maps, open a map's card: Share as ZIP, at the bottom in More for this map, sends a map to a friend by WhatsApp, email or any other app, and they open it in their own Trekta. Each place can also be shared by its QR code." }
 ] };
 TOURS.yours = { title: 'Make it yours', mins: 2, icon: 'fa-sliders-h', steps: [
     { text: "This last tour shows how to make Trekta suit you." },
@@ -4654,12 +4697,10 @@ TOURS.start = { title: 'Getting Started', mins: 3, icon: 'fa-flag-checkered', st
 ] };
 TOURS.places = { title: 'Places in depth', mins: 4, icon: 'fa-map-marker-alt', steps: [
     { text: "This tour shows how to save places quickly, add photos, and keep useful notes about them." },
-    { page: 'Compass', setup: () => { quickLogMin = false; }, target: () => tourVisible('#ql-search'),
-      text: "In Quick Log, tap the search box and type part of a type's name. For example, type S T A for station. The matching types appear straight away, which is much quicker than scrolling through the whole list." },
-    { page: 'Compass', target: () => { const n = document.getElementById('ql-nearby'), r = document.getElementById('ql-recent'); return (n && n.children.length && n) || (r && r.children.length && r) || tourVisible('#quick-form-type'); },
-      text: "The types you use most appear as buttons here, so you can pick them with one tap. When there's an internet connection, Trekta also suggests what's around you, like the café you're standing in, and fills in its name for you." },
-    { page: 'Compass', target: () => tourVisible('#quick-form-name'),
-      text: "Type a name here if you want one. If you leave it blank, Trekta names the place for you from its type and the nearest town, so you never end up with a list of places called Unnamed." },
+    { page: 'Compass', setup: () => { quickLogMin = false; }, target: () => tourVisible('#quick-form-name'),
+      text: "In Quick Log, the name comes first. Type one if you want, or leave it blank and Trekta names the place for you from its type and the nearest town, so you never end up with a list of places called Unnamed." },
+    { page: 'Compass', target: () => { const n = document.getElementById('ql-nearby'), r = document.getElementById('ql-recent'); return tourVisible('#ql-type-btn'); },
+      text: "Tap the Type box to choose a type. At the top you can search: type S T A for station. Below are the types you use most, then the full list. Tap one and the box closes. When there's an internet connection, Trekta also suggests what's around you, like the café you're standing in, and fills in its name for you." },
     { page: 'Compass', target: () => document.querySelector('[onclick^="qlP=\'\';document.getElementById(\'quick-form-photo-input\')"]'),
       text: "Tap Photo to take a picture first, then tap Quick Save. The photo is kept with the place, so later you can see exactly what it was." },
     { page: 'Compass', target: () => { const g = [...document.querySelectorAll('#map-canvas-controls .grid-cols-5')]; return g.length ? g[0].parentElement : null; },
@@ -4688,9 +4729,9 @@ TOURS.mapbtns = { title: 'The map buttons', mins: 3, icon: 'fa-map-marked-alt', 
     { page: 'Compass', target: () => document.getElementById('toggle-gps-btn'),
       text: "The arrow shows or hides your position, the blue dot. When it's dark, your position is shown and the map can centre on you." },
     { page: 'Compass', target: () => tourVisible('button[onclick="toggleMapLock()"]'),
-      text: "The padlock locks the map, so it can't be moved or zoomed by accident, for example when the phone is in a pocket or bag. Tap it again to unlock." },
+      text: "The padlock locks the map, so it can't be moved or zoomed by accident, and the page scrolls normally when you swipe over it. The map starts locked. Tap the padlock to unlock it when you want to drag or pinch the map, and again to lock it." },
     { page: 'Compass', setup: () => { try { if (!isMapFullscreen) enterMapFullscreen(); } catch (e) {} }, target: () => tourVisible('[onclick="exitMapFullscreen()"]'),
-      text: "This is the full-screen map. The button in the top-left corner takes you back to the normal screen." },
+      text: "This is the full-screen map. The button at the top of the right-hand column, where the full-screen button was, takes you back to the normal screen." },
     { page: 'Compass', target: () => tourVisible('[onclick="fsCentreOnMe()"]'),
       text: "Centre on me moves the map to where you are." },
     { page: 'Compass', target: () => tourVisible('[onclick="fsFitAll()"]'),
@@ -4795,7 +4836,7 @@ TOURS.sharing = { title: 'Sharing & Reports', mins: 3, icon: 'fa-share-alt', ste
     { page: 'Export', target: () => TOUR_H('h4', /Import Map \(ZIP or JSON\)/),
       text: "Import brings a map back in from a ZIP file, for example on a new phone. Further down, Import GPX brings in routes from other apps.", say: "Import brings a map back in from a zip file, for example on a new phone. Further down, Import G P X brings in routes from other apps." },
     { page: 'Home', setup: () => { expandedMapIds.add('__tour'); }, target: () => document.querySelector('[onclick="shareMapAsZip()"]'),
-      text: "On My Maps, Share Map as ZIP sends a map to a friend by WhatsApp, email or any other app, and they open it in their own Trekta. That's sharing.", say: "On My Maps, Share Map as zip sends a map to a friend by WhatsApp, email or any other app, and they open it in their own Trekta. That's sharing." }
+      text: "On My Maps, open a map's card: Share as ZIP, at the bottom in More for this map, sends a map to a friend by WhatsApp, email or any other app, and they open it in their own Trekta. That's sharing.", say: "On My Maps, open a map's card: Share as zip, at the bottom in More for this map, sends a map to a friend by WhatsApp, email or any other app, and they open it in their own Trekta. That's sharing." }
 ] };
 TOURS.yours = { title: 'Make it yours', mins: 2, icon: 'fa-sliders-h', steps: [
     { text: "This last tour shows how to make Trekta suit you, in Settings." },
@@ -5179,7 +5220,7 @@ function renderHelpPage() {
       <!-- HOME PAGE -->
       <div class="bg-white rounded-xl shadow border border-gray-100 p-4">
         <h3 class="text-lg font-bold text-primary mb-2 flex items-center gap-2"><i class="fas fa-layer-group"></i> My Maps</h3>
-        <p class="text-sm text-gray-700 mb-3">Your map dashboard. Shows all maps with counts. Only one map can be <strong>Open</strong> at a time: it's marked OPEN, and it's the one the Map and Places tabs show and where new places are saved. Tap any other map to open its card, then tap <strong>Open this map</strong>. At the bottom of each card, <strong>More for this map</strong> has Rename, Duplicate, Move to folder, Archive, Save as ZIP and Delete.</p>
+        <p class="text-sm text-gray-700 mb-3">Your map dashboard. Shows all maps with counts. Only one map can be <strong>Open</strong> at a time: it's marked OPEN, and it's the one the Map and Places tabs show and where new places are saved. Tap any other map to open its card, then tap <strong>Open this map</strong>. At the bottom of each card, <strong>More for this map</strong> has Rename, Duplicate, Move to folder, Archive, Save as ZIP (keep a copy), Share as ZIP (send it to someone) and Delete.</p>
 
         <p class="text-sm font-bold text-gray-700 mb-1">Creating a map</p>
         <p class="text-sm text-gray-700 mb-3">Tap <strong>Create New Map</strong>, enter a name, description and choose a <strong>Map Type</strong> (Town/City, Countryside, Road Trip, Flight, Train/Rail, Water, Coastal/Beach, or General). The map type filters the route and place type dropdowns to show only relevant options.</p>
@@ -10366,6 +10407,7 @@ function quickLogPlaceByCategory(raw, sourceLabel = '', opts = {}) {
         showMessage('You must have an open map to log a place.', 'error');
         return false;
     }
+    if (!(opts.coords && isFinite(opts.coords.lat)) && !gpsFixOrWarn()) return false;   // V1.957: never save a place with no position
 
     const categoryStr = String(raw).trim();
 
@@ -11056,7 +11098,7 @@ function startPlaceLocationWatch() {
         // No GPS yet — show waiting message but don't block saving
         if (coordsInput) {
             coordsInput.value = '';
-            coordsInput.placeholder = 'No GPS fix yet — you can still save';
+            coordsInput.placeholder = 'Waiting for GPS…';
             coordsInput.disabled = false;
         }
         if (accuracyValueSpan) {
@@ -11728,31 +11770,8 @@ function startCompassAutoRefresh() {
     // Only run while actually on Compass
     if (currentPage !== 'Compass') return;
 
-    // 1) Prefer GPS-driven updates (fast + responsive)
-    // If you already start a watch elsewhere, this will just use it.
-    if (!window._compassWatchId && navigator.geolocation) {
-        try {
-            window._compassWatchId = navigator.geolocation.watchPosition(
-                (position) => {
-                    // Each GPS update stores coords and triggers a refresh/render.
-                    processLiveGpsPosition(position);
-                    if (currentPage !== 'Compass') return;
-                    updateMapWithUserLocationAndRender();
-                },
-                (err) => {
-                    console.warn("Compass GPS watch error:", err);
-                },
-                {
-                    enableHighAccuracy: true,
-                    maximumAge: 0,   // don't reuse old locations
-                    timeout: 10000
-                }
-            );
-            console.log("Compass GPS watch started.");
-        } catch (e) {
-            console.warn("Compass GPS watch start failed:", e);
-        }
-    }
+    // 1) V1.957: the map's own GPS watch does the work - no second watch (it doubled the phone's GPS requests)
+    try { if (!liveMapWatchId && typeof needsGpsNow === 'function' && needsGpsNow()) startLiveMapLocationWatch(); } catch (e) {}
 
     // 2) Keep a light safety-net interval (in case GPS events pause)
     // Use a faster interval than 3000ms, but not crazy fast.
@@ -14821,6 +14840,21 @@ async function mapSaveAsZip(id) {
         saveMapsToLocalStorage(); mapMenuOpenId = null; render();
     }
 }
+/** V1.953: Share as ZIP for any map (the open one or not). */
+async function mapShareAsZip(id) {
+    const map = maps.find(m => m.id === id); if (!map) return;
+    const open = maps.find(m => m.status === 'Open');
+    if (open && open.id !== id && isAnyRouteRecording()) { showMessage('Stop recording the route first.', 'error'); return; }
+    const was = map.status;
+    if (open && open.id !== id) open.status = 'Active';
+    map.status = 'Open';
+    try { await actuallyShareMapAsZip(); }
+    finally {
+        map.status = was;
+        if (open && open.id !== id) open.status = 'Open';
+        saveMapsToLocalStorage(); mapMenuMode = ''; render();
+    }
+}
 // --- Recently deleted ---
 function mapBin() { try { const b = JSON.parse(localStorage.getItem(MAP_BIN_KEY) || '[]'); return Array.isArray(b) ? b : []; } catch (e) { return []; } }
 function mapBinSave(b) { localStorage.setItem(MAP_BIN_KEY, JSON.stringify(b)); }
@@ -14891,9 +14925,28 @@ function mapMatches(m, q) {
     const k = n(q); return [m.name, m.description, m.folder, m.mapType].concat(m.aka || []).some(x => n(x).includes(k));
 }
 /** V1.951: 'More for this map' at the bottom of an opened map card. */
+/** V1.954: which maps have More for this map opened (closed again whenever the card closes). */
+const mapMoreOpen = new Set();
+function mapMoreToggle(id) { if (mapMoreOpen.has(id)) { mapMoreOpen.delete(id); if (mapMenuOpenId === id) { mapMenuMode = ''; } } else mapMoreOpen.add(id); render(); }
+function mapMergeListHtml(map) {
+    const others = maps.filter(m => m && m.id !== map.id && !m.deleted);
+    if (!others.length) return '<p style="font-size:14px;color:#374151;">There are no other maps to merge.</p>';
+    return '<p style="font-size:14px;color:#374151;margin-bottom:8px;">Tick the maps to merge into <strong>' + escapeHtml(map.name || 'this map') + '</strong>. Their places, routes and photos are added to it; the other maps are not changed.</p>'
+        + others.map(m => {
+            const n = Array.isArray(m.targets) ? m.targets.filter(t => t && !t.deleted).length : 0;
+            return '<label style="display:flex;align-items:center;gap:12px;padding:8px;background:white;border:1px solid #e5e7eb;border-radius:8px;margin-bottom:6px;">'
+                + '<input type="checkbox" class="merge-map-checkbox" data-map-id="' + m.id + '" style="width:18px;height:18px;">'
+                + '<span style="font-size:14px;font-weight:600;color:#374151;">' + escapeHtml(m.name || 'Unnamed map') + '</span>'
+                + '<span style="font-size:12px;color:#6b7280;margin-left:auto;">' + n + (n === 1 ? ' place' : ' places') + '</span></label>';
+        }).join('');
+}
 function mapMenuHtml(map) {
-    if (!expandedMapIds.has(map.id)) return '';
-    const mode = mapMenuOpenId === map.id ? mapMenuMode : '';   // V1.951: the menu sits at the bottom of the opened card
+    if (!expandedMapIds.has(map.id) && map.status !== 'Open') return '';
+    const mode = mapMenuOpenId === map.id ? mapMenuMode : '';
+    const moreOpen = mapMoreOpen.has(map.id) || !!mode;
+    const moreHead = `<button type="button" onclick="event.stopPropagation();mapMoreToggle('${map.id}')" style="display:flex;align-items:center;width:100%;background:none;border:0;padding:0;text-align:left;">
+        <span style="flex:1;font-size:15px;font-weight:700;color:#374151;">More for this map</span><i class="fas fa-chevron-${moreOpen ? 'up' : 'down'}" style="color:#6b7280;"></i></button>`;
+    if (!moreOpen) return `<div onclick="event.stopPropagation()" style="margin-top:12px;padding:12px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0;">${moreHead}</div>`;   // V1.951: the menu sits at the bottom of the opened card
     const isOpen = map.status === 'Open';
     const btn = (on, icon, label, col) => `<button type="button" onclick="${on}" style="display:flex;align-items:center;gap:8px;justify-content:center;padding:10px 8px;border-radius:10px;border:1px solid ${col};color:${col};background:#fff;font-weight:700;font-size:14px;"><i class="fas ${icon}"></i>${label}</button>`;
     let body = '';
@@ -14912,6 +14965,13 @@ function mapMenuHtml(map) {
     } else if (mode === 'delete') {
         body = `<p style="font-size:14px;color:#374151;">Delete <strong>${escapeHtml(map.name || 'this map')}</strong> with its places, favourites and photos? It goes to <strong>Recently deleted</strong> at the bottom of My Maps for ${MAP_BIN_DAYS} days, so you can still restore it.</p>
             <div style="display:flex;gap:8px;margin-top:8px;">${btn(`mapMenuOpenId='${map.id}';mapMenuMode='';render()`, 'fa-arrow-left', 'Cancel', '#6b7280')}${btn(`confirmInlineMapDelete('${map.id}')`, 'fa-trash', 'Delete', '#dc2626')}</div>`;
+    } else if (mode === 'merge') {
+        body = mapMergeListHtml(map)
+            + `<div style="display:flex;gap:8px;margin-top:8px;">${btn(`mapMenuOpenId='${map.id}';mapMenuMode='';render()`, 'fa-arrow-left', 'Cancel', '#6b7280')}${maps.some(m => m && m.id !== map.id && !m.deleted) ? btn(`executeMergeMaps('${map.id}')`, 'fa-compress-arrows-alt', 'Merge', '#0d9488') : ''}</div>`;
+    } else if (mode === 'share') {
+        body = `<p style="font-size:14px;color:#374151;">Share <strong>${escapeHtml(map.name || 'this map')}</strong> as a ZIP by WhatsApp, email or any other app? The person you send it to can open it in their own Trekta.</p>
+            <p style="font-size:13px;color:#b45309;margin-top:6px;"><i class="fas fa-exclamation-triangle" style="margin-right:4px;"></i>It includes your name, the GPS positions of your places, and stamped photos.</p>
+            <div style="display:flex;gap:8px;margin-top:8px;">${btn(`mapMenuOpenId='${map.id}';mapMenuMode='';render()`, 'fa-arrow-left', 'Cancel', '#6b7280')}${btn(`mapShareAsZip('${map.id}')`, 'fa-share-alt', 'Share', '#4f46e5')}</div>`;
     } else if (mode === 'folder') {
         const fs = mapFolderNames();
         body = `<div style="font-size:13px;font-weight:700;color:#374151;margin-bottom:6px;">Move to folder</div>
@@ -14927,12 +14987,14 @@ function mapMenuHtml(map) {
             ${btn(`mapMenuOpenId='${map.id}';mapMenuMode='folder';render()`, 'fa-folder', map.folder ? 'Change folder' : 'Move to folder', '#b45309')}
             ${isOpen ? '' : (map.status === 'Archived' ? btn(`mapSetArchived('${map.id}', false)`, 'fa-box-open', 'Restore', '#0f766e') : btn(`mapSetArchived('${map.id}', true)`, 'fa-archive', 'Archive', '#0f766e'))}
             ${btn(`mapSaveAsZip('${map.id}')`, 'fa-file-archive', 'Save as ZIP', '#0369a1')}
+            ${btn(`mapMenuOpenId='${map.id}';mapMenuMode='share';render()`, 'fa-share-alt', 'Share as ZIP', '#4f46e5')}
+            ${isOpen ? btn(`mapMenuOpenId='${map.id}';mapMenuMode='merge';render()`, 'fa-compress-arrows-alt', 'Merge maps into this one', '#0d9488') : ''}
             ${isOpen ? '' : btn(`mapMenuOpenId='${map.id}';mapMenuMode='delete';render()`, 'fa-trash', 'Delete', '#dc2626')}
             </div>
             ${isOpen ? '<p style="font-size:12px;color:#6b7280;margin-top:6px;">Close the map to archive or delete it.</p>' : ''}
             <p style="font-size:12px;color:#6b7280;margin-top:6px;"><strong>To free up space:</strong> Save as ZIP (keep the file on a computer or cloud drive), then Delete. The ZIP can be imported again any time.</p>`;
     }
-    return `<div onclick="event.stopPropagation()" style="margin-top:12px;padding:12px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0;"><div style="font-size:14px;font-weight:700;color:#374151;margin-bottom:8px;">More for this map</div>${body}</div>`;
+    return `<div onclick="event.stopPropagation()" style="margin-top:12px;padding:12px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0;">${moreHead}<div style="margin-top:10px;">${body}</div></div>`;
 }
 /** My Maps: search, sort, folders, archive and Recently deleted. */
 function renderMapLibraryHtml(activeMaps, archivedMaps, openMap) {
@@ -15304,54 +15366,8 @@ function renderMapCard(map, isOpen = false) {
                         </select>
                     </div>
                 </div>
-                <div class="mt-2">
-                    <button
-                        class="w-full bg-sky-600 text-white font-bold py-2 rounded-lg shadow hover:bg-sky-700 transition"
-                        onclick="exportOpenMapWithPhotos()"
-                    >
-                        <i class="fas fa-file-archive mr-1"></i> Export Map as ZIP
-                    </button>
-                    ${exportMapConfirmOpen ? `
-                    <div class="mt-2 p-3 bg-sky-50 border border-sky-200 rounded-lg">
-                        <p class="text-sm text-gray-700 mb-3">Export <strong>${map.name || 'Map'}</strong> as a ZIP file including all places, favourites and photos?</p>
-                        <div class="flex gap-3">
-                            <button type="button" onclick="exportMapConfirmOpen=false;render()"
-                                    class="flex-1 py-2 rounded-lg bg-gray-200 text-gray-700 font-semibold text-sm hover:bg-gray-300">Cancel</button>
-                            <button type="button" onclick="exportMapConfirmOpen=false;render();actuallyExportOpenMap()"
-                                    class="flex-1 py-2 rounded-lg bg-sky-600 text-white font-semibold text-sm hover:bg-sky-700 shadow">Export</button>
-                        </div>
-                    </div>
-                    ` : ''}
-                </div>
-                <div class="mt-2">
-                    <button
-                        class="w-full bg-indigo-600 text-white font-bold py-2 rounded-lg shadow hover:bg-indigo-700 transition"
-                        onclick="shareMapAsZip()"
-                    >
-                        <i class="fas fa-share-alt mr-1"></i> Share Map as ZIP
-                    </button>
-                    ${shareMapConfirmOpen ? `
-                    <div class="mt-2 p-3 bg-indigo-50 border border-indigo-200 rounded-lg">
-                        <p class="text-sm text-gray-700 mb-3">Share <strong>${map.name || 'Map'}</strong> as a ZIP via your device's share sheet? Includes your name, GPS location and stamped photos.</p>
-                        <div class="flex gap-3">
-                            <button type="button" onclick="shareMapConfirmOpen=false;render()"
-                                    class="flex-1 py-2 rounded-lg bg-gray-200 text-gray-700 font-semibold text-sm hover:bg-gray-300">Cancel</button>
-                            <button type="button" onclick="shareMapConfirmOpen=false;render();actuallyShareMapAsZip()"
-                                    class="flex-1 py-2 rounded-lg bg-indigo-600 text-white font-semibold text-sm hover:bg-indigo-700 shadow">Share</button>
-                        </div>
-                    </div>
-                    ` : ''}
-                    <p class="text-xs text-amber-700 mt-1 text-center"><i class="fas fa-exclamation-triangle mr-1"></i>Sharing includes your name, GPS location, and stamped photos.</p>
-                </div>
-                <div class="mt-2">
-                    <button
-                        class="w-full bg-teal-600 text-white font-bold py-2 rounded-lg shadow hover:bg-teal-700 transition"
-                        onclick="mergeMapsOpen=!mergeMapsOpen;render()"
-                    >
-                        <i class="fas fa-compress-arrows-alt mr-1"></i> Merge Maps
-                    </button>
-                    ${_mergePanelHtml}
-                </div>
+                <!-- V1.953: Save as ZIP and Share as ZIP are in More for this map -->
+                <!-- V1.954: Merge is in More for this map -->
                 <div class="mt-2">
                     <button
                         class="w-full bg-red-600 text-white font-bold py-2 rounded-lg shadow hover:bg-red-700 transition"
@@ -15465,6 +15481,7 @@ function renderMapCard(map, isOpen = false) {
     const favouritesCount = allPins.filter(t => t.favourite).length;
 
     const isExpanded = expandedMapIds.has(map.id);
+    if (!isExpanded && map.status !== 'Open') mapMoreOpen.delete(map.id);   // V1.954
     const chevron = isExpanded
         ? `<i class="fas fa-chevron-up text-gray-400 ml-2"></i>`
         : `<i class="fas fa-chevron-down text-gray-400 ml-2"></i>`;
@@ -16607,7 +16624,7 @@ function keepUserOnMap(userCoord) {
 }
 
 // ---- Map lock (V1.886): stops touches moving or zooming the map (taps on places still work) ----
-let mapLocked = (() => { try { return localStorage.getItem('trekta_map_locked') === '1'; } catch (e) { return false; } })();
+let mapLocked = (() => { try { return localStorage.getItem('trekta_map_locked') !== '0'; } catch (e) { return false; } })();
 function applyMapLock() {
     if (!_mlMap) return;
     const how = mapLocked ? 'disable' : 'enable';
@@ -16696,7 +16713,56 @@ function buttonTipText(b) {
     document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest(SEL)) e.preventDefault(); }, true);
 })();
 
+
+/** V1.955: a small "Waiting for GPS…" label on the map while your position is shown but there's no fix yet. */
+// V1.957: after 30 seconds with no fix, say what to check
+const GPS_NO_FIX_HELP = "Still no GPS fix. Check that Location is on, and that Trekta is allowed to use it: long-press the Trekta icon → App info → Permissions → Location. If it still doesn't work, close Trekta and open it again, or restart the phone.";
+let gpsWaitSince = 0, gpsWaitTimer = null;
+function gpsStillNoFix() { return !!gpsWaitSince && Date.now() - gpsWaitSince > 30000; }
+function updateGpsWaitBadge(waiting) {
+    if (waiting) {
+        if (!gpsWaitSince) gpsWaitSince = Date.now();
+        if (!gpsWaitTimer && !gpsStillNoFix()) gpsWaitTimer = setTimeout(() => { gpsWaitTimer = null; if (gpsWaitSince) { updateGpsWaitBadge(true); try { if (currentPage === 'Compass' && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) (typeof fullRerenderCompass === 'function' ? fullRerenderCompass() : render()); } catch (e) {} } }, Math.max(500, 30500 - (Date.now() - gpsWaitSince)));
+    } else { gpsWaitSince = 0; clearTimeout(gpsWaitTimer); gpsWaitTimer = null; }
+    requestAnimationFrame(() => {
+        const c = document.getElementById('place-map-container'); if (!c) return;
+        let b = c.querySelector('.gps-wait-badge');
+        if (!waiting) { if (b) b.remove(); return; }
+        const long = gpsStillNoFix();
+        if (b && b.dataset.long === String(long)) return;
+        if (!b) { b = document.createElement('div'); b.className = 'gps-wait-badge'; c.appendChild(b); }
+        b.dataset.long = String(long);
+        b.style.cssText = 'position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:6;background:#fff;color:#111827;border:2px solid #111827;font-weight:700;pointer-events:none;box-shadow:0 1px 4px rgba(0,0,0,.2);'
+            + (long ? 'border-radius:12px;padding:8px 12px;font-size:13px;line-height:1.35;white-space:normal;width:calc(100% - 90px);left:10px;transform:none;' : 'border-radius:999px;padding:4px 12px;font-size:14px;white-space:nowrap;');
+        b.innerHTML = '<i class="fas fa-satellite-dish" style="margin-right:6px;"></i>' + (long ? GPS_NO_FIX_HELP : 'Waiting for GPS…');
+    });
+}
+
+/** V1.957: places/finds are only logged where there is a position. */
+function gpsFixOrWarn() {
+    const g = (typeof getBestLiveGpsCoordsOrNull === 'function' ? getBestLiveGpsCoordsOrNull() : null) || currentUserCoords || smoothedUserCoords;
+    if (g && isFinite(g.lat) && isFinite(g.lon)) return true;
+    showMessage("No GPS fix yet. Wait for your blue dot, or use Explore to put the place on the map by hand.", 'error');
+    return false;
+}
 function toggleMapLock() { setMapLocked(!mapLocked); }
+// V1.954: the map starts locked (until you choose otherwise). If you try to drag sideways or pinch a locked map, say how to unlock it.
+(function () {
+    let st = null, last = 0;
+    const hint = () => { const n = Date.now(); if (n - last < 30000) return; last = n; showMessage('Map locked — tap the padlock to move or zoom it.', 'info'); };
+    const onMap = e => e.target && e.target.closest && e.target.closest('#place-map-container,#target-map-container');
+    document.addEventListener('touchstart', e => {
+        st = null; if (!mapLocked || !onMap(e)) return;
+        if (e.touches.length > 1) { hint(); return; }
+        st = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    }, { passive: true, capture: true });
+    document.addEventListener('touchmove', e => {
+        if (!st || !mapLocked) return;
+        const t = e.touches[0], dx = Math.abs(t.clientX - st.x), dy = Math.abs(t.clientY - st.y);
+        if (e.touches.length > 1 || (dx > 40 && dx > dy * 1.5)) { hint(); st = null; }   // up-and-down is scrolling the page: no hint
+    }, { passive: true, capture: true });
+})();
+
 /** The position button in the map's corner: highlighted while your position is shown. */
 function updateGpsBtnLook(btn) {
     btn.innerHTML = '<i class="fas fa-location-arrow"></i>';
@@ -17447,6 +17513,7 @@ function renderPlacePlot(places, userCoordsOrNull = null) {
         typeof effectiveUserCoords.lon === 'number' &&
         !isNaN(effectiveUserCoords.lat) &&
         !isNaN(effectiveUserCoords.lon);
+    updateGpsWaitBadge(!hasUserGPS && showUserPosition);   // V1.955: say when the map is still waiting for a fix
 
     const userAccuracy = (typeof currentUserAccuracy === 'number') ? currentUserAccuracy : 0;
     const diameterInMeters = userAccuracy * 2;
@@ -19008,7 +19075,7 @@ ${(() => {
         '<div class="flex items-center gap-2 text-gray-500 text-sm mb-3">' +
         '<i class="fas fa-satellite-dish text-gray-400 mr-1"></i>' +
         '<span>No GPS fix yet</span>' +
-        '</div>'
+        '</div>' + (gpsStillNoFix() ? '<p class="text-sm text-amber-800 bg-amber-50 border border-amber-300 rounded-lg p-2 mb-3">' + GPS_NO_FIX_HELP + '</p>' : '')
       );
       const accBadge = showUserPosition
         ? '<span class="' + accClass + ' font-medium">±' + acc.toFixed(1) + 'm</span>'
@@ -19026,6 +19093,9 @@ ${(() => {
       <i class="fas ${showUserPosition ? 'fa-eye-slash' : 'fa-eye'} mr-2"></i>
       ${showUserPosition ? 'Hide my position' : 'Show my position'}
     </button>
+    <button type="button" onclick="window.gpsDiaryOpen=!window.gpsDiaryOpen;(typeof fullRerenderCompass==='function'?fullRerenderCompass():render())" class="mt-3 text-xs text-gray-600 underline">${window.gpsDiaryOpen ? 'Hide GPS details' : 'GPS details'}</button>
+    ${window.gpsDiaryOpen ? `<p class="text-xs text-gray-500 mt-1">What the phone has said about your position, newest first. Useful if GPS isn't working: send a screenshot to support.</p>
+    <pre id="gps-diary" style="white-space:pre-wrap;font-size:11px;line-height:1.35;background:#f3f4f6;border:1px solid #d1d5db;border-radius:8px;padding:8px;margin-top:4px;max-height:16rem;overflow:auto;">${(window.gpsDiary || []).slice(0, 15).join('\n') || '(nothing yet)'}</pre>` : ''}
   </div>` : ''}
 </div>
 
@@ -21894,7 +21964,7 @@ async function executeMergeMaps(targetMapId) {
 
     targetMap.dateLastChanged = Date.now();
     saveMapsToLocalStorage();
-    mergeMapsOpen = false;
+    mergeMapsOpen = false; mapMenuMode = '';
     showMessage('Merged: ' + placesAdded + ' places and ' + routesAdded + ' routes added.', 'success');
     render();
 }
@@ -22221,10 +22291,27 @@ function qlChip(type, label, onclick, selected) {
     return '<button type="button" onclick="qlP=\'' + qlP + '\';' + onclick + '" class="ql-chip' + (selected ? ' ql-chip-on' : '') + '" style="--pc:' + col + ';">'
         + '<i class="fas ' + getPlaceTypeIcon(type) + '"></i><span>' + qlEsc(label) + '</span></button>';
 }
+/** V1.954: the Type box shows the chosen type, and opens the picker. */
+function qlTypeBtnInner(t) {
+    return t ? `<i class="fas ${getPlaceTypeIcon(t)}" style="color:${getPlaceTypeColour(t)};width:1.25rem;text-align:center;"></i><span class="flex-1 font-semibold text-gray-800">${qlEsc(t)}</span><i class="fas fa-chevron-down text-gray-500"></i>`
+             : `<i class="fas fa-tag text-gray-400" style="width:1.25rem;text-align:center;"></i><span class="flex-1 text-gray-500">Choose a type</span><i class="fas fa-chevron-down text-gray-500"></i>`;
+}
+// V1.959: the picker stays open (and keeps its search) if the panel is redrawn
+let qlPickerOpenFor = '', qlSearchText = '';
+function qlToggleTypePicker(force) {
+    const box = qlEl('ql-picker'); if (!box) return;
+    const show = typeof force === 'boolean' ? force : box.style.display === 'none';
+    box.style.display = show ? '' : 'none';
+    qlPickerOpenFor = show ? qlP : ''; qlSearchText = '';
+    const btn = qlEl('ql-type-btn'); if (btn) btn.innerHTML = qlTypeBtnInner(_quickFormType).replace('fa-chevron-down', show ? 'fa-chevron-up' : 'fa-chevron-down');
+    if (show) { qlRenderTypeRows(); const inp = qlEl('ql-search'); if (inp) { inp.value = ''; qlRenderTypeRows(); } }
+}
 function qlPickType(t) {
     _quickFormType = t;
     const sel = qlEl('quick-form-type'); if (sel) sel.value = t;
-    document.querySelectorAll('#' + qlP + 'ql-recent .ql-chip[data-t]').forEach(b => b.classList.toggle('ql-chip-on', b.getAttribute('data-t') === t));
+    const inp = qlEl('ql-search'); if (inp) inp.value = '';
+    qlSearchText = '';
+    qlToggleTypePicker(false);
     qlRenderTypeRows();
 }
 function qlPickNearby(i) {
@@ -22243,6 +22330,16 @@ function qlRenderTypeRows() {
         rec.innerHTML = r.length ? '<div class="ql-label">Recent</div><div class="ql-row">'
             + r.map(t => qlChip(t, t, "qlPickType('" + t.replace(/'/g, "\\'") + "')", t === _quickFormType).replace('<button ', '<button data-t="' + qlEsc(t) + '" ')).join('') + '</div>' : '';
     }
+    const all = qlEl('ql-all');
+    if (all) {
+        const groups = {}; const order = Object.keys(PLACE_TYPE_CATEGORIES); const other = [];
+        allowed.forEach(t => { const c = PLACE_TYPE_TO_CATEGORY[t]; if (c) (groups[c] = groups[c] || []).push(t); else other.push(t); });
+        const sec = (label, list) => '<div class="ql-label" style="margin-top:6px;">' + qlEsc(label) + '</div><div class="ql-row">'
+            + list.map(t => qlChip(t, t, "qlPickType('" + t.replace(/'/g, "\\'") + "')", t === _quickFormType)).join('') + '</div>';
+        all.innerHTML = '<div class="ql-label" style="font-size:12px;">All types</div>'
+            + order.filter(c => groups[c] && groups[c].length).map(c => sec(c, groups[c])).join('')
+            + (other.length ? sec('Other', other) : '');
+    }
     const res = qlEl('ql-search-results');
     const inp = qlEl('ql-search');
     if (res) {
@@ -22250,8 +22347,8 @@ function qlRenderTypeRows() {
         if (!q) { res.innerHTML = ''; return; }
         const hits = allowed.filter(t => t.toLowerCase().includes(q))
             .sort((a, b) => (a.toLowerCase().startsWith(q) ? 0 : 1) - (b.toLowerCase().startsWith(q) ? 0 : 1)).slice(0, 8);
-        res.innerHTML = hits.length ? '<div class="ql-row">' + hits.map(t => qlChip(t, t, "qlPickType('" + t.replace(/'/g, "\\'") + "');qlEl('ql-search').value='';qlRenderTypeRows()", t === _quickFormType)).join('') + '</div>'
-            : '<div class="ql-none">No type matches "' + qlEsc(q) + '". Use the full list below.</div>';
+        res.innerHTML = hits.length ? '<div class="ql-row">' + hits.map(t => qlChip(t, t, "qlPickType('" + t.replace(/'/g, "\\'") + "')", t === _quickFormType)).join('') + '</div>'
+            : '<div class="ql-none">No type matches "' + qlEsc(q) + '". Look in the list of all types below.</div>';
     }
 }
 
@@ -22359,7 +22456,11 @@ function buildQuickFormHtml(openMap, p = '', panel = false) {
        'Town Centre','Town Hall','Town Square','Train Station','Trig Point',
        'Valley','Viewpoint','Woods','Something else'];
 
-    setTimeout(() => { const keep = qlP; qlP = p; qlRenderTypeRows(); qlShowNearby(); qlFetchNearby(); qlP = keep; }, 0);   // V1.916
+    const _wasSearching = !!(document.activeElement && document.activeElement.id === p + 'ql-search');
+    setTimeout(() => { const keep = qlP; qlP = p; qlRenderTypeRows(); qlShowNearby(); qlFetchNearby();
+        if (qlPickerOpenFor === p) { const b = qlEl('ql-type-btn'); if (b) b.innerHTML = qlTypeBtnInner(_quickFormType).replace('fa-chevron-down', 'fa-chevron-up');
+            if (_wasSearching) { const i = qlEl('ql-search'); if (i) { i.focus(); try { i.setSelectionRange(i.value.length, i.value.length); } catch (e) {} } } }
+        qlP = keep; }, 0);   // V1.916
     const typeOpts = '<option value=""' + (_quickFormType === '' ? ' selected' : '') + '>…or choose from all types</option>'
         + buildGroupedPlaceTypeOptions(allowed || fullTypeList, _quickFormType);
 
@@ -22391,18 +22492,23 @@ function buildQuickFormHtml(openMap, p = '', panel = false) {
         </div>
         <div class="space-y-2">
             <div id="${p}ql-nearby"></div>
-            <div id="${p}ql-recent"></div>
-            <input type="search" id="${p}ql-search" placeholder="Find a type (e.g. sta, pub, beach)" autocomplete="off"
-                   onfocus="qlP='${p}'" oninput="qlP='${p}';qlRenderTypeRows()" class="w-full border border-gray-300 rounded-md p-2 text-sm">
-            <div id="${p}ql-search-results" onclick="qlP='${p}'"></div>
-            <select id="${p}quick-form-type" onchange="qlP='${p}';_quickFormType=this.value;qlRenderTypeRows()"
-                    class="w-full border border-gray-300 rounded-md p-2 text-sm bg-white">
-                ${typeOpts}
-            </select>
-            <input type="text" id="${p}quick-form-name" placeholder="Give it a name (or leave blank to use the type)"
-                   value="${_quickFormName.replace(/"/g,'&quot;')}"
+            <!-- V1.954: Name first, then one Type box that opens a picker -->
+            <input type="text" id="${p}quick-form-name" placeholder="Name (optional)"
+                   value="${qlEsc(_quickFormName)}"
                    oninput="_quickFormName=this.value"
-                   class="w-full border border-gray-300 rounded-md p-2 text-sm">
+                   class="w-full border border-gray-300 rounded-md p-2 text-base">
+            <input type="hidden" id="${p}quick-form-type" value="${qlEsc(_quickFormType)}">
+            <button type="button" id="${p}ql-type-btn" onclick="qlP='${p}';qlToggleTypePicker()"
+                    class="w-full flex items-center gap-2 border border-gray-300 rounded-md px-3 py-2 text-base bg-white text-left">
+                ${qlTypeBtnInner(_quickFormType)}
+            </button>
+            <div id="${p}ql-picker" style="${qlPickerOpenFor === p ? '' : 'display:none;'}" class="ql-picker rounded-lg border border-green-300 bg-white p-2 space-y-2">
+                <input type="search" id="${p}ql-search" placeholder="Search types (e.g. sta, pub, beach)" autocomplete="off" value="${qlPickerOpenFor === p ? qlEsc(qlSearchText) : ''}"
+                       onfocus="qlP='${p}'" oninput="qlP='${p}';qlSearchText=this.value;qlRenderTypeRows()" class="w-full border border-gray-300 rounded-md p-2 text-sm">
+                <div id="${p}ql-search-results" onclick="qlP='${p}'"></div>
+                <div id="${p}ql-recent"></div>
+                <div id="${p}ql-all" style="max-height:40vh;overflow-y:auto;"></div>
+            </div>
             <div class="flex gap-2">
                 <button type="button"
                         onclick="qlP='${p}';document.getElementById('quick-form-photo-input').click()"
@@ -22435,7 +22541,7 @@ function qlStarRowsHtml(p, panel) {
     const cols = ['#ef4444', '#1f2937', '#1f2937', '#eab308', '#eab308'];
     const close = panel ? 'closeQlPanel();' : '';
     const row = (photo) => cols.map((c, i) => `<button type="button" class="ql-star w-full py-2.5 rounded-lg text-white font-extrabold text-xs shadow leading-tight" style="background:${c};"
-            onclick="qlP='${p}';${photo ? `_quickPhotoStarPlace(${i + 1});document.getElementById('quick-photo-place-input').click();` : `quickLogStarPlace(${i + 1});`}${close}">
+            onclick="qlP='${p}';${photo ? `if(gpsFixOrWarn()){_quickPhotoStarPlace(${i + 1});document.getElementById('quick-photo-place-input').click();}` : `quickLogStarPlace(${i + 1});`}${close}">
             ${photo ? '<i class="fas fa-camera" style="font-size:13px;"></i> ' : ''}${i + 1}★</button>`).join('');
     return `<div class="pt-2 mt-1 border-t border-green-200">
             <div class="text-xs font-semibold text-green-800 mb-1">One tap: save with a rating</div>
