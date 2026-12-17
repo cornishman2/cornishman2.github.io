@@ -393,7 +393,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.950
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.951
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1514,7 +1514,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '1.950';         // change whenever you publish (also the header)
+const APP_VERSION = '1.951';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-11-06';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -4461,7 +4461,7 @@ const TOURS = {
         { page: 'Home', target: () => document.querySelector('div[onclick^="newMapPanelOpen ?"]'),
           text: "Tap Create New Map to start a map for a trip, a town or a day out. If you name it after a place, Trekta saves that area so the map works with no signal." },
         { page: 'Home', target: () => document.getElementById('active-maps-list'),
-          text: "Your other maps are listed below. Tap the three dots on a map to rename it, copy it, put it in a folder or archive it. You can search and sort them too." },
+          text: "Your other maps are listed below. Tap a map to open its card: Open this map is at the top, and at the bottom you can rename it, copy it, put it in a folder or archive it. You can search and sort them too." },
         { page: 'Compass', target: () => tourVisible('#place-map-container'),
           text: "This is the Map tab. It shows your places and routes, with your position as a blue dot. Pinch to zoom, and use the buttons on the map for full screen and more. When you start Trekta near your open map, it opens straight on the Map. Anywhere else, it opens on the tab you last used." },
         { page: 'Compass', target: () => { const b = document.querySelector('[onclick^="qlP=\'\';quickSaveFormPlace"]'); return (b && b.closest('.rounded-xl')) || tourVisible('#map-canvas-controls'); },
@@ -5179,7 +5179,7 @@ function renderHelpPage() {
       <!-- HOME PAGE -->
       <div class="bg-white rounded-xl shadow border border-gray-100 p-4">
         <h3 class="text-lg font-bold text-primary mb-2 flex items-center gap-2"><i class="fas fa-layer-group"></i> My Maps</h3>
-        <p class="text-sm text-gray-700 mb-3">Your map dashboard. Shows all maps with counts. Only one map can be <strong>Open</strong> at a time.</p>
+        <p class="text-sm text-gray-700 mb-3">Your map dashboard. Shows all maps with counts. Only one map can be <strong>Open</strong> at a time: it's marked OPEN, and it's the one the Map and Places tabs show and where new places are saved. Tap any other map to open its card, then tap <strong>Open this map</strong>. At the bottom of each card, <strong>More for this map</strong> has Rename, Duplicate, Move to folder, Archive, Save as ZIP and Delete.</p>
 
         <p class="text-sm font-bold text-gray-700 mb-1">Creating a map</p>
         <p class="text-sm text-gray-700 mb-3">Tap <strong>Create New Map</strong>, enter a name, description and choose a <strong>Map Type</strong> (Town/City, Countryside, Road Trip, Flight, Train/Rail, Water, Coastal/Beach, or General). The map type filters the route and place type dropdowns to show only relevant options.</p>
@@ -14741,7 +14741,7 @@ function mapFolderCreate() {
     const el = document.getElementById('map-lib-new-folder'); const name = el ? el.value.trim() : '';
     if (!name) { showMessage('Type a name for the folder.', 'error'); return; }
     mapFolderSaveList(mapFolderNames().concat([name])); mapLibNewFolderOpen = false;
-    showMessage(`Folder '${name}' made. Use ⋯ on a map to move it in.`, 'success'); render();
+    showMessage(`Folder '${name}' made. Open a map's card and tap Move to folder.`, 'success'); render();
 }
 function mapFolderRename(oldName) {
     const el = document.getElementById('map-folder-rename-' + mapFolderKey(oldName)); const name = el ? el.value.trim() : '';
@@ -14890,48 +14890,49 @@ function mapMatches(m, q) {
     const n = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
     const k = n(q); return [m.name, m.description, m.folder, m.mapType].concat(m.aka || []).some(x => n(x).includes(k));
 }
-/** The ⋯ panel on a map card. */
+/** V1.951: 'More for this map' at the bottom of an opened map card. */
 function mapMenuHtml(map) {
-    if (mapMenuOpenId !== map.id) return '';
+    if (!expandedMapIds.has(map.id)) return '';
+    const mode = mapMenuOpenId === map.id ? mapMenuMode : '';   // V1.951: the menu sits at the bottom of the opened card
     const isOpen = map.status === 'Open';
     const btn = (on, icon, label, col) => `<button type="button" onclick="${on}" style="display:flex;align-items:center;gap:8px;justify-content:center;padding:10px 8px;border-radius:10px;border:1px solid ${col};color:${col};background:#fff;font-weight:700;font-size:14px;"><i class="fas ${icon}"></i>${label}</button>`;
     let body = '';
-    if (mapMenuMode === 'rename') {
+    if (mode === 'rename') {
         body = `<div style="font-size:13px;font-weight:700;color:#374151;margin-bottom:6px;">New name</div>
             <input id="map-rename-${map.id}" type="text" value="${escapeHtml(map.name || '')}" class="w-full border border-gray-300 rounded-md p-2 text-sm">
             <p style="font-size:12px;color:#6b7280;margin-top:4px;">The old name is remembered, so searching for it still finds this map.</p>
-            <div style="display:flex;gap:8px;margin-top:8px;">${btn(`mapMenuMode='';render()`, 'fa-arrow-left', 'Back', '#6b7280')}${btn(`mapRename('${map.id}')`, 'fa-check', 'Save', '#15803d')}</div>`;
-    } else if (mapMenuMode === 'duplicate') {
+            <div style="display:flex;gap:8px;margin-top:8px;">${btn(`mapMenuOpenId='${map.id}';mapMenuMode='';render()`, 'fa-arrow-left', 'Back', '#6b7280')}${btn(`mapRename('${map.id}')`, 'fa-check', 'Save', '#15803d')}</div>`;
+    } else if (mode === 'duplicate') {
         body = `<div style="display:grid;gap:8px;">
             ${btn(`mapDuplicate('${map.id}', false)`, 'fa-copy', 'Copy everything', '#1d4ed8')}
             <p style="font-size:12px;color:#6b7280;margin:-4px 0 4px;">A full copy: places, routes and photos.</p>
             ${btn(`mapDuplicate('${map.id}', true)`, 'fa-file', 'Empty copy', '#1d4ed8')}
             <p style="font-size:12px;color:#6b7280;margin:-4px 0 4px;">Same name, description and type, but no places or routes. Handy for a new trip to the same place.</p>
-            ${btn(`mapMenuMode='';render()`, 'fa-arrow-left', 'Back', '#6b7280')}</div>`;
-    } else if (mapMenuMode === 'delete') {
+            ${btn(`mapMenuOpenId='${map.id}';mapMenuMode='';render()`, 'fa-arrow-left', 'Back', '#6b7280')}</div>`;
+    } else if (mode === 'delete') {
         body = `<p style="font-size:14px;color:#374151;">Delete <strong>${escapeHtml(map.name || 'this map')}</strong> with its places, favourites and photos? It goes to <strong>Recently deleted</strong> at the bottom of My Maps for ${MAP_BIN_DAYS} days, so you can still restore it.</p>
-            <div style="display:flex;gap:8px;margin-top:8px;">${btn(`mapMenuMode='';render()`, 'fa-arrow-left', 'Cancel', '#6b7280')}${btn(`confirmInlineMapDelete('${map.id}')`, 'fa-trash', 'Delete', '#dc2626')}</div>`;
-    } else if (mapMenuMode === 'folder') {
+            <div style="display:flex;gap:8px;margin-top:8px;">${btn(`mapMenuOpenId='${map.id}';mapMenuMode='';render()`, 'fa-arrow-left', 'Cancel', '#6b7280')}${btn(`confirmInlineMapDelete('${map.id}')`, 'fa-trash', 'Delete', '#dc2626')}</div>`;
+    } else if (mode === 'folder') {
         const fs = mapFolderNames();
         body = `<div style="font-size:13px;font-weight:700;color:#374151;margin-bottom:6px;">Move to folder</div>
             <select id="map-folder-sel-${map.id}" class="w-full border border-gray-300 rounded-md p-2 text-sm bg-white">
                 <option value="" ${!map.folder ? 'selected' : ''}>Not in a folder</option>
                 ${fs.map(f => `<option value="${escapeHtml(f)}" ${map.folder === f ? 'selected' : ''}>${escapeHtml(f)}</option>`).join('')}</select>
             <input id="map-folder-new-${map.id}" type="text" placeholder="…or type a new folder name" class="w-full border border-gray-300 rounded-md p-2 text-sm" style="margin-top:6px;">
-            <div style="display:flex;gap:8px;margin-top:8px;">${btn(`mapMenuMode='';render()`, 'fa-arrow-left', 'Back', '#6b7280')}${btn(`mapMoveToFolder('${map.id}')`, 'fa-folder', 'Move', '#b45309')}</div>`;
+            <div style="display:flex;gap:8px;margin-top:8px;">${btn(`mapMenuOpenId='${map.id}';mapMenuMode='';render()`, 'fa-arrow-left', 'Back', '#6b7280')}${btn(`mapMoveToFolder('${map.id}')`, 'fa-folder', 'Move', '#b45309')}</div>`;
     } else {
         body = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-            ${btn(`mapMenuMode='rename';render()`, 'fa-pen', 'Rename', '#374151')}
-            ${btn(`mapMenuMode='duplicate';render()`, 'fa-copy', 'Duplicate', '#1d4ed8')}
-            ${btn(`mapMenuMode='folder';render()`, 'fa-folder', map.folder ? 'Change folder' : 'Move to folder', '#b45309')}
+            ${btn(`mapMenuOpenId='${map.id}';mapMenuMode='rename';render()`, 'fa-pen', 'Rename', '#374151')}
+            ${btn(`mapMenuOpenId='${map.id}';mapMenuMode='duplicate';render()`, 'fa-copy', 'Duplicate', '#1d4ed8')}
+            ${btn(`mapMenuOpenId='${map.id}';mapMenuMode='folder';render()`, 'fa-folder', map.folder ? 'Change folder' : 'Move to folder', '#b45309')}
             ${isOpen ? '' : (map.status === 'Archived' ? btn(`mapSetArchived('${map.id}', false)`, 'fa-box-open', 'Restore', '#0f766e') : btn(`mapSetArchived('${map.id}', true)`, 'fa-archive', 'Archive', '#0f766e'))}
             ${btn(`mapSaveAsZip('${map.id}')`, 'fa-file-archive', 'Save as ZIP', '#0369a1')}
-            ${isOpen ? '' : btn(`mapMenuMode='delete';render()`, 'fa-trash', 'Delete', '#dc2626')}
+            ${isOpen ? '' : btn(`mapMenuOpenId='${map.id}';mapMenuMode='delete';render()`, 'fa-trash', 'Delete', '#dc2626')}
             </div>
             ${isOpen ? '<p style="font-size:12px;color:#6b7280;margin-top:6px;">Close the map to archive or delete it.</p>' : ''}
             <p style="font-size:12px;color:#6b7280;margin-top:6px;"><strong>To free up space:</strong> Save as ZIP (keep the file on a computer or cloud drive), then Delete. The ZIP can be imported again any time.</p>`;
     }
-    return `<div onclick="event.stopPropagation()" style="margin-top:12px;padding:12px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0;">${body}</div>`;
+    return `<div onclick="event.stopPropagation()" style="margin-top:12px;padding:12px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0;"><div style="font-size:14px;font-weight:700;color:#374151;margin-bottom:8px;">More for this map</div>${body}</div>`;
 }
 /** My Maps: search, sort, folders, archive and Recently deleted. */
 function renderMapLibraryHtml(activeMaps, archivedMaps, openMap) {
@@ -14973,7 +14974,7 @@ function renderMapLibraryHtml(activeMaps, archivedMaps, openMap) {
                 <button type="button" onclick="mapFolderRename(${JSON.stringify(f).replace(/"/g, '&quot;')})" class="px-3 rounded-md text-white font-bold text-sm" style="background:#15803d;">Rename</button>
                 <button type="button" onclick="mapFolderRemove(${JSON.stringify(f).replace(/"/g, '&quot;')})" class="px-3 rounded-md font-bold text-sm" style="border:1px solid #dc2626;color:#dc2626;background:#fff;">Remove folder</button>
                 <p class="w-full text-xs text-gray-600">Removing a folder keeps its maps; they just aren't in a folder any more.</p></div>` : ''}
-            ${open ? `<div class="space-y-4 px-2 pb-3">${inF.map(card).join('') || '<p class="text-sm text-gray-600 px-2">Empty. Use ⋯ on a map to move it here.</p>'}</div>` : ''}
+            ${open ? `<div class="space-y-4 px-2 pb-3">${inF.map(card).join('') || '<p class="text-sm text-gray-600 px-2">Empty. Open a map card and tap Move to folder.</p>'}</div>` : ''}
         </div>`;
     });
     if (archivedMaps.length) {
@@ -15099,7 +15100,7 @@ function renderHomePage() {
         `
         : `
         <div class="bg-white p-4 rounded-xl shadow-lg mb-6 border-l-4 border-yellow-500">
-            <p class="text-gray-600">${NO_MAP_OPEN_TEXT}</p>
+            <p class="text-gray-600">No map is open. Tap one of your maps below, then <strong>Open this map</strong>, or create a new one, to log places and record routes.</p>
         </div>
         `
     }
@@ -15213,12 +15214,8 @@ function renderMapCard(map, isOpen = false) {
     // Status badge
     if (map.status === 'Open') {
         statusBadge = `<span class="inline-block mr-2 px-2 py-1 rounded-lg text-xs font-bold bg-yellow-100 text-yellow-800">OPEN</span>`;
-    } else if (map.status === 'Active') {
-        statusBadge = `<span class="inline-block mr-2 px-2 py-1 rounded-lg text-xs font-bold" style="background:${secondaryColor}; color:white;">ACTIVE</span>`;
-    } else if (map.status === 'Archived') {
+    } else if (map.status === 'Archived') {   // V1.951: no ACTIVE label - an ordinary map needs none
         statusBadge = `<span class="inline-block mr-2 px-2 py-1 rounded-lg text-xs font-bold bg-gray-200 text-gray-700">ARCHIVED</span>`;
-    } else if (map.status === 'Closed') {
-        statusBadge = `<span class="inline-block mr-2 px-2 py-1 rounded-lg text-xs font-bold bg-red-100 text-red-800">CLOSED</span>`;
     }
 
     // Map type badge
@@ -15374,27 +15371,10 @@ function renderMapCard(map, isOpen = false) {
             actions = `
                 <div class="flex gap-2 mt-4">
                     <button
-                        class="flex-1 bg-emerald-600 text-white font-bold py-2 rounded-lg shadow hover:bg-emerald-700 transition"
-                        onclick="handleMapAction(this)"
-                        data-id="${map.id}"
-                        data-action="open"
-                        data-name="${map.name || ''}"
-                    >
-                        <i class="fas fa-folder-open mr-1"></i> Open
-                    </button>
-</div>
-                <div class="flex gap-2 mt-2">
-                    <button
                         class="flex-1 bg-green-600 text-white font-bold py-2 rounded-lg shadow hover:bg-green-700 transition"
                         onclick="handleMapAction(this)" data-action="edit" data-id="${map.id}" data-name="${map.name || ''}"
                     >
                         <i class="fas fa-edit mr-1"></i> Edit
-                    </button>
-                    <button
-                        class="flex-1 bg-red-600 text-white font-bold py-2 rounded-lg shadow hover:bg-red-700 transition"
-                        onclick="openInlineMapDelete('${map.id}')"
-                    >
-                        <i class="fas fa-trash mr-1"></i> Delete
                     </button>
                 </div>
                 ${expandedMapDeleteId === map.id ? `
@@ -15420,12 +15400,6 @@ function renderMapCard(map, isOpen = false) {
                         onclick="handleMapAction(this)" data-action="edit" data-id="${map.id}" data-name="${map.name || ''}"
                     >
                         <i class="fas fa-edit mr-1"></i> Edit
-                    </button>
-                    <button
-                        class="flex-1 bg-red-600 text-white font-bold py-2 rounded-lg shadow hover:bg-red-700 transition"
-                        onclick="openInlineMapDelete('${map.id}')"
-                    >
-                        <i class="fas fa-trash mr-1"></i> Delete
                     </button>
                </div>
                 ${expandedMapDeleteId === map.id ? `
@@ -15497,19 +15471,13 @@ function renderMapCard(map, isOpen = false) {
 
     // Collapsed summary line: places / favourites counts in small badges
     const summaryBadges = `
-        <div class="flex flex-wrap gap-2 mt-1">
-            <span class="text-xs bg-gray-100 text-gray-600 rounded-full px-2 py-0.5">
-                <i class="fas fa-map-marker-alt mr-1"></i>${placesCount} places
-            </span>
-            <span class="text-xs bg-gray-100 text-gray-600 rounded-full px-2 py-0.5">
-                <span class="text-red-400 mr-1">♥</span>${favouritesCount} favourites
-            </span>
-            ${createdStr ? `<span class="text-xs bg-gray-100 text-gray-600 rounded-full px-2 py-0.5">
-                <i class="fas fa-calendar mr-1"></i>${createdStr}
-            </span>` : ''}
-            ${mapSizeText(map) ? `<span class="text-xs bg-gray-100 text-gray-600 rounded-full px-2 py-0.5"><i class="fas fa-hdd mr-1"></i>${mapSizeText(map)}</span>` : ''}
-            ${map.folder && mapLibQuery.trim() ? `<span class="text-xs rounded-full px-2 py-0.5" style="background:#fef3c7;color:#92400e;"><i class="fas fa-folder mr-1"></i>${escapeHtml(map.folder)}</span>` : ''}
-        </div>`;
+        <p class="mt-1 text-sm text-gray-600">${[
+            _mapTypeEmojiBadge + ' ' + escapeHtml(_mapType),
+            placesCount + (placesCount === 1 ? ' place' : ' places'),
+            favouritesCount + (favouritesCount === 1 ? ' favourite' : ' favourites'),
+            mapSizeText(map) || '',
+            map.folder && mapLibQuery.trim() ? '📁 ' + escapeHtml(map.folder) : ''
+        ].filter(Boolean).join(' · ')}</p>`;
 
     return `
         <div class="bg-white rounded-xl shadow-sm border-l-4 ${isOpen ? 'border-yellow-500' : 'border-primary'} overflow-hidden">
@@ -15518,24 +15486,24 @@ function renderMapCard(map, isOpen = false) {
             <div class="flex items-center justify-between p-4 cursor-pointer select-none"
                  onclick="toggleMapCard('${map.id}')">
                 <div class="flex-1 min-w-0">
-                    <div class="flex items-center gap-2 flex-wrap">
-                        ${statusBadge}${mapTypeBadge}
-                        <h3 class="text-xl font-bold text-primary truncate">${map.name || 'Unnamed Map'}</h3>
-                    </div>
-                    ${!isExpanded ? summaryBadges : ''}
+                    ${statusBadge ? `<div class="mb-1">${statusBadge}</div>` : ''}
+                    <h3 class="text-xl font-bold text-primary" style="overflow-wrap:anywhere;">${escapeHtml(map.name || 'Unnamed Map')}</h3>
+                    ${!isExpanded ? summaryBadges : `<p class="mt-1 text-sm text-gray-600">${_mapTypeEmojiBadge} ${escapeHtml(_mapType)}</p>`}
                 </div>
-                <div class="ml-2 flex-shrink-0 flex items-center gap-1">
-                    <button type="button" onclick="event.stopPropagation();mapMenuToggle('${map.id}')" title="Rename, duplicate, folder, archive…"
-                            class="w-10 h-10 rounded-lg flex items-center justify-center" style="${mapMenuOpenId === map.id ? 'background:#e5e7eb;' : ''}color:#374151;"><i class="fas fa-ellipsis-h"></i></button>
-                    ${chevron}</div>
+                <div class="ml-2 flex-shrink-0 flex items-center">${chevron}</div>
             </div>
 
             <!-- Expandable body -->
             ${isExpanded ? `
             <div class="px-4 pb-4 border-t border-gray-100">
+                ${map.status !== 'Open' && map.status !== 'Archived' ? `
+                <button type="button" class="mt-3 w-full inline-flex items-center justify-center px-3 py-3 rounded-xl bg-emerald-600 text-white text-base font-bold shadow"
+                    onclick="handleMapAction(this)" data-id="${map.id}" data-action="open" data-name="${escapeHtml(map.name || '')}">
+                    <i class="fas fa-folder-open mr-2"></i> Open this map
+                </button>
+                <p class="mt-1 text-xs text-gray-500 text-center">The open map is the one the Map and Places tabs show, and where new places are saved.</p>` : ''}
                 ${map.status === 'Open' ? bkTileHtml() : ''}
                 ${mapRepairHtml(map)}
-                ${mapMenuHtml(map)}
 
                 <div class="mt-3 overflow-x-auto">
                     <table class="w-full text-sm">
@@ -15567,6 +15535,7 @@ function renderMapCard(map, isOpen = false) {
                 ${photoHtml}
 
                 ${actions}
+                ${mapMenuHtml(map)}
             </div>
             ` : ''}
         </div>
@@ -15595,12 +15564,16 @@ const allActive = mapsToShow.flatMap(m =>
         .map(t => ({ ...t, _mapName: m.name, _mapId: m.id }))
 );
 
+// V1.951: no map open - say so, offer to open one, and still show the filter (All maps works)
+let noMapHtml = '';
 if (!openMap && placesFilter.mapId !== 'All') {
-    return '<div class="p-4"><h2 class="text-3xl font-bold text-primary mb-2">Places</h2>'
-         + '<div class="bg-white p-6 rounded-xl shadow-lg border-l-4 border-amber-400">'
-         + '<h3 class="text-xl font-bold text-amber-600 mb-3">No Map Open</h3>'
-         + '<p class="text-gray-700">Please open a map on the My Maps tab, or use the All Maps filter below.</p>'
-         + '</div></div>';
+    const _last = maps.filter(m => m && !m.deleted && m.status !== 'Archived').sort((a, b) => (b.dateLastChanged || 0) - (a.dateLastChanged || 0))[0];
+    noMapHtml = '<div class="bg-white p-5 rounded-xl shadow border-l-4 border-amber-400 mb-4">'
+         + '<h3 class="text-xl font-bold text-amber-600 mb-2">No map open</h3>'
+         + '<p class="text-gray-700 mb-3">Open a map to see its places and to log new ones. To see places from every map, open <strong>Search &amp; Filter</strong> above and choose <strong>All maps</strong>.</p>'
+         + (_last ? '<button type="button" onclick="handleMapAction(this)" data-action="open" data-id="' + _last.id + '" data-name="' + escapeHtml(_last.name || '') + '" class="w-full mb-2 inline-flex items-center justify-center px-3 py-3 rounded-xl bg-emerald-600 text-white text-base font-bold shadow"><i class="fas fa-folder-open mr-2"></i> Open ' + escapeHtml(_last.name || 'your map') + '</button>' : '')
+         + '<button type="button" onclick="currentPage=\'Home\';render();try{updateActiveNavButtons()}catch(e){}" class="w-full inline-flex items-center justify-center px-3 py-3 rounded-xl border-2 border-gray-800 text-gray-800 text-base font-bold"><i class="fas fa-layer-group mr-2"></i> Go to My Maps</button>'
+         + '</div>';
 }
 
 // Build type options from actual data
@@ -15725,19 +15698,20 @@ const filterBarHtml = `
 
             return `
                 <div class="p-4">
-                    <h2 class="text-3xl font-bold text-primary mb-2">${placesFilter.mapId === 'All' ? 'Places: All Maps' : 'Places: ' + (openMap ? openMap.name : '')}</h2>
+                    <h2 class="text-3xl font-bold text-primary mb-2">${placesFilter.mapId === 'All' ? 'Places: All Maps' : (openMap ? 'Places: ' + escapeHtml(openMap.name || '') : 'Places')}</h2>
 
                     ${filterBarHtml}
 
+                    ${noMapHtml}
                     <!-- V1.950: Log New Place saves the place where you are and opens it, ready to name -->
-                    <button type="button" onclick="logNewPlaceQuick()"
+                    <button type="button" onclick="logNewPlaceQuick()" style="${openMap ? '' : 'display:none'}"
                         class="w-full mb-4 inline-flex items-center justify-center px-3 py-3 rounded-xl bg-emerald-600 text-white text-base font-bold shadow">
                         <i class="fas fa-plus mr-2"></i> Log New Place
                     </button>
 
-                    <h3 class="text-2xl font-bold text-gray-700 mb-3 mt-4">${listHeading}</h3>
+                    ${noMapHtml ? '' : `<h3 class="text-2xl font-bold text-gray-700 mb-3 mt-4">${listHeading}</h3>`}
                     <div id="places-list" class="space-y-4">
-                        ${places.length === 0 ? 
+                        ${noMapHtml ? '' : places.length === 0 ?
                             buildEmptyStateHtml('fa-map-marker-alt', 'No places yet', emptyMsg) : 
                             places.map(t => renderPlaceCard(t, t._mapId || (openMap && openMap.id))).join('')}
                     </div>
