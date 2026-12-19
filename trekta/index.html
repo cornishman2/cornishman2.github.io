@@ -398,7 +398,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.959
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.960
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1559,8 +1559,8 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '1.959';         // change whenever you publish (also the header)
-const APP_BUILD = '2026-12-17';      // optional, you can keep as a date string
+const APP_VERSION = '1.960';         // change whenever you publish (also the header)
+const APP_BUILD = '2026-12-19';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
         
@@ -3423,14 +3423,6 @@ function journeysCardHtml() {
                     <p class="text-xs text-gray-600">Counted from when the journey was recorded or imported. Pinned journeys (<i class="fas fa-thumbtack"></i>) are always kept.</p>
                 </div>
             </details>
-            <div class="rounded-lg border border-gray-200 p-3 bg-gray-50">
-                <label class="block w-full py-2 rounded-lg font-bold text-sm text-white text-center shadow cursor-pointer" style="background:${JOURNEY_COLOUR}">
-                    <i class="fas fa-file-import mr-1"></i> Import Google Timeline
-                    <input type="file" accept=".json,application/json" class="hidden" onchange="journeysImportFile(this)"></label>
-                <p class="text-xs text-gray-600 mt-2"><strong>Android:</strong> phone Settings → Location → Location services → Timeline → Export Timeline data.
-                    <strong>iPhone:</strong> Google Maps → your picture → Your Timeline → ⋯ → Location and privacy settings → Export Timeline data.
-                    Older Google Takeout files (Semantic Location History, Records.json) work too.</p>
-            </div>
             ${journeys.length ? `<div class="divide-y divide-gray-100">${list.map(j => { const [col, ico] = journeyStyle(j.mode); return `
                 <div class="py-2" style="border-left:3px solid ${col};padding-left:8px;">
                     <div class="text-sm font-semibold text-gray-900"><i class="fas ${ico} mr-1" style="color:${col}"></i>${escapeHtml(j.name)}${j.kept ? ' <i class="fas fa-thumbtack text-xs text-amber-600" title="Pinned"></i>' : ''}</div>
@@ -3449,7 +3441,7 @@ function journeysCardHtml() {
                 <span class="text-gray-700">Clear journeys older than</span>
                 <select id="journeys-clear-sel" class="border border-gray-300 rounded-md px-2 py-1 text-sm"><option value="30">1 month</option><option value="90">3 months</option><option value="365" selected>1 year</option></select>
                 <button type="button" onclick="journeysClearOlder(document.getElementById('journeys-clear-sel').value)" class="px-2 py-1 rounded-md border border-red-600 text-red-700 text-xs font-bold">Clear</button>
-            </div>` : `<p class="text-sm text-gray-600">No journeys yet. Open Trekta with your location on when you set off, or import your Google Timeline.</p>`}
+            </div>` : `<p class="text-sm text-gray-600">No journeys yet. Open Trekta with your location on when you set off.</p>`}
         </div>` : ''}
     </div>`;
 }
@@ -4568,8 +4560,6 @@ TOURS.routes = { title: 'Routes & Journeys', mins: 3, icon: 'fa-route', steps: [
       text: "Journeys are recorded by themselves whenever you travel with Trekta open: walks, runs, bike rides, car and train trips, and flights. Each kind has its own colour." },
     { page: 'Home', target: () => { const s = [...document.querySelectorAll('summary')].find(x => /Journey settings/.test(x.textContent)); return s ? s.parentElement : null; },
       text: "In Journey settings, choose how long each kind of journey is kept, and whether the pocket lock comes on during journeys." },
-    { page: 'Home', target: () => { const i = document.querySelector('input[onchange="journeysImportFile(this)"]'); return i ? i.closest('.rounded-lg') : null; },
-      text: "Import Google Timeline brings in your past trips from Google. Each journey can be shown on the map, have its type changed, be pinned to keep it for ever, or be added to your open map as a route." },
     { page: 'Home', target: () => tourVisible('nav .nav-btn[data-page="Compass"]'),
       text: "That's routes and journeys. Happy travels!" }
 ] };
@@ -4772,9 +4762,7 @@ TOURS.journeys = { title: 'Journeys', mins: 3, icon: 'fa-route', steps: [
     { page: 'Home', target: () => document.querySelector('[onclick="journeyToggleKeep(\'__tj1\')"]'),
       text: "Tap the pin to keep a journey for ever. Journeys you don't pin are tidied away after a while, so the list doesn't grow too long." },
     { page: 'Home', target: () => { const s = [...document.querySelectorAll('summary')].find(x => /Journey settings/.test(x.textContent)); if (s && s.parentElement) s.parentElement.open = true; return s ? s.parentElement : null; },
-      text: "Journey settings let you switch automatic journeys on or off, and choose how long each kind is kept: for example walks for a month, and flights for ever." },
-    { page: 'Home', target: () => { const i = document.querySelector('input[onchange="journeysImportFile(this)"]'); return i ? i.closest('.rounded-lg') : null; },
-      text: "Import Google Timeline brings in your past trips from Google's location history, so years of journeys can appear here too. That's journeys." }
+      text: "Journey settings let you switch automatic journeys on or off, and choose how long each kind is kept: for example walks for a month, and flights for ever. That's journeys." }
 ] };
 TOURS.routes = { title: 'Routes', mins: 3, icon: 'fa-draw-polygon', steps: [
     { text: "A route is a path you choose to save yourself, such as a walk you want to keep with a map, or a path to follow again. Unlike journeys, you start and stop routes yourself." },
