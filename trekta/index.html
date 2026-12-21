@@ -465,7 +465,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.982
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.983
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1626,7 +1626,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '1.976';         // change whenever you publish (also the header)
+const APP_VERSION = '1.983';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-21';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -2831,9 +2831,9 @@ function renderFsControls() {
         </div>
         ${qlPanelOpen === 'fs-' ? `<div class="ql-sheet-wrap" style="z-index:60;">${qlPanelHtml('fs-')}</div>` : ''}
         <div style="position:fixed;left:8px;right:8px;bottom:calc(66px + env(safe-area-inset-bottom));z-index:47;${(qlPanelOpen === 'fs-' || designing) ? 'display:none;' : ''}" class="flex gap-2">
-            <button type="button" onclick="openQlPanel('fs-')" class="fs-ctl flex-1 h-12 rounded-xl font-extrabold text-sm"><i class="fas fa-map-pin mr-1"></i> QUICK LOG A PLACE HERE</button>
-            ${rec ? `<button type="button" onclick="handleStopRouteClick();setTimeout(renderFsControls,300)" class="fs-ctl h-12 px-4 rounded-xl font-extrabold text-sm" style="color:#b91c1c;"><i class="fas fa-stop mr-1"></i> STOP RECORDING</button>
-                     <button type="button" onclick="pocketLock(true, true)" title="Pocket lock" class="pocket-btn h-12 px-3 rounded-xl font-extrabold text-sm text-white" style="background:#111827;">${POCKET_ICO}</button>` : ''}
+            <button type="button" onclick="openQlPanel('fs-')" class="fs-ctl flex-1 min-w-0 h-12 px-2 rounded-xl font-extrabold text-sm"><i class="fas fa-map-pin mr-1"></i> QUICK LOG A PLACE</button>
+            ${rec ? `<button type="button" onclick="handleStopRouteClick();setTimeout(renderFsControls,300)" class="fs-ctl h-12 px-3 rounded-xl font-extrabold text-sm flex-none" style="color:#b91c1c;"><i class="fas fa-stop mr-1"></i> STOP</button>` : ''}
+            <button type="button" id="fs-pocket-lock-btn" onclick="pocketLock(true, true)" title="Turn on pocket lock" aria-label="Turn on pocket lock" class="pocket-btn h-12 px-3 rounded-xl font-extrabold text-sm text-white flex-none" style="background:#111827;">${POCKET_ICO}&nbsp; Pocket lock</button>
         </div>`;
     try { syncPlannedRouteDesignToolbar(); } catch (e) {}
 }
@@ -5249,12 +5249,12 @@ TOURS.routes = { title: 'Routes', mins: 3, icon: 'fa-draw-polygon', steps: [
 ] };
 TOURS.pocket = { title: 'Pocket lock', mins: 2, icon: 'fa-lock', steps: [
     { text: "Pocket lock stops your phone pressing buttons by itself in a pocket or bag, while Trekta keeps saving your route or journey. It also keeps the screen awake, so the phone can't pause Trekta." },
-    { page: 'Compass', setup: () => { mapRoutingExpanded = true; }, target: () => { const b = document.querySelector('div[onclick="toggleMapRouting()"]'); return b ? b.parentElement : null; },
-      text: "While a route is being saved, a Pocket lock button appears under Stop recording. Tap it before you put the phone away." },
+    { page: 'Compass', target: () => document.getElementById('map-pocket-lock-btn'),
+      text: "The black Pocket lock button is on the Map tab, under Record a route, and in full screen too. Tap it before you put the phone away." },
     { page: 'Compass', setup: () => { try { pocketLock(true); } catch (e) {} }, target: () => document.getElementById('pocket-lock-info'),
       text: "The screen shows a live map with the journey being drawn, and ignores every touch. It shows the time, how long you've been going, and the distance, so you can check without unlocking." },
     { page: 'Compass', target: () => document.getElementById('pocket-unlock'),
-      text: "To unlock, hold your finger on the padlock for five seconds, until the green ring is complete. A brush from a pocket can't do that, so it only unlocks when you really want it unlocked.", say: "To unlock, hold your finger on the padlock for five seconds, until the green ring is complete. A brush from a pocket can't do that, so it only unlocks when you really want it unlocked." },
+      text: "To unlock, hold your finger on the padlock for three seconds, until the green ring is complete. A brush from a pocket can't do that, so it only unlocks when you really want it unlocked.", say: "To unlock, hold your finger on the padlock for three seconds, until the green ring is complete. A brush from a pocket can't do that, so it only unlocks when you really want it unlocked." },
     { page: 'Settings', setup: () => { try { pocketLock(false); } catch (e) {} }, target: () => TOUR_H('h3', /Pocket lock/),
       text: "In Settings you can have the pocket lock come on by itself, after thirty seconds without a touch. First a countdown appears for ten seconds, with Not now and Not this route buttons, in case you're still looking at the screen." },
     { page: 'Settings', target: () => { const c = document.querySelector('input[onchange="setPocketBuzzOn(this.checked)"]'); return c ? c.closest('label') : null; },
@@ -5740,7 +5740,7 @@ function renderHelpPage() {
           <div>While recording, use <strong>Change Route Type</strong> to switch type mid-walk — the current route saves and a new one starts instantly.</div>
           <div>Tap <strong>Stop recording</strong> to finish.</div>
           <div>Journeys are recorded automatically while you travel with Trekta open and no route is recording. If you refresh Trekta while a journey is recording and you are still moving, the same journey carries on. Starting a route finishes the journey first, so the two never merge. To end a journey yourself, tap <strong>Finish journey now</strong> in the Journeys card or in Record a route, or hold the Finish journey button on the pocket lock for 3 seconds. Otherwise it ends by itself after about 5 minutes without moving.</div>
-          <div><i class="fas fa-lock"></i> <strong>Pocket lock</strong> (under Stop recording, and beside STOP RECORDING in full screen) shows a live map with the route or journey being drawn, and makes the screen ignore every touch while recording continues — handy in a pocket, on a lanyard or on a bike mount. It shows the time, the route's time and distance. To unlock, <strong>hold the padlock for 3 seconds</strong>, touching nothing else (any other touch starts the count again). While a journey is recording there is also a <strong>Finish journey</strong> button: hold it for 3 seconds to finish and save the journey and unlock the screen. In Settings you can make it lock itself after 30 seconds without a touch.</div>
+          <div><i class="fas fa-lock"></i> <strong>Pocket lock</strong> (the black button on the Map tab under Record a route, and in full screen) shows a live map with the route or journey being drawn, and makes the screen ignore every touch while recording continues — handy in a pocket, on a lanyard or on a bike mount. It shows the time, the route's time and distance. To unlock, <strong>hold the padlock for 3 seconds</strong>, touching nothing else (any other touch starts the count again). While a journey is recording there is also a <strong>Finish journey</strong> button: hold it for 3 seconds to finish and save the journey and unlock the screen. In Settings you can make it lock itself after 30 seconds without a touch.</div>
           <div class="text-xs text-gray-500 mt-1">If the phone screen locks during recording, the route is automatically split at the gap point to avoid a straight line across the map.</div>
         </div>
 
@@ -20176,6 +20176,12 @@ ${(() => {
     `;
 })()}
 
+            <button type="button" id="map-pocket-lock-btn" onclick="pocketLock(true, true)"
+                    title="Turn on pocket lock" aria-label="Turn on pocket lock"
+                    class="pocket-btn w-full mb-3 py-3 rounded-xl font-extrabold text-white shadow bg-gray-900 hover:bg-black">
+                ${POCKET_ICO}&nbsp; Pocket lock
+            </button>
+
             <!-- Map -->
             <div class="bg-white rounded-xl shadow-sm border border-gray-200 mb-3 overflow-hidden">
                 <div class="px-4 py-3 ${mapCanvasExpanded ? 'border-b border-gray-100' : ''} flex items-center justify-between cursor-pointer select-none"
@@ -20457,7 +20463,7 @@ return `
             <!-- Pocket lock -->
 <div class="bg-white p-4 rounded-xl shadow-lg mb-6 border-l-4 border-gray-800">
   <h3 class="text-lg font-semibold text-gray-700 mb-2"><i class="fas fa-lock mr-1"></i> Pocket lock</h3>
-  <p class="text-sm text-gray-600 mb-3">While recording a route, <strong>Pocket lock</strong> (under Stop recording) shows a live map with the route or journey being drawn, and makes the screen ignore every touch, so a phone in a pocket, on a lanyard or on a bike mount can't press anything. The route keeps recording and the screen shows the time, date, distance, how long it has been recording and the journey map. While a journey is recording, the big Photo button still works: the photo becomes a Place on the journey map. To unlock, hold the padlock for 3 seconds, touching nothing else. While a journey is recording, hold <strong>Finish journey</strong> for 3 seconds to finish and save the journey and unlock the screen.</p>
+  <p class="text-sm text-gray-600 mb-3">The black <strong>Pocket lock</strong> button on the Map tab, under Record a route (and in full screen), shows a live map with the route or journey being drawn, and makes the screen ignore every touch, so a phone in a pocket, on a lanyard or on a bike mount can't press anything. The route keeps recording and the screen shows the time, date, distance, how long it has been recording and the journey map. While a journey is recording, the big Photo button still works: the photo becomes a Place on the journey map. To unlock, hold the padlock for 3 seconds, touching nothing else. While a journey is recording, hold <strong>Finish journey</strong> for 3 seconds to finish and save the journey and unlock the screen.</p>
   <label class="flex items-start gap-3 cursor-pointer">
     <input type="checkbox" class="mt-1 h-5 w-5" ${isPocketAutoLockEnabled() ? 'checked' : ''} onchange="setPocketAutoLockEnabled(this.checked)">
     <span><span class="font-semibold text-gray-800">Lock automatically after 30 seconds without a touch</span>
