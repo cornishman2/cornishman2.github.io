@@ -491,7 +491,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.992
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.993
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1358,7 +1358,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '1.992';         // change whenever you publish (also the header)
+const APP_VERSION = '1.993';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-21';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -5503,8 +5503,8 @@ TOURS.backup = { title: 'Keeping your photos safe', mins: 2, icon: 'fa-folder-op
       text: "If there's already a Trekta folder, tap it. If not, tap Create new folder, type Trekta, and tap OK. Then tap Use this folder, and Allow. Trekta makes its Photos, Zips, JSON, Galleries and Log folders inside." },
     { page: 'Settings', target: () => document.querySelector('[onclick^="currentPage=\'SavedFiles\'"]') || document.querySelector('[onclick="bkChooseFolder()"]'),
       text: "Saved files lists everything in the Trekta folder. Tap a file to open it, or the share button to send it by email or WhatsApp." },
-    { page: 'Home', target: () => document.querySelector('[onclick*="bkAllow()"]') || document.querySelector('h2'),
-      text: "Next time you open Trekta, the phone may ask again. The open map's card then shows an amber box with an Allow button: one tap, and the copying carries on." },
+    { page: 'Settings', target: () => { const h = [...document.querySelectorAll('h3')].find(e => e.textContent.trim() === 'Backup folder'); return h ? h.closest('.rounded-xl') : null; },
+      text: "Your phone may ask again after Trekta has been closed. Trekta cannot allow this for you, so it asks only when it needs to copy a photo or save a backup. Tap Allow when the phone asks." },
     { page: 'Home', target: () => document.querySelector('h2'),
       text: "If photos ever go missing, open the map: a red Repair photos button puts them back from the copies. Deleted photos only come back if you tick the box. That's the tour." }
 ] };
@@ -8631,6 +8631,7 @@ const BK_SUBS = ['Photos', 'Zips', 'JSON', 'Galleries', 'Log'];
 let bkDir = null;              // the Trekta folder (a FileSystemDirectoryHandle)
 let bkState = 'unknown';       // 'unsupported' | 'none' | 'prompt' | 'ok'
 let bkBusy = false, bkPending = 0, bkCopiesBytes = null, bkCopiesCount = null, bkLastError = '';
+let bkAsking = null, bkAskedThisSession = false, bkAllowArmed = false; // V1.993: ask quietly, only when saving/copying needs it
 function bkSupported() { return typeof window.showDirectoryPicker === 'function'; }
 function bkCopiedSet() { try { return new Set(JSON.parse(localStorage.getItem('trekta_bk_copied') || '[]').map(String)); } catch (e) { return new Set(); } }
 function bkSaveCopiedSet(set) { try { localStorage.setItem('trekta_bk_copied', JSON.stringify([...set])); } catch (e) {} }
@@ -8657,16 +8658,57 @@ async function bkChooseFolder() {
         // the test the plan asked for: a small file written, read back and checked
         const ok = await bkWriteVerified('Log', 'folder-test.txt', new Blob(['Trekta can save here. ' + new Date().toISOString()], { type: 'text/plain' }));
         await bkLog('Test', 'Log', 'folder-test.txt', '', ok.size, ok.ok ? 'verified' : 'FAILED');
-        showMessage(ok.ok ? 'Backup folder ready: Trekta/Photos, Zips, JSON, Galleries and Log made, and a test file saved and checked.' : 'The folder was made, but the test file did not save properly.', ok.ok ? 'success' : 'error');
+        showMessage(ok.ok ? 'Backup folder ready.' : 'The folder was made, but Trekta could not save in it.', ok.ok ? 'success' : 'error');
         bkCopyPending();
     } catch (e) { if (e && e.name !== 'AbortError') showMessage('Could not use that folder: ' + (e.message || e.name), 'error'); }
     render();
 }
-/** After a restart Android may want the folder allowed again: one tap. */
+/** V1.993: the phone will not let Trekta allow the folder by itself. Ask at the moment
+ * a photo copy, backup, export, Repair or Saved files actually needs the folder. */
+async function bkEnsureAllowed() {
+    if (bkState === 'ok' && bkDir) return true;
+    if (bkAsking) return bkAsking;
+    bkAsking = (async () => {
+        // If the folder is already known, ask straight away while the tap still counts.
+        if (!bkDir || bkState === 'unknown') await bkRefreshState();
+        if (bkState === 'ok') return true;
+        if (bkState !== 'prompt' || !bkDir) return false;
+        bkAskedThisSession = true;
+        try { bkState = (await bkDir.requestPermission({ mode: 'readwrite' })) === 'granted' ? 'ok' : 'prompt'; }
+        catch (e) { bkState = 'prompt'; }
+        if (bkState === 'ok') { try { lgFlush(); } catch (e) {} return true; }
+        return false;
+    })();
+    try { return await bkAsking; } finally { bkAsking = null; }
+}
+/** Waiting photos from an earlier session: use the next ordinary tap to ask once.
+ * No banner on My Maps or the map card. */
+function bkArmAllowOnNextTap() {
+    if (bkAllowArmed || bkAskedThisSession || bkState !== 'prompt' || !bkPending) return;
+    bkAllowArmed = true;
+    const ask = e => {
+        const t = e && e.target;
+        if (t && t.closest && t.closest('input[type=file]')) return; // do not fight the camera/file picker
+        document.removeEventListener('click', ask, true);
+        document.removeEventListener('keydown', ask, true);
+        bkAllowArmed = false;
+        bkEnsureAllowed().then(ok => { if (ok) bkCopyPending(); });
+    };
+    document.addEventListener('click', ask, true);
+    document.addEventListener('keydown', ask, true);
+}
+/** Explicit Allow button, kept in Settings and Saved files where it belongs. */
 async function bkAllow() {
-    if (!bkDir) return bkChooseFolder();
-    try { const p = await bkDir.requestPermission({ mode: 'readwrite' }); bkState = p === 'granted' ? 'ok' : 'prompt'; } catch (e) { bkState = 'prompt'; }
-    if (bkState === 'ok') { showMessage('Backup folder allowed. Copying any waiting photos now.', 'success'); bkCopyPending(); }
+    if (bkState === 'unknown') await bkRefreshState();
+    if (!bkDir && bkState !== 'prompt') return bkChooseFolder();
+    const ok = await bkEnsureAllowed();
+    if (ok) {
+        showMessage('Backup folder allowed.', 'success');
+        if (currentPage === 'SavedFiles') bkFiles = null;
+        bkCopyPending();
+    } else if (bkState === 'prompt') {
+        showMessage('Not allowed. Trekta will ask again when it needs to save a backup.', 'error');
+    }
     render();
 }
 /** Write a file, then read it back and check its size. A copy that silently failed is a loss postponed. */
@@ -8971,15 +9013,22 @@ function bkCountPending() {
     return bkPending;
 }
 /** Copy every photo not yet copied: verified, logged, remembered. Runs after photos are taken, at start, and on return. */
-async function bkCopyPending() {
+async function bkCopyPending(opts = {}) {
     try { lgFlush(); } catch (e) {}
     if (bkBusy) return;
     try { await bkTrackRemovals(); } catch (e) { console.warn(e); }
     bkCountPending();
     const was = bkState; try { await bkRefreshState(); } catch (e) {}
     if (was === 'unknown' && bkState !== 'ok') bkLog('Backup folder', '', '', '', '', bkState === 'prompt' ? 'needs allowing' : bkState === 'none' ? 'not set up' : bkState);
-    if (!bkPending) { try { if (currentPage === 'Home' || currentPage === 'Settings') bkSoftRender(); } catch (e) {} return; }
-    if ((await bkRefreshState()) !== 'ok') { try { if (currentPage === 'Home' || currentPage === 'Settings') bkSoftRender(); } catch (e) {} return; }
+    if (!bkPending) { try { if (currentPage === 'Settings') bkSoftRender(); } catch (e) {} return; }
+    if ((await bkRefreshState()) !== 'ok') {
+        if (bkState === 'prompt') {
+            if (opts.ask && !bkAskedThisSession && await bkEnsureAllowed()) return bkCopyPending();
+            bkArmAllowOnNextTap();
+        }
+        try { if (currentPage === 'Settings') bkSoftRender(); } catch (e) {}
+        return;
+    }
     bkBusy = true; bkLastError = '';
     const owners = bkPhotoOwners(), done = bkCopiedSet();
     for (const [id, o] of owners) {
@@ -8997,12 +9046,12 @@ async function bkCopyPending() {
         } catch (e) { bkLastError = (e && (e.message || e.name)) || 'copy failed'; if (e && /NotAllowed|Security/.test(e.name)) { bkState = 'prompt'; break; } }
     }
     bkBusy = false; bkCountPending(); bkCopiesBytes = null;
-    try { if (currentPage === 'Home' || currentPage === 'Settings') bkSoftRender(); } catch (e) {}
+    try { if (currentPage === 'Settings') bkSoftRender(); } catch (e) {}
 }
 let bkCopyTimer = 0;
-function bkCopySoon() { clearTimeout(bkCopyTimer); bkCopyTimer = setTimeout(bkCopyPending, 2500); }
-setTimeout(bkCopyPending, 3000);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') bkCopySoon(); });
+function bkCopySoon() { clearTimeout(bkCopyTimer); bkCopyTimer = setTimeout(() => bkCopyPending({ ask: true }), 800); }
+setTimeout(() => bkCopyPending(), 3000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') bkCopyPending(); });
 // ---- V3.20: REMOVED PHOTOS. Every photo a dig, stake or find has ever had stays on record: what it has now, and what you removed. ----
 function bkOwnerKey(kind, o, d) { return kind === 'find' ? 'f:' + o.id : kind === 'stake' ? 't:' + (d && d.id) + ':' + o.id : 'd:' + o.id; }
 function bkIdsOf(refsList) { const s = new Set(); refsList.forEach(r => { try { collectIndexedDbPhotoIdsFromRefs(r).forEach(id => s.add(String(id))); } catch (e) {} }); return s; }
@@ -9054,8 +9103,8 @@ async function bkPutBlobWithId(id, blob) {
 let bkRepairing = false;
 async function bkRepairDig(digId, alsoDeleted) {
     if (bkRepairing) return;
-    if ((await bkRefreshState()) === 'prompt' && bkDir) { try { bkState = (await bkDir.requestPermission({ mode: 'readwrite' })) === 'granted' ? 'ok' : 'prompt'; } catch (e) {} if (bkState === 'ok') bkLog('Backup folder', '', '', '', '', 'allowed from Repair'); }
-    if (bkState !== 'ok') { bkLog('Repair', '', '', '', '', 'stopped: backup folder ' + (bkState === 'prompt' ? 'not allowed' : 'not set up')); showMessage(bkState === 'prompt' ? 'Repair needs the backup folder allowed. Tap Allow when the phone asks.' : 'Choose the backup folder first (Settings → Backup folder).', 'error'); return; }
+    if (await bkEnsureAllowed()) bkLog('Backup folder', '', '', '', '', 'allowed for Repair');
+    if (bkState !== 'ok') { bkLog('Repair', '', '', '', '', 'stopped: backup folder ' + (bkState === 'prompt' ? 'not allowed' : 'not set up')); showMessage(bkState === 'prompt' ? 'Repair needs the backup folder. Tap Allow when the phone asks, then try Repair again.' : 'Set up the backup folder in More → Settings first.', 'error'); return; }
     bkRepairing = true; render();
     const dig = (maps || []).find(s => String(s.id) === String(digId));
     let restored = 0, back = 0, notFound = 0;
@@ -9092,7 +9141,7 @@ async function bkRepairDig(digId, alsoDeleted) {
 }
 // ---- V3.20: backups (ZIP), the dig as JSON, and a photo gallery, saved into their folders ----
 async function bkSaveBackupSet(digName, zipBlob, zipName, payload, live) {
-    if ((await bkRefreshState()) !== 'ok') return false;
+    if (!(await bkEnsureAllowed())) return false;
     const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ').replace(':', '.');
     const base = `${stamp} ${bkSafe(digName)}`;
     const z = await bkWriteVerified('Zips', base + '.zip', zipBlob);
@@ -9131,64 +9180,23 @@ async function bkMeasure() {
     if (currentPage === 'Settings') render();
 }
 function bkMB(b) { return b == null ? '…' : b < 1048576 ? Math.max(1, Math.round(b / 1024)) + ' KB' : (b / 1048576).toFixed(1) + ' MB'; }
-/** The warning on the My Maps page: photos not copied yet, and why. */
-/** V3.24: the backup folder's state inside the open dig's tile, so a lost permission can't go unnoticed. */
-function bkTileHtml() {
-    try { bkCountPending(); } catch (e) {}
-    const n = bkPending, ph = n === 1 ? '1 photo' : n + ' photos';
-    const box = (col, icon, title, text, btn) => `<div onclick="event.stopPropagation()" class="mt-3 p-3 rounded-xl border-2 border-${col}-500 bg-${col}-50">
-        <p class="font-bold text-${col}-800 text-sm mb-1"><i class="fas ${icon} mr-1"></i>${title}</p>
-        <p class="text-sm text-gray-800 mb-2">${text}</p>${btn}</div>`;
-    if (bkState === 'prompt') return box('amber', 'fa-hand-pointer', 'Backup folder needs allowing' + (n ? ` - ${ph} not yet copied` : ''), 'The phone asks again after Trekta has been closed. Until you allow it, new photos are not copied and the log is not saved to Downloads.',
-        `<button type="button" onclick="event.stopPropagation();bkAllow()" class="w-full py-3 rounded-xl bg-amber-600 text-white font-bold shadow"><i class="fas fa-check mr-1"></i>Allow Downloads/Trekta</button>`);
-    if (bkState === 'none' && n) return box('amber', 'fa-folder-plus', `${ph} only inside Trekta`, 'Choose a backup folder so every photo is copied to Downloads/Trekta, where the phone can’t delete it.',
-        `<button type="button" onclick="event.stopPropagation();bkChooseFolder()" class="w-full py-3 rounded-xl bg-amber-600 text-white font-bold shadow"><i class="fas fa-folder-open mr-1"></i>Choose backup folder</button>`);
-    if (bkState === 'ok' && bkLastError && n) return box('red', 'fa-exclamation-triangle', `${ph} not copied yet`, escapeHtml(bkLastError),
-        `<button type="button" onclick="event.stopPropagation();bkCopyPending()" class="w-full py-3 rounded-xl bg-red-600 text-white font-bold shadow"><i class="fas fa-redo mr-1"></i>Try again</button>`);
-    if (bkState === 'ok') return `<p class="mt-3 text-xs font-bold text-green-700"><i class="fas fa-check-circle mr-1"></i>Photos copied to Downloads/Trekta${n ? ` (${ph} copying now)` : ''}</p>`;
-    return '';
-}
-function bkBannerHtml() {
-    try { bkCountPending(); } catch (e) {}
-    if (!bkPending || bkState === 'unsupported' || bkState === 'unknown') return '';
-    const n = bkPending, ph = n === 1 ? '1 photo is' : n + ' photos are';
-    if (bkState === 'none') return `
-        <div class="mb-4 p-3 rounded-xl border-2 border-amber-500 bg-amber-50">
-            <p class="font-bold text-amber-800 mb-1"><i class="fas fa-folder-plus mr-1"></i>${ph} only inside Trekta</p>
-            <p class="text-sm text-gray-800 mb-2">Choose a backup folder and Trekta will keep a copy of every photo in Downloads/Trekta, where the phone's browser can't delete it.</p>
-            <button type="button" onclick="bkChooseFolder()" class="w-full py-3 rounded-xl bg-amber-600 text-white font-bold shadow"><i class="fas fa-folder-open mr-1"></i>Choose backup folder</button>
-        </div>`;
-    if (bkState === 'prompt') return `
-        <div class="mb-4 p-3 rounded-xl border-2 border-amber-500 bg-amber-50">
-            <p class="font-bold text-amber-800 mb-1"><i class="fas fa-hand-pointer mr-1"></i>${ph} waiting to be copied</p>
-            <p class="text-sm text-gray-800 mb-2">The phone wants you to allow the backup folder again (it asks after a restart).</p>
-            <button type="button" onclick="bkAllow()" class="w-full py-3 rounded-xl bg-amber-600 text-white font-bold shadow"><i class="fas fa-check mr-1"></i>Allow Downloads/Trekta</button>
-        </div>`;
-    if (bkLastError) return `
-        <div class="mb-4 p-3 rounded-xl border-2 border-red-600 bg-red-50">
-            <p class="font-bold text-red-700 mb-1"><i class="fas fa-exclamation-triangle mr-1"></i>${ph} not copied yet</p>
-            <p class="text-sm text-gray-800 mb-2">${escapeHtml(bkLastError)}</p>
-            <button type="button" onclick="bkCopyPending()" class="w-full py-3 rounded-xl bg-red-600 text-white font-bold shadow"><i class="fas fa-redo mr-1"></i>Try again</button>
-        </div>`;
-    return '';
-}
 /** Settings: the backup folder card. */
 function bkSettingsHtml() {
     if (bkState === 'ok' && bkCopiesBytes == null) setTimeout(bkMeasure, 50);
-    const status = { unsupported: ['Not available on this phone’s browser', '#6b7280'], none: ['Not chosen yet', '#b45309'], prompt: ['Needs allowing again', '#b45309'], ok: ['Downloads/Trekta ✓', '#15803d'], unknown: ['Checking…', '#6b7280'] }[bkState];
+    const status = { unsupported: ['Not available on this phone’s browser', '#6b7280'], none: ['Not set up', '#b45309'], prompt: ['Phone needs your OK', '#b45309'], ok: ['Downloads/Trekta ✓', '#15803d'], unknown: ['Checking…', '#6b7280'] }[bkState];
     return `
     <div class="bg-white p-4 rounded-xl shadow-lg mb-6 border-l-4 border-emerald-600">
         <h3 class="text-lg font-bold text-emerald-700 mb-1">Backup folder</h3>
-        <p class="text-sm text-gray-700 mb-3">A copy of every photo is kept in <strong>Downloads/Trekta/Photos</strong>, outside the browser, so it survives even if the phone clears Trekta's storage. Deleting a photo in Trekta never deletes its copy.</p>
+        <p class="text-sm text-gray-700 mb-3">Trekta keeps a copy of every photo in <strong>Downloads/Trekta</strong>. Your phone may ask you to allow this again after Trekta has been closed. Trekta cannot allow it for you, so it asks only when it needs to copy a photo or save a backup. Tap <strong>Allow</strong> when the phone asks.</p>
         <div class="grid grid-cols-2 gap-2 mb-3 text-center">
             <div class="p-2 rounded-lg bg-gray-50 border border-gray-200"><div class="text-xs uppercase text-gray-500">Folder</div><div class="text-sm font-bold" style="color:${status[1]}">${status[0]}</div></div>
             <div class="p-2 rounded-lg bg-gray-50 border border-gray-200"><div class="text-xs uppercase text-gray-500">Waiting to copy</div><div class="text-sm font-bold ${bkPending ? 'text-amber-700' : 'text-green-700'}">${bkPending ? bkPending + ' photo' + (bkPending === 1 ? '' : 's') : 'None ✓'}</div></div>
             <div class="p-2 rounded-lg bg-gray-50 border border-gray-200 col-span-2"><div class="text-xs uppercase text-gray-500">The copies use</div><div class="text-sm font-bold">${bkState === 'ok' ? `${bkCopiesCount == null ? '…' : bkCopiesCount} photo${bkCopiesCount === 1 ? '' : 's'} · ${bkMB(bkCopiesBytes)}` : '—'}</div></div>
         </div>
         ${bkState === 'unsupported' ? '' : bkState === 'prompt'
-            ? `<button type="button" onclick="bkAllow()" class="w-full py-3 rounded-xl bg-amber-600 text-white font-bold shadow mb-2"><i class="fas fa-check mr-1"></i>Allow Downloads/Trekta</button>`
+            ? `<button type="button" onclick="bkAllow()" class="w-full py-3 rounded-xl bg-amber-600 text-white font-bold shadow mb-2"><i class="fas fa-check mr-1"></i>Allow backup folder</button>`
             : `<button type="button" onclick="bkChooseFolder()" class="w-full py-3 rounded-xl ${bkState === 'ok' ? 'bg-gray-200 text-gray-800' : 'bg-emerald-600 text-white'} font-bold shadow mb-2"><i class="fas fa-folder-open mr-1"></i>${bkState === 'ok' ? 'Choose a different folder' : 'Choose backup folder'}</button>`}
-        ${bkState === 'ok' ? `<button type="button" onclick="currentPage='SavedFiles';render();" class="w-full py-3 rounded-xl bg-emerald-600 text-white font-bold shadow"><i class="fas fa-list mr-1"></i>Saved files</button>` : ''}
+        ${bkState === 'ok' || bkState === 'prompt' ? `<button type="button" onclick="currentPage='SavedFiles';render();" class="w-full py-3 rounded-xl bg-emerald-600 text-white font-bold shadow"><i class="fas fa-list mr-1"></i>Saved files</button>` : ''}
         <button type="button" onclick="lgShareLog()" class="w-full py-3 rounded-xl bg-slate-600 text-white font-bold shadow"><i class="fas fa-paper-plane mr-1"></i>Send log to Trekta support</button>
         <p class="text-xs text-gray-500">The log records every change to maps, places, routes and photos, plus exports, backups and errors. If something goes wrong, sending it helps find out why. Send it to <strong>support.trekta@gmail.com</strong>: tap the button, choose your email app, and put that address in To. It stays on your phone unless you send it.</p>
         <div class="text-sm text-gray-700 mt-3 p-3 rounded-lg bg-emerald-50 border border-emerald-200">
@@ -9199,7 +9207,7 @@ function bkSettingsHtml() {
                 <li>If there's already a <strong>Trekta</strong> folder, tap it. If not, tap <strong>Create new folder</strong>, type <strong>Trekta</strong>, and tap OK.</li>
                 <li>Inside Trekta, tap <strong>Use this folder</strong>, then <strong>Allow</strong>.</li>
             </ol>
-            <p class="mt-2">Trekta then makes Photos, Zips, JSON, Galleries and Log inside it. The phone may ask you to <strong>Allow</strong> again the next time you open Trekta; that's one tap on the Digs page.</p>
+            <p class="mt-2">Trekta then makes Photos, Zips, JSON, Galleries and Log inside it.</p>
         </div>
     </div>`;
 }
@@ -9219,7 +9227,7 @@ async function bkShareFile(i) {
     else showMessage('Sharing files isn’t available here.', 'error');
 }
 function renderSavedFilesPage() {
-    if (bkState !== 'ok') { setTimeout(async () => { await bkRefreshState(); render(); }, 0); }
+    if (bkState === 'unknown') { setTimeout(async () => { await bkRefreshState(); render(); }, 0); }
     else if (!bkFiles && !bkFilesLoading) setTimeout(bkLoadFiles, 0);
     const icon = { Photos: 'fa-image', Zips: 'fa-file-archive', JSON: 'fa-file-code', Galleries: 'fa-images', Log: 'fa-list' };
     const rows = (bkFiles || []).map((x, i) => `
@@ -9235,7 +9243,7 @@ function renderSavedFilesPage() {
         <h2 class="text-3xl font-bold text-primary mb-1">Saved files</h2>
         <p class="text-sm text-gray-600 mb-3">Everything in Downloads/Trekta, newest first. Tap a file to open it, or <i class="fas fa-share-alt"></i> to send it by email, WhatsApp and so on.</p>
         <button type="button" onclick="bkFiles=null;render();" class="w-full py-2 mb-3 rounded-lg bg-gray-200 font-bold text-sm"><i class="fas fa-sync mr-1"></i>Refresh</button>
-        <div class="bg-white rounded-xl shadow border border-gray-200">${bkState !== 'ok' ? '<p class="p-4 text-sm text-gray-500">Allow the backup folder in Settings first.</p>' : bkFiles === null ? '<p class="p-4 text-sm text-gray-500">Reading the folder…</p>' : rows || '<p class="p-4 text-sm text-gray-500">No files yet.</p>'}</div>
+        <div class="bg-white rounded-xl shadow border border-gray-200">${bkState === 'prompt' ? '<div class="p-4"><p class="text-sm text-gray-700 mb-3">Your phone needs your OK before Trekta can read the backup folder.</p><button type="button" onclick="bkAllow()" class="w-full py-3 rounded-xl bg-amber-600 text-white font-bold shadow">Allow backup folder</button></div>' : bkState !== 'ok' ? '<p class="p-4 text-sm text-gray-500">Set up the backup folder in More → Settings first.</p>' : bkFiles === null ? '<p class="p-4 text-sm text-gray-500">Reading the folder…</p>' : rows || '<p class="p-4 text-sm text-gray-500">No files yet.</p>'}</div>
     </div>`;
 }
 
@@ -16155,7 +16163,6 @@ function renderHomePage() {
 
     <h2 class="text-3xl font-bold text-primary mb-2">My Maps</h2>
     ${photoSafetyBannerHtml()}
-    ${bkBannerHtml()}
     ${tourWelcomeHtml()}
 
     <!-- Open Map (rendered like any other card, just highlighted) -->
@@ -16527,7 +16534,6 @@ function renderMapCard(map, isOpen = false) {
                     <i class="fas fa-folder-open mr-2"></i> Open this map
                 </button>
                 <p class="mt-1 text-xs text-gray-500 text-center">The open map is the one the Map and Places tabs show, and where new places are saved.</p>` : ''}
-                ${map.status === 'Open' ? bkTileHtml() : ''}
                 ${mapRepairHtml(map)}
 
                 <div class="mt-3 overflow-x-auto">
@@ -22253,6 +22259,7 @@ async function actuallyShareMapAsZip() {
 }
 
 async function actuallyExportOpenMap(opts = {}) {
+    if (!opts.returnBlob) { try { await bkEnsureAllowed(); } catch (e) {} } // V1.993: ask while the export tap still counts
     const openMap = maps.find(s => s.status === 'Open');
     if (!openMap) {
         showMessage('No open map to export.', 'error');
