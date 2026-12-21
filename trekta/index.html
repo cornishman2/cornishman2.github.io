@@ -504,7 +504,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.015
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.016
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1352,7 +1352,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.015';         // change whenever you publish (also the header)
+const APP_VERSION = '2.016';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-21';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -3031,7 +3031,7 @@ function offlineSheetHtml() {
 // =====================================================================
 const JOURNEY_STORE = location.origin + '/__trekta/journeys.json';
 const JOURNEY_LIVE = location.origin + '/__trekta/journey-live.json';
-let journeys = [];                  // {id,name,start,end,km,mode,src,pts:[[t,lat,lon],...],straight,from,to,added,kept,folder,trip,part,parts}  folder = same folders as maps ('' = loose)
+let journeys = [];                  // {id,name,start,end,km,mode,src,pts:[[t,lat,lon,alt?],...]   // V2.016: alt (metres) only when GPS gave it; older points have 3 items,straight,from,to,added,kept,folder,trip,part,parts}  folder = same folders as maps ('' = loose)
 let journeysLoaded = false;
 let showJourneys = (function () { try { return localStorage.getItem('trekta_show_journeys') !== '0'; } catch (e) { return true; } })();
 function journeysAutoOn() { try { return localStorage.getItem('trekta_journeys_auto') !== '0'; } catch (e) { return true; } }
@@ -3141,7 +3141,11 @@ function journeySplitLegs(pts) {
     return legs;
 }
 
-/** The detector: feed it fixes {t,lat,lon,acc,speed} in time order; it hands back finished parts of journeys. */
+// V2.016: automatic journeys keep GPS altitude when the phone gives it.
+// It is an optional 4th point item, so every older 3-item point still works.
+function journeyAlt(alt) { return (alt != null && isFinite(alt)) ? Math.round(Number(alt) * 10) / 10 : null; }
+function journeyPoint(f) { const p = [f.t, +f.lat.toFixed(6), +f.lon.toFixed(6)]; const a = journeyAlt(f.alt); if (a != null) p.push(a); return p; }
+/** The detector: feed it fixes {t,lat,lon,acc,speed,alt} in time order; it hands back finished parts of journeys. */
 function makeJourneyDetector() {
     const d = {
         pts: null, buf: [], lastFix: null, lastMoveT: 0, moveCount: 0, lastAdded: null,
@@ -3155,7 +3159,7 @@ function makeJourneyDetector() {
             this.pts = pts;
             this.buf = (Array.isArray(buf) ? buf : []).filter(x => x && isFinite(x.t) && isFinite(x.lat) && isFinite(x.lon) && x.t <= last[0]);
             this.lastMoveT = Math.max(lastMoveT || 0, last[0]);
-            this.lastAdded = { t: last[0], lat: last[1], lon: last[2] };
+            this.lastAdded = { t: last[0], lat: last[1], lon: last[2], alt: journeyAlt(last[3]) };
             this.lastFix = this.buf.length ? this.buf[this.buf.length - 1] : this.lastAdded;
             this.moveCount = 2;
             this.resumeUntil = Date.now() + 3 * 60000;
@@ -3186,11 +3190,11 @@ function makeJourneyDetector() {
             if (moving) { this.lastMoveT = f.t; this.moveCount++; }
             else if (!this.pts) this.moveCount = 0;
             if (!this.pts && this.moveCount >= 2) {
-                const from = ref || f; this.pts = this.buf.filter(x => x.t >= from.t - 15000).map(x => [x.t, +x.lat.toFixed(6), +x.lon.toFixed(6)]);
-                const l = this.pts[this.pts.length - 1]; this.lastAdded = { t: l[0], lat: l[1], lon: l[2] };
+                const from = ref || f; this.pts = this.buf.filter(x => x.t >= from.t - 15000).map(journeyPoint);
+                const l = this.pts[this.pts.length - 1]; this.lastAdded = { t: l[0], lat: l[1], lon: l[2], alt: journeyAlt(l[3]) };
             }
             if (this.pts) {
-                if (jDist(this.lastAdded.lat, this.lastAdded.lon, f.lat, f.lon) >= 20) { this.pts.push([f.t, +f.lat.toFixed(6), +f.lon.toFixed(6)]); this.lastAdded = f; }
+                if (jDist(this.lastAdded.lat, this.lastAdded.lon, f.lat, f.lon) >= 20) { this.pts.push(journeyPoint(f)); this.lastAdded = f; }
                 if (f.t - this.lastMoveT > JOURNEY_END_AFTER_MS && f.t > (this.resumeUntil || 0)) { const r = this.finish(); done = (done || []).concat(r || []); }
             }
             return done && done.length ? done : null;
@@ -3288,10 +3292,10 @@ function journeyAddLegs(legs, src) {
     legs.forEach((l, i) => { if (journeyAddFinished(Object.assign({}, l, trip ? { trip, part: i + 1, parts: legs.length } : {}), src)) n++; });
     return n;
 }
-function journeyFeedFix(lat, lon, acc, speed, t) {
+function journeyFeedFix(lat, lon, acc, speed, t, alt) {
     if (!journeysAutoOn()) return;
     if (!journeysLoaded) {   // V1.976: keep early fixes; they are replayed once journeys load
-        journeyPendingFixes.push({ lat, lon, acc, speed, t: t || Date.now() });
+        journeyPendingFixes.push({ lat, lon, acc, speed, alt: journeyAlt(alt), t: t || Date.now() });
         if (journeyPendingFixes.length > 600) journeyPendingFixes.splice(0, journeyPendingFixes.length - 600);
         return;
     }
@@ -3299,7 +3303,7 @@ function journeyFeedFix(lat, lon, acc, speed, t) {
     try { if (isAnyRouteRecording && isAnyRouteRecording()) { journeyFinishLive(); return; } } catch (e) {}
     const wasResuming = !!journeyLiveDet.resumeUntil && !journeyLiveDet.resumeAnnounced;
     const liveStartBefore = journeyLiveDet.pts && journeyLiveDet.pts[0] ? journeyLiveDet.pts[0][0] : 0;
-    const done = journeyLiveDet.feed({ t: t || Date.now(), lat, lon, acc, speed });
+    const done = journeyLiveDet.feed({ t: t || Date.now(), lat, lon, acc, speed, alt: journeyAlt(alt) });
     if (done) journeyAddLegs(done, 'auto');
     else if (liveStartBefore && !journeyLiveDet.pts && typeof journeyClearLiveMapMarker === 'function') journeyClearLiveMapMarker(liveStartBefore);
     // Settle which map this journey belongs to at its start, not its finish:
@@ -3429,7 +3433,7 @@ async function journeysLoad() {
     journeysLoaded = true;
     if (journeyPendingFixes.length) {   // replay fixes that arrived while journeys were loading
         const pending = journeyPendingFixes; journeyPendingFixes = [];
-        pending.sort((a, b) => a.t - b.t).forEach(f => { if (f.t > restoredLastT) journeyFeedFix(f.lat, f.lon, f.acc, f.speed, f.t); });
+        pending.sort((a, b) => a.t - b.t).forEach(f => { if (f.t > restoredLastT) journeyFeedFix(f.lat, f.lon, f.acc, f.speed, f.t, f.alt); });
     }
     try { journeysEnsureMaps(); } catch (e) {}
     refreshJourneyLayers();
@@ -3858,7 +3862,7 @@ function journeyOwnMap(j) {
 function journeyRoutePoints(j) {
     const pts = Array.isArray(j && j.pts) ? j.pts : [];
     return pts.map((p, i) => {
-        const q = { time: p[0], lat: p[1], lon: p[2] };
+        const q = { time: p[0], lat: p[1], lon: p[2] }; const a = journeyAlt(p[3]); if (a != null) q.alt = a;
         if (i > 0) {
             const a = pts[i - 1];
             if (j.straight || (j.src === 'auto' && (jDist(a[1], a[2], p[1], p[2]) > 3000 || p[0] - a[0] > 10 * 60000))) q.gapBefore = true;
@@ -3894,9 +3898,12 @@ function journeyEnsureRoute(j, map) {
         && !route.colorChosen) { route.color = journeyStyle(j.mode)[0]; changed = true; }
     if (route.journeyModeSeen !== (j.mode || '')) { route.journeyModeSeen = j.mode || ''; changed = true; }
     const rp = Array.isArray(route.points) ? route.points : [];
+    const altSeen = (arr, i, fromJourney) => fromJourney ? journeyAlt(arr[i] && arr[i][3]) : journeyAlt(arr[i] && arr[i].alt);
+    const sampleIdx = rp.length ? [0, Math.floor(rp.length / 2), rp.length - 1] : [];
     const samePts = rp.length === j.pts.length && rp.length > 0
         && Number(rp[0].time) === Number(j.pts[0][0])
-        && Number(rp[rp.length - 1].time) === Number(j.pts[j.pts.length - 1][0]);
+        && Number(rp[rp.length - 1].time) === Number(j.pts[j.pts.length - 1][0])
+        && sampleIdx.every(i => altSeen(rp, i, false) === altSeen(j.pts, i, true));
     if (!samePts) { route.points = journeyRoutePoints(j); changed = true; }
     if (changed) saveMapsToLocalStorage();
     return route;
@@ -3950,7 +3957,7 @@ function routeJourneyPoints(route) {
     if (!route || route.isRecording || route.recordedTimes === false || !Array.isArray(route.points)) return [];
     const pts = route.points
         .filter(p => p && isFinite(Number(p.time)) && Number(p.time) > 0 && isFinite(Number(p.lat)) && isFinite(Number(p.lon)))
-        .map(p => [Number(p.time), Number(p.lat), Number(p.lon)]);
+        .map(p => { const q = [Number(p.time), Number(p.lat), Number(p.lon)]; const a = journeyAlt(p.alt); if (a != null) q.push(a); return q; });
     pts.sort((a, b) => a[0] - b[0]);
     return pts.length >= 2 && pts[pts.length - 1][0] > pts[0][0] ? pts : [];
 }
@@ -4714,7 +4721,7 @@ function startExploreGps() {
             if (currentPage !== 'Explore') { stopExploreGps(); return; }   // left Explore another way
             showExploreUser(p.coords.latitude, p.coords.longitude);
             try { if (p.coords.accuracy < 200) offlineAutoAroundMe(p.coords.latitude, p.coords.longitude); } catch (e) {}   // V1.919
-            try { journeyFeedFix(p.coords.latitude, p.coords.longitude, p.coords.accuracy, p.coords.speed, p.timestamp); } catch (e) {}   // V1.920
+            try { journeyFeedFix(p.coords.latitude, p.coords.longitude, p.coords.accuracy, p.coords.speed, p.timestamp, p.coords.altitude); } catch (e) {}   // V1.920
             if (isAnyRouteRecording() && Date.now() - (window._exRoutesAt || 0) > 4000) { window._exRoutesAt = Date.now(); setTimeout(refreshExploreRoutes, 300); }
         }, () => {}, { enableHighAccuracy: true, maximumAge: 10000, timeout: 60000 });
     } catch (e) { exploreWatchId = null; }
@@ -7862,7 +7869,7 @@ function pocketLiveTrack() {
             kind = 'journey';
             const st = (typeof journeyLiveStats === 'function') ? journeyLiveStats() : null;
             if (st && typeof journeyStyle === 'function') colour = journeyStyle(st.type)[0] || colour;
-            pts = journeyLiveDet.pts.map(p => ({ time: p[0], lat: p[1], lon: p[2], gap: false }));
+            pts = journeyLiveDet.pts.map(p => { const o = { time: p[0], lat: p[1], lon: p[2], gap: false }; const a = journeyAlt(p[3]); if (a != null) o.alt = a; return o; });
             for (let i = 1; i < pts.length; i++) {
                 const a = pts[i - 1], b = pts[i];
                 b.gap = (typeof jDist === 'function' && jDist(a.lat, a.lon, b.lat, b.lon) > 3000) || (b.time - a.time > 10 * 60000);
@@ -11544,13 +11551,14 @@ function actuallyExportOpenMapAsGPX(toText) {
                     const tRaw = p.time || p.timestamp || p.date || null;
                     const timeIso = tRaw ? new Date(tRaw).toISOString() : '';
 
+                    const ele = (p.alt != null && isFinite(Number(p.alt))) ? `\n        <ele>${Number(p.alt)}</ele>` : '';
                     const acc = (p.accuracy != null && String(p.accuracy).trim() !== '') ? String(p.accuracy) : '';
                     const ext = acc
                         ? `\n        <extensions>\n          <accuracy>${xmlEscape(acc)}</accuracy>\n        </extensions>`
                         : '';
 
                     return `
-      <trkpt lat="${p.lat}" lon="${p.lon}">${timeIso ? `\n        <time>${timeIso}</time>` : ''}${ext}
+      <trkpt lat="${p.lat}" lon="${p.lon}">${ele}${timeIso ? `\n        <time>${timeIso}</time>` : ''}${ext}
       </trkpt>`;
                 })
                 .filter(Boolean)
@@ -12148,7 +12156,7 @@ function checkGpsWatchdog() {
 function processLiveGpsPosition(position) {
     const accuracy = Math.round(position.coords.accuracy * 10) / 10;
     try { if (accuracy < 200) offlineAutoAroundMe(position.coords.latitude, position.coords.longitude); } catch (e) {}   // V1.919
-    try { journeyFeedFix(position.coords.latitude, position.coords.longitude, position.coords.accuracy, position.coords.speed, position.timestamp); } catch (e) {}   // V1.920
+    try { journeyFeedFix(position.coords.latitude, position.coords.longitude, position.coords.accuracy, position.coords.speed, position.timestamp, position.coords.altitude); } catch (e) {}   // V1.920
 
     lastGpsTimestamp          = Date.now();
     gpsWatchdogGraceTimestamp = Date.now();
@@ -18168,7 +18176,7 @@ function followRouteObj() {
         if (!_followJourneyCache || _followJourneyCache.sig !== sig) {
             _followJourneyCache = { sig, route: { id: followRouteId, name: journeyName(j),
                 points: j.pts.filter(q => q && isFinite(q[1]) && isFinite(q[2]))
-                    .map(q => ({ time: q[0], lat: q[1], lon: q[2] })) } };
+                    .map(q => { const o = { time: q[0], lat: q[1], lon: q[2] }; const a = journeyAlt(q[3]); if (a != null) o.alt = a; return o; }) } };
         }
         return _followJourneyCache.route;
     }
