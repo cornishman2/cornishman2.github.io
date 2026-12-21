@@ -504,7 +504,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.010
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.011
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -763,34 +763,29 @@ return maplibregl$1;
       </div>
 
       <div class="mb-4">
-        <label for="edit-route-type-btn" class="block text-sm font-medium text-gray-700">Route Type</label>
-        <div data-type-picker="edit-route-type" data-kind="route" data-name="routeType" data-placeholder="Choose a route type" data-include-empty="1" data-empty-label="(select type)" data-onchange="applyRouteTypeColour(this.value)"></div>
-      </div>
-
-      <div class="mb-4">
         <label class="block text-sm font-medium text-gray-700 mb-2">Route Colour</label>
         <div class="flex gap-2 flex-wrap" id="edit-route-colour-swatches">
-          <button type="button" data-color="#000000" class="route-colour-swatch w-8 h-8 rounded-full border-2 border-transparent" style="background:#000000" title="Any (black)"></button>
-          <button type="button" data-color="#FFA500" class="route-colour-swatch w-8 h-8 rounded-full border-2 border-transparent" style="background:#FFA500" title="A Road (amber)"></button>
-          <button type="button" data-color="#FFD700" class="route-colour-swatch w-8 h-8 rounded-full border-2 border-transparent" style="background:#FFD700;border-color:#ccc" title="B Road (dark yellow)"></button>
-          <button type="button" data-color="#B8860B" class="route-colour-swatch w-8 h-8 rounded-full border-2 border-transparent" style="background:#B8860B" title="Beach (dark goldenrod)"></button>
-          <button type="button" data-color="#FF8C00" class="route-colour-swatch w-8 h-8 rounded-full border-2 border-transparent" style="background:#FF8C00" title="Bridle Path (orange)"></button>
-          <button type="button" data-color="#4169E1" class="route-colour-swatch w-8 h-8 rounded-full border-2 border-transparent" style="background:#4169E1" title="Canal (mid blue)"></button>
-          <button type="button" data-color="#228B22" class="route-colour-swatch w-8 h-8 rounded-full border-2 border-transparent" style="background:#228B22" title="Coastal Path (green)"></button>
-          <button type="button" data-color="#9400D3" class="route-colour-swatch w-8 h-8 rounded-full border-2 border-transparent" style="background:#9400D3" title="Cycleway (purple)"></button>
-          <button type="button" data-color="#8B7355" class="route-colour-swatch w-8 h-8 rounded-full border-2 border-transparent" style="background:#8B7355" title="Field (brown)"></button>
-          <button type="button" data-color="#87CEEB" class="route-colour-swatch w-8 h-8 rounded-full border-2 border-transparent" style="background:#87CEEB" title="Flight Path (sky blue)"></button>
-          <button type="button" data-color="#FF69B4" class="route-colour-swatch w-8 h-8 rounded-full border-2 border-transparent" style="background:#FF69B4" title="Footpath (pink)"></button>
-          <button type="button" data-color="#6B8E23" class="route-colour-swatch w-8 h-8 rounded-full border-2 border-transparent" style="background:#6B8E23" title="Lane (olive)"></button>
-          <button type="button" data-color="#0000CD" class="route-colour-swatch w-8 h-8 rounded-full border-2 border-transparent" style="background:#0000CD" title="Motorway (blue)"></button>
-          <button type="button" data-color="#2E8B57" class="route-colour-swatch w-8 h-8 rounded-full border-2 border-transparent" style="background:#2E8B57" title="Path (sea green)"></button>
-          <button type="button" data-color="#DC143C" class="route-colour-swatch w-8 h-8 rounded-full border-2 border-transparent" style="background:#DC143C" title="Private Property (crimson)"></button>
-          <button type="button" data-color="#444444" class="route-colour-swatch w-8 h-8 rounded-full border-2 border-transparent" style="background:#444444" title="Railway (dark grey)"></button>
-          <button type="button" data-color="#00BFFF" class="route-colour-swatch w-8 h-8 rounded-full border-2 border-transparent" style="background:#00BFFF" title="River (cyan)"></button>
-          <button type="button" data-color="#006994" class="route-colour-swatch w-8 h-8 rounded-full border-2 border-transparent" style="background:#006994" title="Sea Route (ocean blue)"></button>
-          <button type="button" data-color="#808080" class="route-colour-swatch w-8 h-8 rounded-full border-2 border-transparent" style="background:#808080" title="Street (grey)"></button>
-          <button type="button" data-color="#008080" class="route-colour-swatch w-8 h-8 rounded-full border-2 border-transparent" style="background:#008080" title="Towpath (teal)"></button>
-          <button type="button" data-color="#FFFF00" class="route-colour-swatch w-8 h-8 rounded-full border-2 border-transparent" style="background:#FFFF00;border-color:#ccc" title="Unclassified Road (yellow)"></button>
+          <button type="button" data-color="#000000" class="route-colour-swatch w-8 h-8 rounded-full border-2 border-transparent" style="background:#000000" title="Black"></button>
+          <button type="button" data-color="#FFA500" class="route-colour-swatch w-8 h-8 rounded-full border-2 border-transparent" style="background:#FFA500" title="Amber"></button>
+          <button type="button" data-color="#FFD700" class="route-colour-swatch w-8 h-8 rounded-full border-2 border-transparent" style="background:#FFD700;border-color:#ccc" title="Dark yellow"></button>
+          <button type="button" data-color="#B8860B" class="route-colour-swatch w-8 h-8 rounded-full border-2 border-transparent" style="background:#B8860B" title="Dark goldenrod"></button>
+          <button type="button" data-color="#FF8C00" class="route-colour-swatch w-8 h-8 rounded-full border-2 border-transparent" style="background:#FF8C00" title="Orange"></button>
+          <button type="button" data-color="#4169E1" class="route-colour-swatch w-8 h-8 rounded-full border-2 border-transparent" style="background:#4169E1" title="Mid blue"></button>
+          <button type="button" data-color="#228B22" class="route-colour-swatch w-8 h-8 rounded-full border-2 border-transparent" style="background:#228B22" title="Green"></button>
+          <button type="button" data-color="#9400D3" class="route-colour-swatch w-8 h-8 rounded-full border-2 border-transparent" style="background:#9400D3" title="Purple"></button>
+          <button type="button" data-color="#8B7355" class="route-colour-swatch w-8 h-8 rounded-full border-2 border-transparent" style="background:#8B7355" title="Brown"></button>
+          <button type="button" data-color="#87CEEB" class="route-colour-swatch w-8 h-8 rounded-full border-2 border-transparent" style="background:#87CEEB" title="Sky blue"></button>
+          <button type="button" data-color="#FF69B4" class="route-colour-swatch w-8 h-8 rounded-full border-2 border-transparent" style="background:#FF69B4" title="Pink"></button>
+          <button type="button" data-color="#6B8E23" class="route-colour-swatch w-8 h-8 rounded-full border-2 border-transparent" style="background:#6B8E23" title="Olive"></button>
+          <button type="button" data-color="#0000CD" class="route-colour-swatch w-8 h-8 rounded-full border-2 border-transparent" style="background:#0000CD" title="Blue"></button>
+          <button type="button" data-color="#2E8B57" class="route-colour-swatch w-8 h-8 rounded-full border-2 border-transparent" style="background:#2E8B57" title="Sea green"></button>
+          <button type="button" data-color="#DC143C" class="route-colour-swatch w-8 h-8 rounded-full border-2 border-transparent" style="background:#DC143C" title="Crimson"></button>
+          <button type="button" data-color="#444444" class="route-colour-swatch w-8 h-8 rounded-full border-2 border-transparent" style="background:#444444" title="Dark grey"></button>
+          <button type="button" data-color="#00BFFF" class="route-colour-swatch w-8 h-8 rounded-full border-2 border-transparent" style="background:#00BFFF" title="Cyan"></button>
+          <button type="button" data-color="#006994" class="route-colour-swatch w-8 h-8 rounded-full border-2 border-transparent" style="background:#006994" title="Ocean blue"></button>
+          <button type="button" data-color="#808080" class="route-colour-swatch w-8 h-8 rounded-full border-2 border-transparent" style="background:#808080" title="Grey"></button>
+          <button type="button" data-color="#008080" class="route-colour-swatch w-8 h-8 rounded-full border-2 border-transparent" style="background:#008080" title="Teal"></button>
+          <button type="button" data-color="#FFFF00" class="route-colour-swatch w-8 h-8 rounded-full border-2 border-transparent" style="background:#FFFF00;border-color:#ccc" title="Yellow"></button>
         </div>
         <input type="hidden" id="edit-route-colour" name="routeColour" />
       </div>
@@ -1357,7 +1352,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.010';         // change whenever you publish (also the header)
+const APP_VERSION = '2.011';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-21';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -2353,7 +2348,7 @@ function pickTypePickerValue(btn) {
     if (mainBtn) mainBtn.setAttribute('aria-expanded', 'false');
     syncTypePicker(id);
     input.dispatchEvent(new Event('change', { bubbles: true }));
-    syncTypePicker(id);   // a handler may reset the value, e.g. Change Journey Type
+    syncTypePicker(id);   // a handler may reset the value
 }
 function setTypePickerTypes(id, types) {
     if (typePickerConfigs[id]) typePickerConfigs[id].types = Array.isArray(types) ? types.slice() : null;
@@ -4592,7 +4587,7 @@ async function exportOpenMapPdf() {
                 doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(20, 20, 20);
                 doc.text(doc.splitTextToSize(pdfTxt(r.name || 'Route'), 95)[0], M + 10, y + 3.3);
                 doc.setFont('helvetica', 'normal'); doc.setTextColor(60, 60, 60);
-                doc.text(pdfTxt([r.type, pdfRouteKm(r).toFixed(1) + ' km', when ? new Date(when).toLocaleDateString('en-GB') : ''].filter(Boolean).join(' · ')), M + 108, y + 3.3);
+                doc.text(pdfTxt([pdfRouteKm(r).toFixed(1) + ' km', when ? new Date(when).toLocaleDateString('en-GB') : ''].filter(Boolean).join(' · ')), M + 108, y + 3.3);
                 y += 6;
             });
         }
@@ -5356,8 +5351,6 @@ TOURS.yours = { title: 'Make it yours', mins: 2, icon: 'fa-sliders-h', steps: [
       text: "Add your name here. It goes on your reports and on maps you share." },
     { page: 'Settings', target: () => TOUR_H('h3', /Pocket lock/),
       text: "Choose whether the pocket lock comes on by itself, and whether the phone buzzes before it does." },
-    { page: 'Settings', target: () => TOUR_H('h3', /Route Types/),
-      text: "Pick a colour for each type of route, so footpaths, cycleways and railways look different on the map." },
     { page: 'Settings', target: () => TOUR_H('h3', /Backups/),
       text: "Backups keep your maps safe. Trekta reminds you to make one, so nothing is lost if anything happens to your phone." },
     { page: 'Settings', target: () => tourTabButton('More'),
@@ -5506,17 +5499,17 @@ TOURS.journeys = { title: 'Journeys', mins: 3, icon: 'fa-route', steps: [
     { page: 'Home', target: () => { const b = document.querySelector('[onclick="toggleMapCard(\'__tjm1\')"]'); return b ? b.closest('.rounded-xl') : null; },
       text: "My Maps shows only maps. A journey goes into the open map when it starts near it, otherwise into a recent nearby journey map, otherwise into a new map named for the place and date. Journey settings are in More, then Settings." },
     { page: 'Home', target: () => { const b = document.querySelector('[onclick="toggleMapCard(\'__tjm1\')"]'); return b ? b.closest('.rounded-xl') : null; },
-      text: "Legs of one outing stay together as routes in one map, instead of making a new map each time recording stops and starts. Trekta works out each journey type from your speed." },
+      text: "Legs of one outing stay together as routes in one map, instead of making a new map each time recording stops and starts." },
     { page: 'Home', target: () => { const b = document.querySelector('[onclick="toggleMapCard(\'__tjm1\')"]'); return b ? b.closest('.rounded-xl') : null; },
       text: "Open a journey map like any other map. On the Map screen, the journey is simply a route in the Routes panel, with its distance and time, and the usual route controls: tick to show or hide it, Follow, Tidy, the pencil to rename it, and the bin to delete it." },
-    { text: "A trip like walk, then train, is split into parts, shown as part 1 of 2, part 2 of 2, so each part has the right type. A journey you edit, or move into a folder, is kept for ever; the rest are tidied away after a while, so the list doesn't grow too long." },
+    { text: "A trip like walk, then train, is split into parts, shown as part 1 of 2, part 2 of 2. A journey you edit, or move into a folder, is kept for ever; the rest are tidied away after a while, so the list doesn't grow too long." },
     { page: 'Settings', target: () => TOUR_H('h3', /^\s*Journeys\s*$/),
       text: "The Journeys settings, in More then Settings, let you switch automatic journeys on or off, and choose how long each kind is kept: for example walks for a month, and flights for ever. That's journeys." }
 ] };
 TOURS.routes = { title: 'Routes', mins: 3, icon: 'fa-draw-polygon', steps: [
     { text: "A route is a path you choose to save yourself, such as a walk you want to keep with a map, or a path to follow again. Unlike journeys, you start and stop routes yourself." },
     { page: 'Compass', setup: () => { mapRoutingExpanded = true; }, target: () => document.getElementById('inline-route-name'),
-      text: "Open Record a journey on the Map tab. Type a name for the journey, such as Coast walk, and choose its type and colour, so it's easy to find later." },
+      text: "Open Record a journey on the Map tab. Type a name for the journey, such as Coast walk, and choose its colour, so it's easy to find later." },
     { page: 'Compass', target: () => document.getElementById('start-route-btn'),
       text: "Tap Record journey when you set off. Trekta saves where you go, as a line on the map, until you tap Stop recording. GPS jumps, like in tunnels, are left out as it goes." },
     { page: 'Compass', target: () => tourVisible('#place-map-container'),
@@ -5528,7 +5521,7 @@ TOURS.routes = { title: 'Routes', mins: 3, icon: 'fa-draw-polygon', steps: [
     { page: 'Compass', target: () => document.querySelector('[onclick="tidyRoute(\'__tr1\')"]'),
       text: "Tap Tidy to take out any GPS jumps afterwards. Gaps are shown as dashed lines. If you don't like the result, tap Undo tidy." },
     { page: 'Compass', target: () => { const t = document.querySelector('[onclick="tidyRoute(\'__tr1\')"]'); const r = t && (t.closest('.border-b') || t.parentElement.parentElement); return r ? (r.querySelector('button[onclick*="Route"][title*="dit"]') || r.querySelector('.fa-pen') && r.querySelector('.fa-pen').closest('button') || r) : null; },
-      text: "The pencil lets you rename a route, change its colour or type, and the bin deletes it. That's routes." }
+      text: "The pencil lets you rename a route or change its colour, and the bin deletes it. That's routes." }
 ] };
 TOURS.pocket = { title: 'Pocket lock', mins: 2, icon: 'fa-lock', steps: [
     { text: "Pocket lock stops your phone pressing buttons by itself in a pocket or bag, while Trekta keeps saving your journey. It also keeps the screen awake, so the phone can't pause Trekta." },
@@ -5581,8 +5574,6 @@ TOURS.yours = { title: 'Make it yours', mins: 2, icon: 'fa-sliders-h', steps: [
       text: "Trekta uses bold, high-contrast colours, which are easier to read, especially outdoors. If you'd prefer softer colours, untick this box." },
     { page: 'Settings', target: () => TOUR_H('h3', /Your Profile/),
       text: "Tap Edit Profile and add your name. It goes on your reports, your photos and maps you share, so people know they're yours." },
-    { page: 'Settings', target: () => TOUR_H('h3', /Route Types/),
-      text: "Choose a colour for each type of route, so footpaths, cycleways and railways look different on the map." },
     { page: 'Settings', target: () => TOUR_H('h3', /Backups/),
       text: "Tick Back up automatically, and Trekta saves a backup each time you close a map that has changed, so nothing is lost if anything happens to your phone." },
     { page: 'Settings', target: () => tourTabButton('More'),
@@ -6019,8 +6010,7 @@ function renderHelpPage() {
         <p class="text-sm font-bold text-gray-700 mb-1">Recording a route</p>
         <div class="text-sm text-gray-700 space-y-1 mb-3">
           <div>To plan a route before you go, expand <strong>Plan a route</strong>, tap <strong>Design planned route</strong>, then tap points on the map. Straight lines join them; drag a point to move it, or drag a middle <strong>+</strong> handle to bend a line. The compact toolbar at the bottom of the screen works on the normal map and in full screen; tap its points-and-distance button to hide or show the tools. Save puts the planned route in that map. It is not a journey.</div>
-          <div>Expand <strong>Record a journey</strong> and tap <strong>Record journey</strong>. Set a name and type, and optionally pick a colour — if you don't, the journey is drawn in its type's colour (Settings → Route Types). To change its colour later, tap its <i class="fas fa-pen"></i> in the Routes and Journeys list.</div>
-          <div>While recording, use <strong>Change Journey Type</strong> to switch type mid-walk — the current journey saves and a new one starts instantly.</div>
+          <div>Expand <strong>Record a journey</strong> and tap <strong>Record journey</strong>. Set a name and optionally pick a colour. To change its colour later, tap its <i class="fas fa-pen"></i> in the Routes and Journeys list.</div>
           <div>Tap <strong>Stop recording</strong> to finish.</div>
           <div>Journeys are also recorded automatically while you travel with Trekta open, unless you are recording a journey yourself. If you refresh Trekta while an automatic journey is recording and you are still moving, the same journey carries on. Starting to record a journey yourself finishes the automatic journey first, so the two never merge. To end an automatic journey yourself, tap <strong>Finish journey now</strong> in More → Settings → Journeys or in Record a journey, or hold the Finish journey button on the pocket lock for 3 seconds. Otherwise it ends by itself after about 5 minutes without moving. Each finished journey appears in a map's Routes and Journeys panel. It goes into the open map when it starts near that map, otherwise into a recent nearby journey map from the same outing, otherwise into a new map named for the place and date.</div>
           <div><i class="fas fa-lock"></i> <strong>Pocket lock</strong> (the black Pocket button next to Stop or Finish journey while recording, or the Pocket lock choice from the map padlock, as in Detekta) shows a live map with the journey being drawn, and makes the screen ignore every touch while recording continues — handy in a pocket, on a lanyard or on a bike mount. It shows the time, the journey's time and distance. To unlock, <strong>hold the padlock for 3 seconds</strong>, touching nothing else (any other touch starts the count again). While a journey is recording there is also a <strong>Finish journey</strong> button: hold it for 3 seconds to finish and save the journey and unlock the screen. In Settings you can make it lock itself after 30 seconds without a touch.</div>
@@ -6038,9 +6028,6 @@ function renderHelpPage() {
           <div>You can record a new route while following one — the new route is drawn on top of the orange one.</div>
           <div class="text-xs text-gray-500">Please don't rely on this near cliffs or other dangers: phone GPS is often 5–10 m out, and worse below cliffs and in steep valleys.</div>
         </div>
-
-        <p class="text-sm font-bold text-gray-700 mb-1">Route types</p>
-        <p class="text-sm text-gray-700 mb-3">21 types available: Any, A Road, B Road, Beach, Bridle Path, Canal, Coastal Path, Cycleway, Field, Flight Path, Footpath, Lane, Motorway, Path, Private Property, Railway, River, Sea Route, Street, Towpath, Unclassified Road. Colours and widths are set in Settings.</p>
 
         <hr class="border-t border-gray-100 my-3">
         <p class="text-sm font-bold text-gray-700 mb-1">Elevation graph</p>
@@ -6096,7 +6083,6 @@ function renderHelpPage() {
         <div class="text-sm text-gray-700 space-y-2">
           <div><strong>Your Profile</strong> — name, mobile and email. Name appears on photo stamps; mobile and email on shared place reports.</div>
           <div><strong>Photo Settings</strong> — maximum photo width to reduce storage use.</div>
-          <div><strong>Route Types</strong> — set the colour and width (1–3) for each of the 21 route types. Tap the pencil to edit. Changes are reflected immediately on the map and in routing controls.</div>
           <div><strong>Pocket lock</strong> — optionally lock by itself after 30 seconds without a touch while recording.</div>
           <div><strong>Following a route</strong> — how far off counts as “off route”, the beep and vibration switches, and a Test button.</div>
           <div><strong>Backups</strong> — back up automatically when closing a map that has changed.</div>
@@ -6114,26 +6100,22 @@ function renderHelpPage() {
           </div>
           <div class="flex gap-3 items-start">
             <span class="flex-none w-6 h-6 rounded-full bg-green-700 text-white text-xs font-bold flex items-center justify-center mt-0.5">2</span>
-            <div><strong>Customise route colours.</strong> Go to Settings &rarr; Route Types and set your preferred colour and width for each route type.</div>
-          </div>
-          <div class="flex gap-3 items-start">
-            <span class="flex-none w-6 h-6 rounded-full bg-green-700 text-white text-xs font-bold flex items-center justify-center mt-0.5">3</span>
             <div><strong>Create a map.</strong> Go to the <strong>My Maps</strong> tab, tap <strong>Create New Map</strong>, give it a name.</div>
           </div>
           <div class="flex gap-3 items-start">
-            <span class="flex-none w-6 h-6 rounded-full bg-green-700 text-white text-xs font-bold flex items-center justify-center mt-0.5">4</span>
-            <div><strong>Record a journey.</strong> Map page &rarr; Record a journey &rarr; Record journey. Walk your journey. Use Change Journey Type to switch mid-walk. Stop recording when done.</div>
+            <span class="flex-none w-6 h-6 rounded-full bg-green-700 text-white text-xs font-bold flex items-center justify-center mt-0.5">3</span>
+            <div><strong>Record a journey.</strong> Map page &rarr; Record a journey &rarr; Record journey. Walk your journey. Stop recording when done.</div>
           </div>
           <div class="flex gap-3 items-start">
-            <span class="flex-none w-6 h-6 rounded-full bg-green-700 text-white text-xs font-bold flex items-center justify-center mt-0.5">5</span>
+            <span class="flex-none w-6 h-6 rounded-full bg-green-700 text-white text-xs font-bold flex items-center justify-center mt-0.5">4</span>
             <div><strong>Log places.</strong> Select a type in the quick log form, optionally add a name and photo, then tap Quick Save. Or use the star buttons for instant logging.</div>
           </div>
           <div class="flex gap-3 items-start">
-            <span class="flex-none w-6 h-6 rounded-full bg-green-700 text-white text-xs font-bold flex items-center justify-center mt-0.5">6</span>
+            <span class="flex-none w-6 h-6 rounded-full bg-green-700 text-white text-xs font-bold flex items-center justify-center mt-0.5">5</span>
             <div><strong>Edit places.</strong> On the Places page, tap any place to expand it and edit all fields directly. Collapse to save.</div>
           </div>
           <div class="flex gap-3 items-start">
-            <span class="flex-none w-6 h-6 rounded-full bg-green-700 text-white text-xs font-bold flex items-center justify-center mt-0.5">7</span>
+            <span class="flex-none w-6 h-6 rounded-full bg-green-700 text-white text-xs font-bold flex items-center justify-center mt-0.5">6</span>
             <div><strong>Back up your data.</strong> Go to Export and tap Export as ZIP after each session.</div>
           </div>
         </div>
@@ -14844,12 +14826,10 @@ function toggleMapPlanRoute() {
 /** Save an inline route edit from the route list panel. */
 function saveInlineRouteEdit(routeId) {
     const nameEl   = document.getElementById('inline-edit-route-name-' + routeId);
-    const typeEl   = document.getElementById('inline-edit-route-type-' + routeId);
     const colourEl = document.getElementById('inline-edit-route-colour-' + routeId);
 
     const newName  = nameEl  ? nameEl.value.trim()  : '';
-    const newType  = typeEl  ? typeEl.value.trim()   : '';
-    const newColor = colourEl ? (colourEl.value || getRouteTypeColour(newType) || '') : '';
+    const newColor = colourEl ? colourEl.value : '';
 
     if (!newName) {
         showMessage('Route name is required.', 'error');
@@ -14865,11 +14845,10 @@ function saveInlineRouteEdit(routeId) {
     }
 
     found.route.name = newName;
-    found.route.type = newType;
+    // V2.011: route types are no longer shown or edited; any stored type is left as it is.
     if (newColor) {
+        if (newColor.toLowerCase() !== String(routeDisplayColor(found.route)).toLowerCase()) found.route.colorChosen = true;
         found.route.color = newColor;
-        // V1.906: a colour different from the type's is your own pick and is kept; the type's colour means "follow the type"
-        found.route.colorChosen = newColor.toLowerCase() !== String(getRouteTypeColor(newType)).toLowerCase();
     }
     found.map.dateLastChanged = Date.now();
     saveMapsToLocalStorage();
@@ -19472,20 +19451,18 @@ function handleStartRouteClick() {
         return;
     }
 
-    // Read name/type/colour from the inline form fields
+    // Read name/colour from the inline form fields
     const nameEl   = document.getElementById('inline-route-name');
-    const typeEl   = document.getElementById('inline-route-type');
     const colourEl = document.getElementById('inline-route-colour');
 
     const nextIndex = openMap.tracks ? openMap.tracks.length + 1 : 1;
     const defName   = nextIndex === 1 ? 'Route 1' : `Route ${nextIndex}`;
     const name  = (nameEl  && nameEl.value.trim())  ? nameEl.value.trim()  : defName;
-    const type  = (typeEl  && typeEl.value)          ? typeEl.value         : '';
+    const type  = '';
     const desc  = '';
-    const colorChosen = !!(colourEl && colourEl.value && colourEl.value !== '#000000' && (!type || colourEl.value.toLowerCase() !== String(getRouteTypeColor(type)).toLowerCase()));
-    const color = (colourEl && colourEl.value)      ? colourEl.value
-                : (type ? (getRouteTypeColour(type) || pickRouteColor(openMap.tracks ? openMap.tracks.length : 0))
-                        : pickRouteColor(openMap.tracks ? openMap.tracks.length : 0));
+    const colorChosen = !!(colourEl && colourEl.value);
+    const color = (colourEl && colourEl.value) ? colourEl.value
+                : pickRouteColor(openMap.tracks ? openMap.tracks.length : 0);
 
     isRoutingActive = true;
     startLiveMapLocationWatch();
@@ -19635,17 +19612,16 @@ function startPlannedRouteDesign(routeId) {
         if (!route || !route.planned) { showMessage('Only a planned route can be redesigned.', 'warning'); return; }
     }
     const nameEl = document.getElementById('planned-route-name');
-    const typeEl = document.getElementById('planned-route-type');
     const colourEl = document.getElementById('planned-route-colour');
     const nextIndex = openMap.tracks.length + 1;
-    const type = route ? (route.type || '') : ((typeEl && typeEl.value) ? typeEl.value : '');
+    const type = route ? (route.type || '') : '';
     const chosen = route ? route.color : ((colourEl && colourEl.value) ? colourEl.value : '');
     plannedRouteDesign = {
         mapId: openMap.id,
         routeId: route ? route.id : null,
         name: route ? (route.name || 'Planned route') : ((nameEl && nameEl.value.trim()) ? nameEl.value.trim() : 'Planned route ' + nextIndex),
         type,
-        color: chosen || (type ? (getRouteTypeColour(type) || pickRouteColor(openMap.tracks.length)) : pickRouteColor(openMap.tracks.length)),
+        color: chosen || pickRouteColor(openMap.tracks.length),
         colorChosen: route ? !!route.colorChosen : !!(colourEl && colourEl.value),
         points: route ? (route.points || []).filter(p => p && isFinite(p.lat) && isFinite(p.lon)).map(p => ({ lat: Number(p.lat), lon: Number(p.lon) })) : [],
         selected: -1,
@@ -19979,7 +19955,6 @@ function renderRoutesPanel(openMap) {
                     : pointsCount + ' points' + (created ? ' \u00b7 ' + created : '');
             const _extraMeta = [
                 journey ? journeyExtraText(journey) : '',
-                route.type || '',
                 pointsCount + ' points'
             ].filter(Boolean).join(' \u00b7 ');
 
@@ -20048,38 +20023,30 @@ function renderRoutesPanel(openMap) {
                                    class="block w-full border border-gray-300 rounded-md shadow-sm p-2 text-sm">
                         </div>
                         <div class="mb-3">
-                            <label class="block text-sm font-medium text-gray-700 mb-1">Route Type</label>
-                            ${typePickerHtml('inline-edit-route-type-' + route.id, 'route', route.type || '',
-                                (function() { const a = getFilteredRouteTypes(openMap ? openMap.mapType : 'General').slice();
-                                    if (route.type && !a.includes(route.type)) a.push(route.type); return a; })(),
-                                { placeholder: 'Choose a route type', includeEmpty: true, emptyLabel: '(select type)', buttonClass: 'text-sm',
-                                  onchange: "(function(v){const c=getRouteTypeColour(v);if(c){document.querySelectorAll('#inline-edit-route-swatches-" + route.id + " .et-swatch').forEach(x=>{x.style.borderColor='transparent';x.style.transform='scale(1)'});document.getElementById('inline-edit-route-colour-" + route.id + "').value=c;}})(this.value)" })}
-                        </div>
-                        <div class="mb-3">
                             <label class="block text-sm font-medium text-gray-700 mb-2">Route Colour</label>
                             <div class="flex gap-2 flex-wrap" id="inline-edit-route-swatches-${route.id}">
                                 ${[
-                                    { c: '#000000', label: 'Any'              },
-                                    { c: '#FFA500', label: 'A Road'           },
-                                    { c: '#FFD700', label: 'B Road'           },
-                                    { c: '#B8860B', label: 'Beach'            },
-                                    { c: '#FF8C00', label: 'Bridle Path'      },
-                                    { c: '#4169E1', label: 'Canal'            },
-                                    { c: '#228B22', label: 'Coastal Path'     },
-                                    { c: '#9400D3', label: 'Cycleway'         },
-                                    { c: '#8B7355', label: 'Field'            },
-                                    { c: '#87CEEB', label: 'Flight Path'      },
-                                    { c: '#FF69B4', label: 'Footpath'         },
-                                    { c: '#6B8E23', label: 'Lane'             },
-                                    { c: '#0000CD', label: 'Motorway'         },
-                                    { c: '#2E8B57', label: 'Path'             },
-                                    { c: '#DC143C', label: 'Private Property' },
-                                    { c: '#444444', label: 'Railway'          },
-                                    { c: '#00BFFF', label: 'River'            },
-                                    { c: '#006994', label: 'Sea Route'        },
-                                    { c: '#808080', label: 'Street'           },
-                                    { c: '#008080', label: 'Towpath'          },
-                                    { c: '#FFFF00', label: 'Unclassified Road'},
+                                    { c: '#000000', label: 'Black'              },
+                                    { c: '#FFA500', label: 'Amber'           },
+                                    { c: '#FFD700', label: 'Dark yellow'           },
+                                    { c: '#B8860B', label: 'Dark goldenrod'            },
+                                    { c: '#FF8C00', label: 'Orange'      },
+                                    { c: '#4169E1', label: 'Mid blue'            },
+                                    { c: '#228B22', label: 'Green'     },
+                                    { c: '#9400D3', label: 'Purple'         },
+                                    { c: '#8B7355', label: 'Brown'            },
+                                    { c: '#87CEEB', label: 'Sky blue'      },
+                                    { c: '#FF69B4', label: 'Pink'         },
+                                    { c: '#6B8E23', label: 'Olive'             },
+                                    { c: '#0000CD', label: 'Blue'         },
+                                    { c: '#2E8B57', label: 'Sea green'             },
+                                    { c: '#DC143C', label: 'Crimson' },
+                                    { c: '#444444', label: 'Dark grey'          },
+                                    { c: '#00BFFF', label: 'Cyan'            },
+                                    { c: '#006994', label: 'Ocean blue'        },
+                                    { c: '#808080', label: 'Grey'           },
+                                    { c: '#008080', label: 'Teal'          },
+                                    { c: '#FFFF00', label: 'Yellow'},
                                 ].map(s => {
                                     const sel = s.c.toLowerCase() === String(routeDisplayColor(route)).toLowerCase();
                                     return `<button type="button"
@@ -20446,50 +20413,30 @@ ${(() => {
     const _nextIndex  = (openMap && Array.isArray(openMap.tracks)) ? openMap.tracks.length + 1 : 1;
     const _defName    = _nextIndex === 1 ? 'Journey 1' : `Journey ${_nextIndex}`;
 
-    // Colour swatches — all route types
-    // Build route types from user settings (colour from routeTypeSettings)
-    // V1.906: the swatches offer the same colour palette as Edit Route (the type colours in Settings are
-    // often all black, which made every swatch black). Not picking one keeps the type's colour.
-    const _allRouteTypes = ROUTE_TYPE_NAMES.map(function(name) {
-        return { type: name, color: (ROUTE_TYPE_COLOURS && ROUTE_TYPE_COLOURS[name]) || getRouteTypeColor(name) };
-    });
-    const _allowedTypes = getFilteredRouteTypes(openMap ? openMap.mapType : 'General');
-    const _routeTypes = _allRouteTypes.filter(rt => _allowedTypes.includes(rt.type));
+    // V2.011: colour swatches only; there are no route types to choose.
+    const _routeColours = Object.values(ROUTE_TYPE_COLOURS);
+    const _defColor = '';
 
-
-    // Default colour = first route type colour (Footpath pink)
-    const _defColor = '';   // V1.906: nothing pre-selected
-
-    // Swatch HTML — matches Edit Route modal, default colour pre-highlighted
-    const _startSwatchHtml = _routeTypes.map(s => {
-        const sel = s.color === _defColor;
+    const _startSwatchHtml = _routeColours.map(color => {
+        const sel = color === _defColor;
         return '<button type="button"'
-            + ' data-color="' + s.color + '"'
+            + ' data-color="' + color + '"'
             + ' onclick="(function(b){'
             +   'document.querySelectorAll(\'.inline-route-swatch\').forEach(function(x){x.style.borderColor=\'transparent\';x.style.transform=\'scale(1)\'});'
             +   'b.style.borderColor=\'#15803d\';b.style.transform=\'scale(1.2)\';'
             +   'document.getElementById(\'inline-route-colour\').value=b.getAttribute(\'data-color\');})(this)"'
             + ' class="inline-route-swatch w-8 h-8 rounded-full border-2"'
-            + ' style="background:' + s.color + ';border-color:' + (sel ? '#15803d' : 'transparent') + ';transform:' + (sel ? 'scale(1.2)' : 'scale(1)') + (s.color === '#FFFF00' ? ';outline:1px solid #ccc' : '') + '"'
-            + ' title="' + s.type + '"></button>';
+            + ' style="background:' + color + ';border-color:' + (sel ? '#15803d' : 'transparent') + ';transform:' + (sel ? 'scale(1.2)' : 'scale(1)') + (color === '#FFFF00' ? ';outline:1px solid #ccc' : '') + '"'
+            + ' title="Colour ' + color + '"></button>';
     }).join('');
-
-    // Route type: expandable category picker, as in Quick Log
-    const _startTypeSelect = typePickerHtml('inline-route-type', 'route', '',
-        _routeTypes.map(rt => rt.type),
-        { placeholder: 'Choose a journey type', includeEmpty: true, emptyLabel: 'No journey type',
-          buttonClass: 'text-sm', onchange: 'onInlineRouteTypeChange(this.value)' });
 
     // Body shown when ROUTING IS OFF — name, type, colour, cancel/start
     const _bodyOff = '<div class="p-4">'        + '<p class="text-sm text-gray-600 mb-3">Record a journey in this map. Automatic journey recording is paused while you record a journey yourself.</p>'
-        + (journeyLive ? '<div class="flex gap-2 mb-3"><button type="button" onclick="journeyFinishNowAndTell()" class="flex-1 min-w-0 h-12 rounded-xl font-bold text-white shadow bg-red-700 hover:bg-red-800"><i class="fas fa-flag-checkered mr-2"></i>Finish journey now</button>' + pocketLockBtnHtml('', true) + '</div>' : '')        + '<div class="mb-3">'        +   '<label class="block text-sm font-medium text-gray-700 mb-1">New Journey Name</label>'        +   '<input id="inline-route-name" type="text" value="' + _defName.replace(/"/g, '&quot;') + '" class="block w-full border border-gray-300 rounded-md shadow-sm p-2 text-sm" placeholder="e.g. Perimeter">'        + '</div>'        + '<div class="mb-3">'        +   '<label class="block text-sm font-medium text-gray-700 mb-1">New Journey Type</label>'        +   _startTypeSelect        + '</div>'        + '<div class="mb-4">'        +   '<label class="block text-sm font-medium text-gray-700 mb-2">New Journey Colour <span class="font-normal text-gray-500">(optional — otherwise the type\'s colour)</span></label>'        +   '<div class="flex gap-2 flex-wrap">' + _startSwatchHtml + '</div>'        +   '<input type="hidden" id="inline-route-colour" value="">'        + '</div>'        + '<div class="flex gap-3">'        +   '<button type="button" onclick="mapRoutingExpanded=false;fullRerenderCompass()" class="flex-1 py-2 rounded-lg bg-gray-200 text-gray-700 font-semibold text-sm hover:bg-gray-300">Cancel</button>'        +   '<button id="start-route-btn" type="button" onclick="handleStartRouteClick()" class="flex-1 py-3 rounded-xl font-bold text-white shadow bg-green-600 hover:bg-green-700">\uD83D\uDFE2 Record journey</button>'        + '</div>'
+        + (journeyLive ? '<div class="flex gap-2 mb-3"><button type="button" onclick="journeyFinishNowAndTell()" class="flex-1 min-w-0 h-12 rounded-xl font-bold text-white shadow bg-red-700 hover:bg-red-800"><i class="fas fa-flag-checkered mr-2"></i>Finish journey now</button>' + pocketLockBtnHtml('', true) + '</div>' : '')        + '<div class="mb-3">'        +   '<label class="block text-sm font-medium text-gray-700 mb-1">New Journey Name</label>'        +   '<input id="inline-route-name" type="text" value="' + _defName.replace(/"/g, '&quot;') + '" class="block w-full border border-gray-300 rounded-md shadow-sm p-2 text-sm" placeholder="e.g. Perimeter">'        + '</div>'       + '<div class="mb-4">'        +   '<label class="block text-sm font-medium text-gray-700 mb-2">New Journey Colour <span class="font-normal text-gray-500">(optional)</span></label>'        +   '<div class="flex gap-2 flex-wrap">' + _startSwatchHtml + '</div>'        +   '<input type="hidden" id="inline-route-colour" value="">'        + '</div>'        + '<div class="flex gap-3">'        +   '<button type="button" onclick="mapRoutingExpanded=false;fullRerenderCompass()" class="flex-1 py-2 rounded-lg bg-gray-200 text-gray-700 font-semibold text-sm hover:bg-gray-300">Cancel</button>'        +   '<button id="start-route-btn" type="button" onclick="handleStartRouteClick()" class="flex-1 py-3 rounded-xl font-bold text-white shadow bg-green-600 hover:bg-green-700">\uD83D\uDFE2 Record journey</button>'        + '</div>'
         + '</div>';
 
     // Body shown when ROUTING IS ON — status + stop
-    const _bodyOn = '<div class="p-4">'        + '<p class="text-sm text-gray-600 mb-3">Recording a journey in this map. Automatic journey recording is paused until you stop.</p>'        + '<p class="text-sm font-semibold text-green-700 mb-3 flex items-center gap-2">'        +   '<i class="fas fa-circle text-green-500"></i>'        +   (activeRoute ? ('<span class="text-gray-800">' + (activeRoute.name || 'Route') + '</span>') : 'Recording…')        + '</p>'        + '<div class="mb-4">'        +   '<label class="block text-sm font-medium text-gray-700 mb-1">Change Journey Type</label>'                +   typePickerHtml('switch-route-type', 'route', '',
-                getFilteredRouteTypes(openMap ? openMap.mapType : 'General'),
-                { placeholder: '— change journey type —', buttonClass: 'text-sm',
-                  onchange: "switchRouteType(this.value);this.value=''" })        + '</div>'        + '<div class="flex gap-2">'        +   '<button type="button" onclick="mapRoutingExpanded=false;fullRerenderCompass()" class="flex-1 min-w-0 h-12 rounded-xl bg-gray-200 text-gray-700 font-semibold text-sm hover:bg-gray-300">Cancel</button>'        +   '<button id="stop-route-btn" type="button" onclick="handleStopRouteClick()" class="flex-1 min-w-0 h-12 rounded-xl font-bold text-white shadow bg-red-600 hover:bg-red-700">🔴 Stop recording</button>'        + pocketLockBtnHtml('', true)        + '</div>'        + '</div>';
+    const _bodyOn = '<div class="p-4">'        + '<p class="text-sm text-gray-600 mb-3">Recording a journey in this map. Automatic journey recording is paused until you stop.</p>'        + '<p class="text-sm font-semibold text-green-700 mb-3 flex items-center gap-2">'        +   '<i class="fas fa-circle text-green-500"></i>'        +   (activeRoute ? ('<span class="text-gray-800">' + (activeRoute.name || 'Route') + '</span>') : 'Recording…')        + '</p>'        + '<div class="flex gap-2">'        +   '<button type="button" onclick="mapRoutingExpanded=false;fullRerenderCompass()" class="flex-1 min-w-0 h-12 rounded-xl bg-gray-200 text-gray-700 font-semibold text-sm hover:bg-gray-300">Cancel</button>'        +   '<button id="stop-route-btn" type="button" onclick="handleStopRouteClick()" class="flex-1 min-w-0 h-12 rounded-xl font-bold text-white shadow bg-red-600 hover:bg-red-700">🔴 Stop recording</button>'        + pocketLockBtnHtml('', true)        + '</div>'        + '</div>';
 
     const _bodyDesign = plannedRouteDesign ? ('<div class="px-4 py-3">'
         + '<p class="text-sm text-gray-700"><strong>Designing: ' + String(plannedRouteDesign.name || 'Planned route').replace(/</g, '&lt;') + '</strong>'
@@ -20498,27 +20445,23 @@ ${(() => {
     const _bodyHtml = mapRoutingExpanded ? (isOn ? _bodyOn : _bodyOff) : '';
 
     // V2.010: Plan a route is its own panel beside Record a journey, with
-    // its own name/type/colour fields (planned-route-*), in the same style.
+    // its own name/colour fields (planned-route-*), in the same style.
     const _planBorderCls  = mapPlanRouteExpanded ? 'border-b border-gray-100' : '';
     const _planChevronCls = mapPlanRouteExpanded ? 'fa-chevron-up' : 'fa-chevron-down';
     const _planStatusText = isDesigning ? 'Designing' : 'Off';
     const _planStatusCls  = isDesigning ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600';
     const _planDefName    = 'Planned route ' + _nextIndex;
-    const _planSwatchHtml = _routeTypes.map(s => {
+    const _planSwatchHtml = _routeColours.map(color => {
         return '<button type="button"'
-            + ' data-color="' + s.color + '"'
+            + ' data-color="' + color + '"'
             + ' onclick="(function(b){'
             +   'document.querySelectorAll(\'.planned-route-swatch\').forEach(function(x){x.style.borderColor=\'transparent\';x.style.transform=\'scale(1)\'});'
             +   'b.style.borderColor=\'#15803d\';b.style.transform=\'scale(1.2)\';'
             +   'document.getElementById(\'planned-route-colour\').value=b.getAttribute(\'data-color\');})(this)"'
             + ' class="planned-route-swatch w-8 h-8 rounded-full border-2"'
-            + ' style="background:' + s.color + ';border-color:transparent;transform:scale(1)' + (s.color === '#FFFF00' ? ';outline:1px solid #ccc' : '') + '"'
-            + ' title="' + s.type + '"></button>';
+            + ' style="background:' + color + ';border-color:transparent;transform:scale(1)' + (color === '#FFFF00' ? ';outline:1px solid #ccc' : '') + '"'
+            + ' title="Colour ' + color + '"></button>';
     }).join('');
-    const _planTypeSelect = typePickerHtml('planned-route-type', 'route', '',
-        _routeTypes.map(rt => rt.type),
-        { placeholder: 'Choose a route type', includeEmpty: true, emptyLabel: 'No route type',
-          buttonClass: 'text-sm', onchange: 'onPlannedRouteTypeChange(this.value)' });
     const _planBodyOff = '<div class="p-4">'
         + '<p class="text-sm text-gray-600 mb-3">Plan a route in this map by tapping points on the map below. Straight lines join them. A planned route is saved in this map; it is not a journey.</p>'
         + (isOn ? '<p class="text-sm font-semibold text-amber-700 mb-3">Stop recording before designing a planned route.</p>' : '')
@@ -20526,12 +20469,8 @@ ${(() => {
         +   '<label class="block text-sm font-medium text-gray-700 mb-1">Planned Route Name</label>'
         +   '<input id="planned-route-name" type="text" value="' + _planDefName.replace(/"/g, '&quot;') + '" class="block w-full border border-gray-300 rounded-md shadow-sm p-2 text-sm" placeholder="e.g. Coast walk">'
         + '</div>'
-        + '<div class="mb-3">'
-        +   '<label class="block text-sm font-medium text-gray-700 mb-1">Planned Route Type</label>'
-        +   _planTypeSelect
-        + '</div>'
         + '<div class="mb-4">'
-        +   '<label class="block text-sm font-medium text-gray-700 mb-2">Planned Route Colour <span class="font-normal text-gray-500">(optional — otherwise the type\'s colour)</span></label>'
+        +   '<label class="block text-sm font-medium text-gray-700 mb-2">Planned Route Colour <span class="font-normal text-gray-500">(optional)</span></label>'
         +   '<div class="flex gap-2 flex-wrap">' + _planSwatchHtml + '</div>'
         +   '<input type="hidden" id="planned-route-colour" value="">'
         + '</div>'
@@ -20718,18 +20657,6 @@ ${(() => {
 function renderSettingsPage() {
     const secondaryColor = 'rgb(var(--color-secondary))';
 
-    // Pre-compute route type settings rows
-    const _rtRows = ROUTE_TYPE_NAMES.map(function(name) {
-        const s = routeTypeSettings[name] || { color: '#000000', width: 1 };
-        const border = (s.color === '#FFFF00' || s.color === '#FFD700' || s.color === '#87CEEB')
-            ? 'border:1px solid #ccc;' : '';
-        return '<tr>'
-            + '<td class="py-2 px-3 text-sm font-medium text-gray-700"><i class="fas ' + getRouteTypeIcon(name) + ' mr-2 text-gray-400" style="width:14px;display:inline-block;"></i>' + name + '</td>'
-            + '<td class="py-2 px-3"><div class="w-6 h-6 rounded-full inline-block" style="background:' + s.color + ';' + border + '"></div></td>'
-            + '<td class="py-2 px-3 text-sm text-gray-700 text-center">' + s.width + '</td>'
-            + '<td class="py-2 px-3"><button type="button" onclick="openRouteTypeEdit(&quot;' + name + '&quot;)" class="text-xs px-2 py-1 bg-gray-100 rounded hover:bg-gray-200"><i class="fas fa-pencil-alt"></i></button></td>'
-            + '</tr>';
-    }).join('');
     // Calculate totals for display
     const allMaps = Array.isArray(maps) ? maps : [];
     const settingsTotals = (typeof getAppTotals === 'function') ? getAppTotals() : {};
@@ -20982,31 +20909,6 @@ return `
                     </button>
                 </div>
                 <p class="text-xs text-gray-500 mt-2">Use these if GPS stops responding during routing.</p>
-            </div>
-
-<!-- Route Type Settings -->
-            <div class="mt-8 border-t border-gray-300 pt-6">
-                <h3 class="text-lg font-semibold text-gray-700 mb-3"><i class="fas fa-route mr-2"></i>Route Types</h3>
-                <p class="text-sm text-gray-500 mb-3">Set the colour and width for each route type. Width 1 = thin, 2 = medium, 3 = thick.</p>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-sm border border-gray-200 rounded-lg overflow-hidden">
-                        <thead class="bg-gray-50">
-                            <tr>
-                                <th class="text-left py-2 px-3 text-xs font-semibold text-gray-600">Type</th>
-                                <th class="text-left py-2 px-3 text-xs font-semibold text-gray-600">Colour</th>
-                                <th class="text-center py-2 px-3 text-xs font-semibold text-gray-600">Width</th>
-                                <th class="py-2 px-3"></th>
-                            </tr>
-                        </thead>
-                        <tbody id="route-type-settings-tbody">
-                            ${_rtRows}
-                        </tbody>
-                    </table>
-                </div>
-                <button type="button" onclick="resetRouteTypeSettings()"
-                        class="mt-3 w-full py-2 text-sm font-semibold bg-gray-100 text-gray-600 rounded-lg hover:bg-gray-200">
-                    <i class="fas fa-undo mr-1"></i> Reset all to black, width 1
-                </button>
             </div>
 
 <!-- Danger Zone: Reset All Data -->
