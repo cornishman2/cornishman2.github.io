@@ -495,7 +495,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.997
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.998
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1348,7 +1348,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '1.997';         // change whenever you publish (also the header)
+const APP_VERSION = '1.998';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-21';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -3040,6 +3040,16 @@ function journeysSetShow(on) {
     refreshJourneyLayers();
     document.querySelectorAll('.journeys-show-cb').forEach(cb => { cb.checked = showJourneys; });
 }
+// V1.998: journeys from other maps that pass through the open map are
+// listed in the Journeys panel ("Journeys passing through this map"),
+// each with its own show/hide tick, remembered here.
+let hiddenPassingJourneys = (function () { try { return new Set((JSON.parse(localStorage.getItem('trekta_hidden_passing_journeys') || '[]') || []).map(String)); } catch (e) { return new Set(); } })();
+function passingJourneyVisible(j) { return !!j && !hiddenPassingJourneys.has(String(j.id)); }
+function togglePassingJourneyVisibility(id, show) {
+    if (show) hiddenPassingJourneys.delete(String(id)); else hiddenPassingJourneys.add(String(id));
+    try { localStorage.setItem('trekta_hidden_passing_journeys', JSON.stringify(Array.from(hiddenPassingJourneys))); } catch (e) {}
+    refreshJourneyLayers();
+}
 function jDist(a, b, c, d) { const R = 6371000, r = Math.PI / 180, x = (d - b) * r * Math.cos((a + c) / 2 * r), y = (c - a) * r; return Math.sqrt(x * x + y * y) * R; }
 function jLength(pts) { let m = 0; for (let i = 1; i < pts.length; i++) m += jDist(pts[i - 1][1], pts[i - 1][2], pts[i][1], pts[i][2]); return m; }
 const JOURNEY_END_AFTER_MS = 5 * 60000;    // V1.928: a journey ends after 5 minutes without moving
@@ -3424,17 +3434,26 @@ async function journeysLoad() {
 setTimeout(journeysLoad, 800);
 
 // --- on the maps ---
-function journeysGeoJson() {
+function journeysGeoJson(forOpenMap) {
     const feats = [];
     const open = Array.isArray(maps) ? maps.find(m => m && m.status === 'Open') : null;
     const drawnAsRoute = new Set(open && Array.isArray(open.tracks)
         ? open.tracks.filter(r => r && r.journeyId).map(r => String(r.journeyId)) : []);
+    // V1.998: on the Map screen every drawn journey is accounted for in
+    // the Journeys panel: journeys in this map, plus journeys from other
+    // maps passing through it (each with its own tick). Explore still
+    // shows every journey, other maps' journeys faded, as in Detekta.
+    const passingIds = (forOpenMap && open)
+        ? new Set(journeysPassingThroughMap(open).map(x => String(x.journey.id))) : null;
     if (showJourneys) journeys.forEach(j => {
         if (drawnAsRoute.has(String(j.id))) return;   // V1.986: in its own map it is an ordinary route, drawn once
         if (!Array.isArray(j.pts) || j.pts.length < 2) return;
+        const inOpen = !!(open && String(j.mapId || '') === String(open.id));
+        if (forOpenMap && !inOpen && !(passingIds && passingIds.has(String(j.id)) && passingJourneyVisible(j))) return;
+        const passing = !inOpen;
         let part = [[j.pts[0][2], j.pts[0][1]]];
         const col = journeyStyle(j.mode)[0];
-        const push = (gap, coords) => { if (coords.length > 1) feats.push({ type: 'Feature', properties: { gap, id: j.id, col }, geometry: { type: 'LineString', coordinates: coords } }); };
+        const push = (gap, coords) => { if (coords.length > 1) feats.push({ type: 'Feature', properties: { gap, id: j.id, col, passing }, geometry: { type: 'LineString', coordinates: coords } }); };
         for (let i = 1; i < j.pts.length; i++) {
             const a = j.pts[i - 1], b = j.pts[i];
             const jump = j.straight || (j.src === 'auto' && (jDist(a[1], a[2], b[1], b[2]) > 3000 || b[0] - a[0] > 10 * 60000));
@@ -3445,9 +3464,14 @@ function journeysGeoJson() {
     });
     return { type: 'FeatureCollection', features: feats };
 }
-function journeyPassedMapsShown() {
+function journeyPassedMapsShown(forOpenMap) {
     if (!showJourneys) return [];
+    const open = Array.isArray(maps) ? maps.find(m => m && m.status === 'Open') : null;
     return journeys.filter(j => {
+        // On the Map screen, outlines name the other maps this map's own
+        // journeys pass through. A passing journey must not outline the
+        // open map itself; it is named in the panel instead.
+        if (forOpenMap && !(open && String(j.mapId || '') === String(open.id))) return false;
         const m = maps.find(x => x.id === j.mapId);
         const t = m && (m.tracks || []).find(x => x.journeyId === j.id);
         return !t || t.isVisible !== false;
@@ -3458,7 +3482,7 @@ function addJourneyLayers(map, prefix, beforeId) {
     try {
         const before = beforeId && map.getLayer(beforeId) ? beforeId : undefined;
         // Named outlines only (no fill) of other maps the shown journeys pass through.
-        map.addSource(prefix + 'passed-maps', { type: 'geojson', data: journeyPassedMapsGeoJson(journeyPassedMapsShown()) });
+        map.addSource(prefix + 'passed-maps', { type: 'geojson', data: journeyPassedMapsGeoJson(journeyPassedMapsShown(prefix === 'trekta-')) });
         map.addLayer({ id: prefix + 'passed-maps-line', type: 'line', source: prefix + 'passed-maps',
             filter: ['==', ['geometry-type'], 'Polygon'],
             paint: { 'line-color': '#7c3aed', 'line-width': 2, 'line-dasharray': [3, 2], 'line-opacity': 0.85 } }, before);
@@ -3471,20 +3495,21 @@ function addJourneyLayers(map, prefix, beforeId) {
             const f = e.features && e.features[0];
             if (f && f.properties && f.properties.mapId && !plannedRouteDesign) openJourneyPassedMap(f.properties.mapId);
         });
-        map.addSource(prefix + 'journeys', { type: 'geojson', data: journeysGeoJson() });
+        map.addSource(prefix + 'journeys', { type: 'geojson', data: journeysGeoJson(prefix === 'trekta-') });
         map.addLayer({ id: prefix + 'journeys', type: 'line', source: prefix + 'journeys', filter: ['!=', ['get', 'gap'], true], layout: { 'line-join': 'round', 'line-cap': 'round' },
-            paint: { 'line-color': ['coalesce', ['get', 'col'], JOURNEY_COLOUR], 'line-width': 3, 'line-opacity': 0.75 } }, before);
+            paint: { 'line-color': ['coalesce', ['get', 'col'], JOURNEY_COLOUR],
+                     'line-width': ['case', ['==', ['get', 'passing'], true], 2.5, 3],
+                     'line-opacity': ['case', ['==', ['get', 'passing'], true], 0.45, 0.75] } }, before);
         map.addLayer({ id: prefix + 'journeys-gaps', type: 'line', source: prefix + 'journeys', filter: ['==', ['get', 'gap'], true],
-            paint: { 'line-color': ['coalesce', ['get', 'col'], JOURNEY_COLOUR], 'line-width': 2, 'line-dasharray': [1.5, 2], 'line-opacity': 0.6 } }, before);
+            paint: { 'line-color': ['coalesce', ['get', 'col'], JOURNEY_COLOUR], 'line-width': 2, 'line-dasharray': [1.5, 2],
+                     'line-opacity': ['case', ['==', ['get', 'passing'], true], 0.35, 0.6] } }, before);
     } catch (e) {}
 }
 function refreshJourneyLayers() {
-    const data = journeysGeoJson();
-    const passed = journeyPassedMapsGeoJson(journeyPassedMapsShown());
-    try { exploreMap && exploreMap.getSource('ex-journeys') && exploreMap.getSource('ex-journeys').setData(data); } catch (e) {}
-    try { _mlMap && _mlMap.getSource('trekta-journeys') && _mlMap.getSource('trekta-journeys').setData(data); } catch (e) {}
-    try { exploreMap && exploreMap.getSource('ex-passed-maps') && exploreMap.getSource('ex-passed-maps').setData(passed); } catch (e) {}
-    try { _mlMap && _mlMap.getSource('trekta-passed-maps') && _mlMap.getSource('trekta-passed-maps').setData(passed); } catch (e) {}
+    try { exploreMap && exploreMap.getSource('ex-journeys') && exploreMap.getSource('ex-journeys').setData(journeysGeoJson(false)); } catch (e) {}
+    try { _mlMap && _mlMap.getSource('trekta-journeys') && _mlMap.getSource('trekta-journeys').setData(journeysGeoJson(true)); } catch (e) {}
+    try { exploreMap && exploreMap.getSource('ex-passed-maps') && exploreMap.getSource('ex-passed-maps').setData(journeyPassedMapsGeoJson(journeyPassedMapsShown(false))); } catch (e) {}
+    try { _mlMap && _mlMap.getSource('trekta-passed-maps') && _mlMap.getSource('trekta-passed-maps').setData(journeyPassedMapsGeoJson(journeyPassedMapsShown(true))); } catch (e) {}
 }
 
 // --- journey maps ---
@@ -4062,6 +4087,32 @@ function journeyMapsPassedThrough(j) {
     });
     return out.sort((a, b) => a.first - b.first);
 }
+/** Journeys belonging to other maps whose line passes through this
+ *  map's area, newest first, each with its source map. These are the
+ *  second part of the Journeys panel, so every journey line drawn on
+ *  the Map screen is accounted for. */
+function journeysPassingThroughMap(openMap) {
+    if (!openMap || !Array.isArray(journeys) || !Array.isArray(maps)) return [];
+    const bb = journeyMapAreaBbox(openMap, null);
+    if (!bb) return [];
+    const inB = p => p[0] >= bb.minLat && p[0] <= bb.maxLat && p[1] >= bb.minLon && p[1] <= bb.maxLon;
+    return journeys
+        .filter(j => j && String(j.mapId || '') !== String(openMap.id)
+            && !String(j.id).startsWith('__tj')
+            && Array.isArray(j.pts) && j.pts.length >= 2)
+        .map(j => {
+            const line = j.pts.map(p => [p[1], p[2]]);
+            let hit = false;
+            for (let i = 0; i < line.length - 1 && !hit; i++) hit = segHitsBbox(line[i], line[i + 1], bb);
+            if (!hit) return null;
+            const atStart = inB(line[0]), atEnd = inB(line[line.length - 1]);
+            return { journey: j,
+                     sourceMap: maps.find(m => String(m.id) === String(j.mapId || '')) || null,
+                     label: atStart && atEnd ? 'Start and finish' : atStart ? 'Start' : atEnd ? 'Finish' : 'Passes through' };
+        })
+        .filter(Boolean)
+        .sort((a, b) => (b.journey.start || 0) - (a.journey.start || 0));
+}
 function journeyPassedMapsHtml(j) {
     const passed = journeyMapsPassedThrough(j);
     if (!passed.length) return '';
@@ -4230,7 +4281,7 @@ function journeySettingsHtml() {
             <!-- Journeys -->
             <div class="bg-white p-4 rounded-xl shadow-lg mb-6 border-l-4" style="border-left-color:${JOURNEY_COLOUR};">
               <h3 class="text-lg font-semibold text-gray-700 mb-2"><i class="fas fa-route mr-1" style="color:${JOURNEY_COLOUR}"></i> Journeys</h3>
-              <p class="text-sm text-gray-600 mb-3">A journey has been travelled, with real dates and times. A route is planned, with no dates or times. Walks, runs, bike rides, car and train trips and flights are recorded by themselves while Trekta is open with your location on. Each journey belongs to a map: the open map when it starts near that map, otherwise a recent nearby journey map from the same outing, otherwise a new map named for the place and date. Open the map and look in Journeys on the Map screen; planned routes are in Routes. A journey also shows the other maps it passes through.</p>
+              <p class="text-sm text-gray-600 mb-3">A journey has been travelled, with real dates and times. A route is planned, with no dates or times. Walks, runs, bike rides, car and train trips and flights are recorded by themselves while Trekta is open with your location on. Each journey belongs to a map: the open map when it starts near that map, otherwise a recent nearby journey map from the same outing, otherwise a new map named for the place and date. Open the map and look in Journeys on the Map screen; planned routes are in Routes. The Journeys panel has two parts: journeys in this map, and journeys from other maps passing through this map, shown faded and named with the map they come from. Tap a passing journey to open its map.</p>
               ${live ? `<div class="text-sm font-semibold mb-3" style="color:${journeyStyle(live.type)[0]}"><i class="fas fa-circle text-xs mr-1"></i> Recording a journey now: ${escapeHtml(live.type)}, ${(live.metres / 1000).toFixed(1)} km</div>
               <button type="button" onclick="journeyFinishNowAndTell()" class="w-full py-3 rounded-xl font-bold text-white shadow bg-red-700 hover:bg-red-800 mb-4"><i class="fas fa-flag-checkered mr-2"></i>Finish journey now</button>` : ''}
               <div class="space-y-2 text-sm text-gray-800">
@@ -5575,7 +5626,7 @@ TOURS.journeys = { title: 'Journeys', mins: 3, icon: 'fa-route', steps: [
     { page: 'Home', target: () => { const b = document.querySelector('[onclick="toggleMapCard(\'__tjm1\')"]'); return b ? b.closest('.rounded-xl') : null; },
       text: "Legs of one outing stay together as journeys in one map, instead of making a new map each time recording stops and starts. Trekta works out each journey type from your speed." },
     { page: 'Home', target: () => { const b = document.querySelector('[onclick="toggleMapCard(\'__tjm1\')"]'); return b ? b.closest('.rounded-xl') : null; },
-      text: "Open a journey map like any other map. On the Map screen, journeys are in the Journeys panel and planned routes are in Routes. A journey shows its date, times and distance, the other maps it passes through as links, and controls: tick to show or hide it, Tidy, the pencil to rename it, and the bin to delete it." },
+      text: "Open a journey map like any other map. On the Map screen, journeys are in the Journeys panel and planned routes are in Routes. The Journeys panel has two parts: journeys in this map, and journeys from other maps passing through this map, shown faded and named with the map they come from. A journey shows its date, times and distance, the other maps it passes through as links, and controls: tick to show or hide it, Tidy, the pencil to rename it, and the bin to delete it." },
     { text: "A trip like walk, then train, is split into parts, shown as part 1 of 2, part 2 of 2, so each part has the right type. A journey you edit, or move into a folder, is kept for ever; the rest are tidied away after a while, so the list doesn't grow too long." },
     { page: 'Settings', target: () => TOUR_H('h3', /^\s*Journeys\s*$/),
       text: "The Journeys settings, in More then Settings, let you switch automatic journeys on or off, and choose how long each kind is kept: for example walks for a month, and flights for ever. That's journeys." }
@@ -5591,7 +5642,7 @@ TOURS.routes = { title: 'Routes', mins: 3, icon: 'fa-draw-polygon', steps: [
     { page: 'Compass', target: () => document.querySelector('[onclick="startFollowingRoute(\'__tr1\')"]'),
       text: "Tap Follow to walk a planned route. It's drawn thick and orange, Trekta tells you if you wander off it, and following records a journey: the line you actually travel, linked to the plan." },
     { page: 'Compass', target: () => document.getElementById('journeys-panel-details'),
-      text: "Journeys are listed in Journeys, with their dates, times and distance. Tidy takes out GPS jumps afterwards, and a journey shows the other maps it passes through." },
+      text: "Journeys are listed in Journeys, with their dates, times and distance, in two parts: journeys in this map, and journeys from other maps passing through it. Tidy takes out GPS jumps afterwards, and a journey shows the other maps it passes through." },
     { page: 'Compass', target: () => { const t = document.querySelector('[onclick="startFollowingRoute(\'__tr1\')"]'); const r = t && (t.closest('.border-b') || t.parentElement.parentElement); return r ? (r.querySelector('.fa-pen') && r.querySelector('.fa-pen').closest('button') || r) : null; },
       text: "The pencil lets you rename a route or journey, change its colour or type, and the bin deletes it. That's routes and journeys." }
 ] };
@@ -6088,7 +6139,7 @@ function renderHelpPage() {
           <div>To record a journey yourself, expand <strong>Record a journey</strong> and tap <strong>Record journey</strong>. Set a name and type, and optionally pick a colour. It is a journey from the first point, in Journeys, with real times.</div>
           <div>While recording, use <strong>Change Journey Type</strong> to switch type mid-walk. The same journey carries on; it is not split.</div>
           <div>Tap <strong>Finish journey</strong> to finish. The journey is saved in this map straight away.</div>
-          <div>Journeys are also recorded automatically while you travel with Trekta open and no journey is recording. If you refresh Trekta while a journey is recording and you are still moving, the same journey carries on. Recording a journey yourself finishes the automatic one first, so the two never merge. To end a journey yourself, tap <strong>Finish journey now</strong> in More → Settings → Journeys or in Record a journey, or hold the Finish journey button on the pocket lock for 3 seconds. Otherwise it ends by itself after about 5 minutes without moving. Each journey belongs to a map and sits in that map's Journeys panel. It goes into the open map when it starts near that map, otherwise into a recent nearby journey map from the same outing, otherwise into a new map named for the place and date. When a journey is shown, the other maps it passes through are outlined and named on the map, and listed as links in its card.</div>
+          <div>Journeys are also recorded automatically while you travel with Trekta open and no journey is recording. If you refresh Trekta while a journey is recording and you are still moving, the same journey carries on. Recording a journey yourself finishes the automatic one first, so the two never merge. To end a journey yourself, tap <strong>Finish journey now</strong> in More → Settings → Journeys or in Record a journey, or hold the Finish journey button on the pocket lock for 3 seconds. Otherwise it ends by itself after about 5 minutes without moving. Each journey belongs to a map and sits in that map's Journeys panel, under Journeys in this map. Journeys from other maps that pass through the open map are listed separately under Journeys passing through this map, shown faded, named with the map they come from, each with its own tick to show or hide it; tapping one opens its own map. It goes into the open map when it starts near that map, otherwise into a recent nearby journey map from the same outing, otherwise into a new map named for the place and date. When a journey is shown, the other maps it passes through are outlined and named on the map, and listed as links in its card.</div>
           <div><i class="fas fa-lock"></i> <strong>Pocket lock</strong> (the black Pocket button next to Stop or Finish journey while recording, or the Pocket lock choice from the map padlock, as in Detekta) shows a live map with the journey being drawn, and makes the screen ignore every touch while recording continues — handy in a pocket, on a lanyard or on a bike mount. It shows the time, the journey's time and distance. The big Photo button saves a photo as a Place in the journey's map without unlocking. To unlock, <strong>hold the padlock for 3 seconds</strong>, touching nothing else (any other touch starts the count again). While a journey is recording there is also a <strong>Finish journey</strong> button: hold it for 3 seconds to finish and save the journey and unlock the screen. In Settings you can make it lock itself after 30 seconds without a touch.</div>
           <div class="text-xs text-gray-500 mt-1">If the phone sleeps during recording, the gap stays in the same journey and is shown as a dashed line.</div>
         </div>
@@ -17520,6 +17571,13 @@ function updateMapLibreOverlay(parsedCoords, drawRoutes, userCoord, invZoom, pin
             paint: { 'line-color': ['get', 'color'], 'line-width': ['max', 2, ['-', ['get', 'width'], 1]], 'line-dasharray': [1.5, 2], 'line-opacity': 0.8 } });
     }
 
+    // V1.998: journey lines are scoped to the open map; refresh them
+    // when a different map is opened so nothing stale is drawn.
+    try {
+        const _om = Array.isArray(maps) ? maps.find(m => m && m.status === 'Open') : null;
+        const _oid = _om ? String(_om.id) : '';
+        if (window.__trektaJourneyOpenId !== _oid) { window.__trektaJourneyOpenId = _oid; refreshJourneyLayers(); }
+    } catch (e) {}
     try { syncPlannedRouteDesignOverlay(); } catch (e) {}
     // ── Place pins as GeoJSON circle layer ──────────────────────────────────
     if (routesOnly) return; // progressive load — skip places on first pass
@@ -20262,19 +20320,64 @@ function renderTrackPanel(openMap, kind) {
                 "A route is planned, with no dates or times. Tap Design planned route above and tap points on the map, then Follow it when you go: following records the journey you actually travel.");
     }
 
+    // V1.998: the Journeys panel has two parts, so every journey line
+    // on the map is accounted for: journeys in this map, and journeys
+    // from other maps passing through this map (faded on the map, as
+    // other digs are faded in Detekta, and named with their source).
+    const passing = isJ ? journeysPassingThroughMap(openMap) : [];
+    let passingHtml = '';
+    if (isJ) {
+        const passingCards = passing.length ? passing.map(x => {
+            const j = x.journey, src = x.sourceMap;
+            const shown = passingJourneyVisible(j);
+            return `
+                <div class="route-card border-b border-gray-100 last:border-b-0">
+                    <div class="route-card-main py-1" ${src ? `onclick="openJourneyPassedMap('${src.id}')" role="button" title="Open ${escapeHtml(src.name || 'its map')}"` : ''}>
+                        <div class="route-card-head select-none">
+                            <input type="checkbox" class="route-visibility-toggle h-4 w-4 text-primary flex-shrink-0"
+                                ${shown ? 'checked' : ''}
+                                onclick="event.stopPropagation()"
+                                onchange="togglePassingJourneyVisibility('${j.id}', this.checked)"
+                                title="Show or hide this passing journey">
+                            <span class="route-colour-dot" style="background:${journeyStyle(j.mode)[0]};opacity:0.55" aria-hidden="true"></span>
+                            <div class="route-card-text">
+                                <span class="route-card-title text-gray-700">
+                                    ${escapeHtml(j.name || 'Journey')}
+                                    <span class="ml-1 text-[10px] font-bold journey-badge px-1.5 py-0.5 rounded">Journey</span>
+                                    <span class="ml-1 text-[10px] font-bold text-purple-800 bg-purple-100 px-1.5 py-0.5 rounded">${x.label}</span>
+                                </span>
+                                <span class="route-card-meta text-gray-500">From <strong>${escapeHtml(src ? (src.name || 'another map') : 'another map')}</strong></span>
+                                <span class="route-card-meta text-gray-500">${escapeHtml(journeyDetailsText(j))}</span>
+                            </div>
+                        </div>
+                        <div class="route-card-tools">${src ? '<i class="fas fa-chevron-right text-gray-400"></i>' : ''}</div>
+                    </div>
+                </div>`;
+        }).join('')
+            : '<p class="text-sm text-gray-500 py-1">No journeys from other maps pass through this map.</p>';
+        passingHtml = `
+            <div class="text-sm font-bold text-gray-700 mt-1">Journeys in this map
+                <span class="ml-1 text-xs font-normal text-gray-500">${routes.length}</span></div>
+            ${routesListHtml}
+            <div class="text-sm font-bold text-gray-700 mt-3 pt-3 border-t border-gray-200">Journeys passing through this map
+                <span class="ml-1 text-xs font-normal text-gray-500">${passing.length}</span></div>
+            <p class="text-xs text-gray-500">These journeys belong to other maps and are shown faded. Tap one to open its map.</p>
+            ${passingCards}`;
+    }
+
     return `
         <div id="${isJ ? 'journeys' : 'routes'}-panel-details" class="bg-white rounded-xl shadow-sm border border-gray-200 mb-3 overflow-hidden">
   <div class="px-4 py-3 ${(isJ ? journeysPanelExpanded : routesPanelExpanded) ? 'border-b border-gray-100' : ''} flex items-center justify-between cursor-pointer select-none"
        onclick="toggleMapPanel('${isJ ? 'journeys' : 'routes'}')">
     <h3 class="text-xl font-semibold text-gray-700 flex items-center">
       <i class="fas ${isJ ? 'fa-route' : 'fa-draw-polygon'} mr-2"></i> ${isJ ? 'Journeys' : 'Routes'}
-      <span class="ml-2 text-sm font-normal text-gray-500">${routes.length}</span>
+      <span class="ml-2 text-sm font-normal text-gray-500">${routes.length + passing.length}</span>
     </h3>
     <i class="fas ${(isJ ? journeysPanelExpanded : routesPanelExpanded) ? 'fa-chevron-up' : 'fa-chevron-down'} text-gray-400"></i>
   </div>
   ${(isJ ? journeysPanelExpanded : routesPanelExpanded) ? `
   <div class="px-4 py-3 space-y-1">
-    ${routesListHtml}
+    ${isJ ? passingHtml : routesListHtml}
   </div>` : ''}
         </div>
     `;
