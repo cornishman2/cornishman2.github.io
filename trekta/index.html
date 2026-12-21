@@ -195,6 +195,8 @@ return maplibregl$1;
                            background: #fff; color: #111827; box-shadow: 0 0 0 1.5px currentColor; }
   .fs-ctl-on .ico-badged .ico-badge { background: #fff; color: #111827; }
   .pocket-btn, .fs-ctl.pocket-btn, html.hc .fs-ctl.pocket-btn { background: #111827 !important; color: #fff !important; border-color: #000 !important; }
+  /* V1.976: the fixed header must never cover the top of this panel (Pocket lock was clipped) */
+  #record-route-panel { scroll-margin-top: 92px; }
   .pocket-btn .ico-badged .ico-badge { background: #111827; color: #fff; box-shadow: 0 0 0 1.5px #fff; }
   #btn-tip { position: fixed; z-index: 100002; max-width: min(72vw, 320px); background: #111827; color: #fff; font-size: 15px; font-weight: 600;
              line-height: 1.3; padding: 9px 12px; border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,.35); pointer-events: none;
@@ -463,7 +465,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.975
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.976
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -487,7 +489,7 @@ return maplibregl$1;
         </div>
     </header>
 
-    <main id="app-content" class="container mx-auto max-w-lg pt-20 pb-24 sm:pb-4 min-h-screen"></main>
+    <main id="app-content" class="container mx-auto max-w-lg pt-24 pb-24 sm:pb-4 min-h-screen"></main>
 
 
     <div id="message-toast" class="fixed bottom-4 right-4 z-50 p-4 rounded-lg text-white shadow-xl transition-opacity duration-300 opacity-0 pointer-events-none" style="min-width: 250px;"></div>
@@ -1624,7 +1626,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '1.975';         // change whenever you publish (also the header)
+const APP_VERSION = '1.976';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-21';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -3236,7 +3238,24 @@ function journeySplitLegs(pts) {
 function makeJourneyDetector() {
     const d = {
         pts: null, buf: [], lastFix: null, lastMoveT: 0, moveCount: 0, lastAdded: null,
-        reset() { this.pts = null; this.moveCount = 0; this.lastAdded = null; this.lastMoveT = 0; },
+        resumeUntil: 0, resumeAnnounced: true, restoredCount: 0,
+        reset() { this.pts = null; this.buf = []; this.lastFix = null; this.moveCount = 0; this.lastAdded = null; this.lastMoveT = 0; this.resumeUntil = 0; this.resumeAnnounced = true; this.restoredCount = 0; },
+        /** V1.976: carry on with the same journey after a refresh/reload. The grace period
+         *  stops the 5-minute no-move rule ending it before GPS fixes arrive again. */
+        resume(pts, lastMoveT, buf) {
+            if (!Array.isArray(pts) || !pts.length) return false;
+            const last = pts[pts.length - 1];
+            this.pts = pts;
+            this.buf = (Array.isArray(buf) ? buf : []).filter(x => x && isFinite(x.t) && isFinite(x.lat) && isFinite(x.lon) && x.t <= last[0]);
+            this.lastMoveT = Math.max(lastMoveT || 0, last[0]);
+            this.lastAdded = { t: last[0], lat: last[1], lon: last[2] };
+            this.lastFix = this.buf.length ? this.buf[this.buf.length - 1] : this.lastAdded;
+            this.moveCount = 2;
+            this.resumeUntil = Date.now() + 3 * 60000;
+            this.resumeAnnounced = false;
+            this.restoredCount = pts.length;
+            return true;
+        },
         feed(f) {
             let done = null;
             if (!f || !isFinite(f.lat) || !isFinite(f.lon) || (f.acc != null && f.acc > 80)) return null;
@@ -3248,7 +3267,15 @@ function makeJourneyDetector() {
             this.buf.push(f); while (this.buf.length && f.t - this.buf[0].t > 5 * 60000) this.buf.shift();
             // moving = really got somewhere in the last minute (a phone lying on a table only wobbles)
             let ref = null; for (let i = this.buf.length - 1; i >= 0; i--) if (f.t - this.buf[i].t >= 45000) { ref = this.buf[i]; break; }
-            const moving = !!ref && jDist(ref.lat, ref.lon, f.lat, f.lon) >= Math.max(35, 1.5 * ((ref.acc || 10) + (f.acc || 10)));
+            let moving = !!ref && f.t - ref.t <= 3 * 60000 && jDist(ref.lat, ref.lon, f.lat, f.lon) >= Math.max(35, 1.5 * ((ref.acc || 10) + (f.acc || 10)));
+            // V1.976: after a refresh the minute-long buffer is empty, so also accept the
+            // phone's own speed, or clear displacement since the last saved point, as proof
+            // that the same journey is still moving. Without this it looked stopped.
+            if (!moving && this.pts && f.speed != null && isFinite(f.speed) && f.speed >= 0.5) moving = true;
+            if (!moving && this.pts && prev && f.t > prev.t && f.t - prev.t <= 20 * 60000) {
+                const dd = jDist(prev.lat, prev.lon, f.lat, f.lon);
+                if (dd >= Math.max(35, 1.5 * ((prev.acc || 10) + (f.acc || 10))) && dd / ((f.t - prev.t) / 1000) >= 0.5) moving = true;
+            }
             if (moving) { this.lastMoveT = f.t; this.moveCount++; }
             else if (!this.pts) this.moveCount = 0;
             if (!this.pts && this.moveCount >= 2) {
@@ -3257,7 +3284,7 @@ function makeJourneyDetector() {
             }
             if (this.pts) {
                 if (jDist(this.lastAdded.lat, this.lastAdded.lon, f.lat, f.lon) >= 20) { this.pts.push([f.t, +f.lat.toFixed(6), +f.lon.toFixed(6)]); this.lastAdded = f; }
-                if (f.t - this.lastMoveT > JOURNEY_END_AFTER_MS) { const r = this.finish(); done = (done || []).concat(r || []); }
+                if (f.t - this.lastMoveT > JOURNEY_END_AFTER_MS && f.t > (this.resumeUntil || 0)) { const r = this.finish(); done = (done || []).concat(r || []); }
             }
             return done && done.length ? done : null;
         },
@@ -3281,6 +3308,37 @@ function makeJourneyDetector() {
 }
 const journeyLiveDet = makeJourneyDetector();
 let journeyLiveSaveT = 0;
+let journeyPendingFixes = [];   // V1.976: fixes that arrive before journeys have loaded are kept, not dropped
+/** V1.976: save the live journey so a refresh can resume the same one. Cache Storage is the
+ *  main store; a small localStorage copy is written at once, because a cache write can be
+ *  lost if the page is refreshed or closed straight after it. */
+function journeySaveLiveNow() {
+    if (!journeyLiveDet.pts || !journeyLiveDet.pts.length) return;
+    journeyLiveSaveT = Date.now();
+    const obj = { pts: journeyLiveDet.pts, lastMoveT: journeyLiveDet.lastMoveT,
+        buf: journeyLiveDet.buf.slice(-90), savedAt: journeyLiveSaveT };
+    journeyStorePut(JOURNEY_LIVE, obj);
+    try {
+        const txt = JSON.stringify(obj);
+        if (txt.length < 1500000) localStorage.setItem('trekta_journey_live', txt);
+    } catch (e) {}
+}
+function journeyClearLiveStore() {
+    journeyStoreDel(JOURNEY_LIVE);
+    try { localStorage.removeItem('trekta_journey_live'); } catch (e) {}
+}
+/** Finish the live journey now (route recording starting, or stopped for good) and make
+ *  sure no saved live copy is left behind to be resurrected after a refresh. */
+function journeyFinishLive() {
+    if (!journeyLiveDet.pts) return 0;
+    const n = journeyAddLegs(journeyLiveDet.finish(), 'auto');
+    if (!journeyLiveDet.pts) journeyClearLiveStore();
+    return n;
+}
+try {
+    window.addEventListener('pagehide', () => { try { journeySaveLiveNow(); } catch (e) {} });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { try { journeySaveLiveNow(); } catch (e) {} } });
+} catch (e) {}
 function journeyAddLegs(legs, src) {
     if (!legs || !legs.length) return 0;
     const trip = legs.length > 1 ? 't' + legs[0].pts[0][0].toString(36) : '';
@@ -3289,14 +3347,25 @@ function journeyAddLegs(legs, src) {
     return n;
 }
 function journeyFeedFix(lat, lon, acc, speed, t) {
-    if (!journeysAutoOn() || !journeysLoaded) return;
-    try { if (isAnyRouteRecording && isAnyRouteRecording()) { if (journeyLiveDet.pts) journeyAddLegs(journeyLiveDet.finish(), 'auto'); return; } } catch (e) {}
+    if (!journeysAutoOn()) return;
+    if (!journeysLoaded) {   // V1.976: keep early fixes; they are replayed once journeys load
+        journeyPendingFixes.push({ lat, lon, acc, speed, t: t || Date.now() });
+        if (journeyPendingFixes.length > 600) journeyPendingFixes.splice(0, journeyPendingFixes.length - 600);
+        return;
+    }
+    // A route being recorded is not a journey: finish any live journey, never merge the two.
+    try { if (isAnyRouteRecording && isAnyRouteRecording()) { journeyFinishLive(); return; } } catch (e) {}
+    const wasResuming = !!journeyLiveDet.resumeUntil && !journeyLiveDet.resumeAnnounced;
     const done = journeyLiveDet.feed({ t: t || Date.now(), lat, lon, acc, speed });
     if (done) journeyAddLegs(done, 'auto');
-    if (journeyLiveDet.pts && Date.now() - journeyLiveSaveT > 60000) { journeyLiveSaveT = Date.now(); journeyStorePut(JOURNEY_LIVE, { pts: journeyLiveDet.pts, lastMoveT: journeyLiveDet.lastMoveT }); }
+    if (wasResuming && journeyLiveDet.pts && journeyLiveDet.pts.length > journeyLiveDet.restoredCount) {
+        journeyLiveDet.resumeAnnounced = true;
+        try { showMessage('Journey recording resumed.', 'success'); } catch (e) {}
+    }
+    if (journeyLiveDet.pts && Date.now() - journeyLiveSaveT > 15000) journeySaveLiveNow();
 }
 setInterval(() => {   // a journey ends after a while without moving, even if no new fixes arrive
-    try { if (journeyLiveDet.pts && Date.now() - journeyLiveDet.lastMoveT > JOURNEY_END_AFTER_MS) journeyAddLegs(journeyLiveDet.finish(), 'auto'); } catch (e) {}
+    try { if (journeyLiveDet.pts && Date.now() > (journeyLiveDet.resumeUntil || 0) && Date.now() - journeyLiveDet.lastMoveT > JOURNEY_END_AFTER_MS) journeyFinishLive(); } catch (e) {}
 }, 60000);
 /** Should the screen lock itself now because a journey is being recorded? */
 function journeyLockWanted() {
@@ -3330,12 +3399,12 @@ function journeyAddFinished(r, src) {
         start: pts[0][0], end: pts[pts.length - 1][0], km: +(jLength(pts) / 1000).toFixed(1), pts, straight: !!r.straight, from: r.from || '', to: r.to || '',
         added: Date.now(), kept: false, folder: r.folder || '' };
     if (r.trip) { j.trip = r.trip; j.part = r.part; j.parts = r.parts; }
-    const dup = journeys.find(o => Math.abs(o.start - j.start) < 90000 && Math.abs(o.end - j.end) < 90000);
+    const dup = journeys.find(o => Math.abs(o.start - j.start) < 90000 && (Math.abs(o.end - j.end) < 90000 || (src === 'auto' && o.src === 'auto')));
     if (dup) { if (src === 'auto') journeyAttachLiveMap(dup); return null; }   // already have it
     j.name = journeyName(j);
     if (src === 'auto') journeyAttachLiveMap(j);
     journeys.push(j); journeys.sort((a, b) => b.start - a.start);
-    if (src === 'auto') { journeyStoreDel(JOURNEY_LIVE); journeysPurge(); journeysSave(); journeyFillTowns(j); refreshJourneyLayers(); if (currentPage === 'Home') render(); }
+    if (src === 'auto') { if (!journeyLiveDet.pts) journeyClearLiveStore(); journeysPurge(); journeysSave(); journeyFillTowns(j); refreshJourneyLayers(); if (currentPage === 'Home') render(); }
     return j;
 }
 function journeySetMode(id, mode) {
@@ -3374,15 +3443,36 @@ async function journeysLoad() {
     journeys.forEach(j => { j.mode = journeyNormaliseMode(j.mode); if (!j.added) j.added = j.end; if (typeof j.folder !== 'string') j.folder = ''; j.name = journeyName(j); });   // V1.928
     journeys.sort((a, b) => b.start - a.start);
     journeysPurge();
-    const live = await journeyStoreGet(JOURNEY_LIVE);
+    let live = await journeyStoreGet(JOURNEY_LIVE);
+    try {   // V1.976: the synchronous backup may be newer than the cache copy
+        const local = JSON.parse(localStorage.getItem('trekta_journey_live') || 'null');
+        const lastT = x => (x && Array.isArray(x.pts) && x.pts.length) ? x.pts[x.pts.length - 1][0] : 0;
+        if (lastT(local) > lastT(live)) live = local;
+    } catch (e) {}
+    let restoredLastT = 0;
     if (live && Array.isArray(live.pts) && live.pts.length) {
         const last = live.pts[live.pts.length - 1];
-        journeyLiveDet.pts = live.pts; journeyLiveDet.lastMoveT = live.lastMoveT || live.lastFastT || last[0];
-        if (Date.now() - last[0] < 20 * 60000) {         // carry on with the journey you were on
-            journeyLiveDet.lastAdded = { t: last[0], lat: last[1], lon: last[2] }; journeyLiveDet.lastFix = journeyLiveDet.lastAdded;
-        } else journeyAddLegs(journeyLiveDet.finish(), 'auto');
+        const already = journeys.find(o => o.src === 'auto' && Math.abs(o.start - live.pts[0][0]) < 90000 && o.end >= last[0] - 90000);
+        if (already) {
+            journeyClearLiveStore();   // already finished and saved: never record it twice
+        } else if (Date.now() - last[0] < 20 * 60000 && journeysAutoOn()
+                   && !(typeof isAnyRouteRecording === 'function' && isAnyRouteRecording())) {
+            // Carry on with the same journey you were on before the refresh.
+            if (journeyLiveDet.resume(live.pts, live.lastMoveT || live.lastFastT || last[0], live.buf)) {
+                restoredLastT = last[0];
+                // GPS must run again even if Trekta reopened on My Maps, not the Map tab.
+                try { if (typeof liveMapWatchId !== 'undefined' && !liveMapWatchId && typeof startLiveMapLocationWatch === 'function') startLiveMapLocationWatch(); } catch (e) {}
+            }
+        } else {
+            journeyLiveDet.resume(live.pts, live.lastMoveT || live.lastFastT || last[0], live.buf);
+            journeyFinishLive();
+        }
     }
     journeysLoaded = true;
+    if (journeyPendingFixes.length) {   // replay fixes that arrived while journeys were loading
+        const pending = journeyPendingFixes; journeyPendingFixes = [];
+        pending.sort((a, b) => a.t - b.t).forEach(f => { if (f.t > restoredLastT) journeyFeedFix(f.lat, f.lon, f.acc, f.speed, f.t); });
+    }
     try { journeysEnsureKeptMaps(); } catch (e) {}
     refreshJourneyLayers();
     if (currentPage === 'Home') render();
@@ -5620,6 +5710,7 @@ function renderHelpPage() {
           <div>Expand <strong>Record a route</strong> and tap <strong>Record route</strong>. Set a name and type, and optionally pick a colour — if you don't, the route is drawn in its type's colour (Settings → Route Types). To change a route's colour later, tap its <i class="fas fa-pen"></i> in the route list.</div>
           <div>While recording, use <strong>Change Route Type</strong> to switch type mid-walk — the current route saves and a new one starts instantly.</div>
           <div>Tap <strong>Stop recording</strong> to finish.</div>
+          <div>Journeys are recorded automatically while you travel with Trekta open and no route is recording. If you refresh Trekta while a journey is recording and you are still moving, the same journey carries on. Starting a route finishes the journey first, so the two never merge.</div>
           <div><i class="fas fa-lock"></i> <strong>Pocket lock</strong> (under Stop recording, and beside STOP RECORDING in full screen) shows a live map with the route or journey being drawn, and makes the screen ignore every touch while recording continues — handy in a pocket, on a lanyard or on a bike mount. It shows the time, the route's time and distance. To unlock, <strong>hold the padlock for 3 seconds</strong>, touching nothing else (any other touch starts the count again). In Settings you can make it lock itself after 30 seconds without a touch.</div>
           <div class="text-xs text-gray-500 mt-1">If the phone screen locks during recording, the route is automatically split at the gap point to avoid a straight line across the map.</div>
         </div>
@@ -6373,6 +6464,7 @@ function needsGpsNow() {
     // GPS needed if: user wants to see themselves OR navigation is active OR routing is recording
     // Also keep GPS alive while on the Compass page so Hide/Show is instant with no cold-start.
     if (typeof currentPage !== 'undefined' && currentPage === 'Compass') return true;
+    if (typeof journeyLiveDet !== 'undefined' && journeyLiveDet.pts) return true;   // V1.976: a live journey keeps GPS running
     return !!showUserPosition || !!navigationPlaceId || !!followRouteId || isAnyRouteRecording();
 }
 
@@ -14450,6 +14542,9 @@ function toggleMapSummary() {
 function toggleMapRouting() {
     mapRoutingExpanded = !mapRoutingExpanded;
     fullRerenderCompass();
+    if (mapRoutingExpanded) {   // V1.976: keep the whole panel (and Pocket lock) below the fixed header
+        try { requestAnimationFrame(() => { const el = document.getElementById('record-route-panel'); if (el) el.scrollIntoView({ block: 'start' }); }); } catch (e) {}
+    }
 }
 
 /** Save an inline route edit from the route list panel. */
@@ -19094,9 +19189,17 @@ function handleStartRouteClick() {
     activeRouteId = newRoute.id;
 
     saveMapsToLocalStorage();
+    try { journeyFinishLive(); } catch (e) {}   // V1.976: route recording pauses journeys; finish, don't merge
 
     // Re-render — the section will now show the "routing ON" state
     refreshCompassPanels();
+    // V1.976: the panel shrinks when recording starts, so the old scroll position left
+    // Pocket lock half under the fixed header. Bring the whole panel into view.
+    try {
+        if (typeof isMapFullscreen === 'undefined' || !isMapFullscreen) {
+            requestAnimationFrame(() => { const el = document.getElementById('record-route-panel'); if (el) el.scrollIntoView({ block: 'start' }); });
+        }
+    } catch (e) {}
 }
 
 /**
@@ -20001,7 +20104,7 @@ ${(() => {
     const _bodyHtml = mapRoutingExpanded ? (isOn ? _bodyOn : (isDesigning ? _bodyDesign : _bodyOff)) : '';
 
     return `
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 mb-3 overflow-hidden">
+    <div id="record-route-panel" class="bg-white rounded-xl shadow-sm border border-gray-200 mb-3 overflow-hidden">
         <div class="px-4 py-3 ${_borderCls} flex items-center justify-between cursor-pointer select-none"
              onclick="toggleMapRouting()">
             <h3 class="text-xl font-semibold text-gray-700 flex items-center">
