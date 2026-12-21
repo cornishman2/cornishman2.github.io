@@ -504,7 +504,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.012
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.013
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1352,7 +1352,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.012';         // change whenever you publish (also the header)
+const APP_VERSION = '2.013';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-21';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -3433,6 +3433,7 @@ let hiddenOtherJourneys = (function () {
     catch (e) { return new Set(); }
 })();
 function toggleOtherJourneyVisibility(id, isVisible) {
+    if (!isVisible && String(followRouteId) === 'journey:' + String(id)) stopFollowingRoute();
     if (isVisible) hiddenOtherJourneys.delete(String(id)); else hiddenOtherJourneys.add(String(id));
     try { localStorage.setItem('trekta_hidden_other_journeys', JSON.stringify(Array.from(hiddenOtherJourneys))); } catch (e) {}
     refreshJourneyLayers();   // redraw the line only; never rebuild the Map page
@@ -6019,9 +6020,9 @@ function renderHelpPage() {
         </div>
 
         <hr class="border-t border-gray-100 my-3">
-        <p class="text-sm font-bold text-gray-700 mb-1">Following a route</p>
+        <p class="text-sm font-bold text-gray-700 mb-1">Following a route or journey</p>
         <div class="text-sm text-gray-700 space-y-1 mb-3">
-          <div>Tap the orange <strong>Follow</strong> button under a route in the route list — one you recorded, or one you imported from a GPX file. The route is drawn thick and orange with <strong>Start</strong> and <strong>Finish</strong> marked, inside a pale band; other routes fade.</div>
+          <div>Tap the orange <strong>Follow</strong> button on a route or a journey — planned, recorded, imported from a GPX file, or a journey from another map under Other Maps. The route is drawn thick and orange with <strong>Start</strong> and <strong>Finish</strong> marked, inside a pale band; other routes fade.</div>
           <div>The bar at the top of the map shows the distance <strong>to go</strong> while you're on the route. If you stray outside the band it says <strong>Off route</strong>, how far and which way to rejoin, with a pink dashed line back to the route. At the end it says you've reached the finish.</div>
           <div><strong>⇄</strong> on the bar walks the route the other way round (Start and Finish swap). <strong>✕</strong> stops following. Hiding the route with its tick box also stops following it.</div>
           <div>“Off route” means further than <strong>10 m</strong> unless you change it (Settings → Following a route: 10, 15, 20 or 30 m). When the GPS is less accurate than that, Trekta waits until you're clearly off.</div>
@@ -18137,10 +18138,33 @@ function setFollowOffDistance(v) {
     try { updateFollowOverlay(); } catch (e) {}
 }
 let _followFitPending = false, _followAlong = null, _followLast = null;
+let _followJourneyCache = null;   // V2.013: converted points for a followed Other Maps journey
 function followRouteObj() {
+    if (!followRouteId) return null;
+    // V2.013: journeys from Other Maps are followed by journey id; their
+    // points are converted once and cached, not on every GPS fix.
+    if (String(followRouteId).startsWith('journey:')) {
+        const jid = String(followRouteId).slice(8);
+        const j = (Array.isArray(journeys) ? journeys : []).find(x => String(x.id) === jid);
+        if (!j || !Array.isArray(j.pts) || j.pts.length < 2) return null;
+        const sig = jid + ':' + j.pts.length + ':' + j.end;
+        if (!_followJourneyCache || _followJourneyCache.sig !== sig) {
+            _followJourneyCache = { sig, route: { id: followRouteId, name: journeyName(j),
+                points: j.pts.filter(q => q && isFinite(q[1]) && isFinite(q[2]))
+                    .map(q => ({ time: q[0], lat: q[1], lon: q[2] })) } };
+        }
+        return _followJourneyCache.route;
+    }
     const om = maps.find(s => s.status === 'Open');
-    if (!om || !followRouteId) return null;
-    return (om.tracks || []).find(t => String(t.id) === String(followRouteId)) || null;
+    if (!om) return null;
+    const route = (om.tracks || []).find(t => String(t.id) === String(followRouteId)) || null;
+    if (!route) return null;
+    // A journey in this map is followed under its journey title, not an old stored name.
+    if (route.journeyId && Array.isArray(journeys)) {
+        const j = journeys.find(x => String(x.id) === String(route.journeyId));
+        if (j) return { ...route, name: journeyName(j) };
+    }
+    return route;
 }
 let followReversed = false;   // V1.908: walking the followed route the other way round
 function followPoints(route) {
@@ -18231,10 +18255,26 @@ function testFollowSignals() {
 
 function startFollowingRoute(routeId) {
     const om = maps.find(s => s.status === 'Open');
-    const route = om && (om.tracks || []).find(t => String(t.id) === String(routeId));
-    if (!route || followPoints(route).length < 2) { showMessage('This route has too few points to follow.', 'warning'); return; }
+    const found = om && (om.tracks || []).find(t => String(t.id) === String(routeId));
+    if (!found || followPoints(found).length < 2) { showMessage('This has too few points to follow.', 'warning'); return; }
+    followRouteId = found.id;
+    const route = followRouteObj() || found;
+    beginFollowing(route);
+}
+function startFollowingJourney(journeyId) {
+    // V2.013: follow a journey belonging to another map, without opening it.
+    const j = (Array.isArray(journeys) ? journeys : []).find(x => String(x.id) === String(journeyId));
+    if (!j || !Array.isArray(j.pts) || j.pts.length < 2) { showMessage('This journey has too few points to follow.', 'warning'); return; }
+    hiddenOtherJourneys.delete(String(j.id));   // following it means showing it
+    try { localStorage.setItem('trekta_hidden_other_journeys', JSON.stringify(Array.from(hiddenOtherJourneys))); } catch (e) {}
+    try { refreshJourneyLayers(); } catch (e) {}
+    followRouteId = 'journey:' + j.id;
+    beginFollowing(followRouteObj());
+}
+function beginFollowing(route) {
+    if (!route) { followRouteId = null; return; }
     if (navigationPlaceId) { navigationPlaceId = null; try { updateNavOverlay(); } catch (e) {} }   // one guide at a time
-    followRouteId = route.id; _followFitPending = true; _followAlong = null; _followLast = null; followReversed = false;
+    _followFitPending = true; _followAlong = null; _followLast = null; followReversed = false;
     followResetAlerts(); followAudioUnlock();   // V1.904: the tap on Follow lets the phone play the beeps later
     showMessage(`Following '${route.name || 'Route'}' - it's drawn in orange.`, 'success');
     if (currentPage !== 'Compass') { currentPage = 'Compass'; try { updateActiveNavButtons(); } catch (e) {} render(); }
@@ -18249,7 +18289,7 @@ function startFollowingRoute(routeId) {
 function stopFollowingRoute() {
     followRouteId = null; _followFitPending = false; _followAlong = null; _followLast = null;
     followResetAlerts();
-    showMessage('Stopped following the route.', 'info');
+    showMessage('Stopped following.', 'info');
     try { updateFollowOverlay(); } catch (e) {}
     if (currentPage === 'Compass') refreshCompassPanels();
 }
@@ -20265,10 +20305,10 @@ function renderRoutesPanel(openMap) {
                     </div>
                     <div class="route-card-actions">
                                 ${pointsCount > 1 ? (String(followRouteId) === String(route.id) ? `
-                                    <button type="button" onclick="stopFollowingRoute()" title="Stop following this route"
+                                    <button type="button" onclick="stopFollowingRoute()" title="Stop following"
                                         class="follow-btn mt-1 self-start px-2 py-1 rounded-md bg-orange-100 text-orange-800 border border-orange-400 text-xs font-bold">
                                         <i class="fas fa-walking mr-1"></i>Following · Stop</button>` : `
-                                    <button type="button" onclick="startFollowingRoute('${route.id}')" title="Follow this route on the map"
+                                    <button type="button" onclick="startFollowingRoute('${route.id}')" title="Follow this ${isJourneyLine ? 'journey' : 'route'} on the map"
                                         class="follow-btn mt-1 self-start px-2 py-1 rounded-md bg-orange-500 text-white text-xs font-bold">
                                         <i class="fas fa-walking mr-1"></i>Follow</button>`) : ''}
                                 ${route.planned && !route.isRecording ? `
@@ -20315,7 +20355,7 @@ function renderRoutesPanel(openMap) {
 
     const otherJourneys = journeysPanelExpanded ? otherMapJourneysForPanel(openMap) : [];
     const otherListHtml = otherJourneys.length ? otherJourneys.map(({ journey, source }) => {
-        const cardExpanded = expandedRouteCardIds.has('j:' + journey.id);
+        const cardExpanded = expandedRouteCardIds.has('j:' + journey.id) || String(followRouteId) === 'journey:' + String(journey.id);
         return `
                 <div class="route-card border-b border-gray-100 last:border-b-0">
                     <div class="route-card-main py-1">
@@ -20341,6 +20381,15 @@ function renderRoutesPanel(openMap) {
                     ${cardExpanded ? `
                     <div class="route-card-details">
                         <span class="route-card-meta text-gray-600">${escapeHtml(journeyExtraText(journey))}</span>
+                    </div>
+                    <div class="route-card-actions">
+                        ${String(followRouteId) === 'journey:' + String(journey.id) ? `
+                                    <button type="button" onclick="stopFollowingRoute()" title="Stop following"
+                                        class="follow-btn mt-1 self-start px-2 py-1 rounded-md bg-orange-100 text-orange-800 border border-orange-400 text-xs font-bold">
+                                        <i class="fas fa-walking mr-1"></i>Following · Stop</button>` : `
+                                    <button type="button" onclick="startFollowingJourney('${String(journey.id).replace(/'/g, '')}')" title="Follow this journey on the map"
+                                        class="follow-btn mt-1 self-start px-2 py-1 rounded-md bg-orange-500 text-white text-xs font-bold">
+                                        <i class="fas fa-walking mr-1"></i>Follow</button>`}
                     </div>
                     <div class="route-card-editrow">
                         <button type="button" onclick="openMap('${String(source.id).replace(/'/g, '')}')"
@@ -20605,7 +20654,54 @@ if (!openMap) {
                 </div>
             </div>
 
-<!-- Current GPS -->
+<!-- Map Layers -->
+<div id="map-layers-details" class="bg-white rounded-xl shadow-sm border border-gray-200 mb-3 overflow-hidden">
+  <div class="px-4 py-3 ${mapLayersExpanded ? 'border-b border-gray-100' : ''} flex items-center justify-between cursor-pointer select-none"
+       onclick="toggleMapPanel('layers')">
+    <h3 class="text-xl font-semibold text-gray-700 flex items-center">
+      <i class="fas fa-layer-group mr-2"></i> Map Layers
+    </h3>
+    <i class="fas ${mapLayersExpanded ? 'fa-chevron-up' : 'fa-chevron-down'} map-panel-chevron text-gray-400"></i>
+  </div>
+  <div class="map-panel-body px-4 py-3 map-layer-grid text-sm" style="${mapLayersExpanded ? '' : 'display:none'}">
+        <label class="map-layer-option select-none">
+            <input id="map-show-routes-cb" type="checkbox" class="h-4 w-4" onchange="(function(cb){showMapRoutes=cb.checked;syncMapLibreLayerVisibility();rerenderCompassIfActive();})(this)" ${showMapRoutes ? 'checked' : ''}>
+            <span>Show Routes</span>
+        </label>
+        <label class="map-layer-option select-none">
+            <input type="checkbox" class="journeys-show-cb h-4 w-4 flex-none" onchange="journeysSetShow(this.checked)" ${showJourneys ? 'checked' : ''}>
+            <span>Show Journeys<small>automatic routes</small></span>
+        </label>
+        <label class="map-layer-option select-none">
+            <input id="map-show-route-labels-cb" type="checkbox" class="h-4 w-4" onchange="(function(cb){showMapRouteLabels=cb.checked;rerenderCompassIfActive();})(this)" ${showMapRouteLabels ? 'checked' : ''}>
+            <span>Route Labels</span>
+        </label>
+        <label class="map-layer-option select-none">
+            <input id="map-show-places-cb" type="checkbox" class="h-4 w-4" onchange="(function(cb){showMapPlaces=cb.checked;syncMapLibreLayerVisibility();rerenderCompassIfActive();})(this)" ${showMapPlaces ? 'checked' : ''}>
+            <span>Show Places</span>
+        </label>
+        <label class="map-layer-option select-none">
+            <input id="map-show-place-labels-cb" type="checkbox" class="h-4 w-4" onchange="(function(cb){showMapPlaceLabels=cb.checked;syncMapLibreLayerVisibility();rerenderCompassIfActive();})(this)" ${showMapPlaceLabels ? 'checked' : ''}>
+            <span>Place Labels</span>
+        </label>
+        <label class="map-layer-option select-none">
+            <input id="map-show-favourites-cb" type="checkbox" class="h-4 w-4" onchange="(function(cb){showMapFavourites=cb.checked;syncMapLibreLayerVisibility();rerenderCompassIfActive();})(this)" ${showMapFavourites ? 'checked' : ''}>
+            <span>Show Favourites</span>
+        </label>
+        <label class="map-layer-option select-none">
+            <input id="map-show-find-labels-cb" type="checkbox" class="h-4 w-4" onchange="(function(cb){showMapFavouriteLabels=cb.checked;rerenderCompassIfActive();})(this)" ${showMapFavouriteLabels ? 'checked' : ''}>
+            <span>Favourite Labels</span>
+        </label>
+  </div>
+</div>
+
+
+            <!-- Routes and Journeys panels (V2.012: separate, creation control in each) -->
+            ${renderRoutesPanel(openMap)}
+
+            ${buildElevationGraphHtml(openMap)}
+
+            <!-- Current GPS: demoted to the bottom of the Map screen (V2.013) -->
 <div class="bg-white rounded-xl shadow-sm border border-gray-200 mb-3 overflow-hidden">
   <div class="px-4 py-3 ${gpsInfoExpanded ? 'border-b border-gray-100' : ''} flex items-center justify-between cursor-pointer select-none"
        onclick="toggleMapPanel('gps')">
@@ -20653,52 +20749,6 @@ if (!openMap) {
   </div>` : ''}
 </div>
 
-<!-- Map Layers -->
-<div id="map-layers-details" class="bg-white rounded-xl shadow-sm border border-gray-200 mb-3 overflow-hidden">
-  <div class="px-4 py-3 ${mapLayersExpanded ? 'border-b border-gray-100' : ''} flex items-center justify-between cursor-pointer select-none"
-       onclick="toggleMapPanel('layers')">
-    <h3 class="text-xl font-semibold text-gray-700 flex items-center">
-      <i class="fas fa-layer-group mr-2"></i> Map Layers
-    </h3>
-    <i class="fas ${mapLayersExpanded ? 'fa-chevron-up' : 'fa-chevron-down'} map-panel-chevron text-gray-400"></i>
-  </div>
-  <div class="map-panel-body px-4 py-3 map-layer-grid text-sm" style="${mapLayersExpanded ? '' : 'display:none'}">
-        <label class="map-layer-option select-none">
-            <input id="map-show-routes-cb" type="checkbox" class="h-4 w-4" onchange="(function(cb){showMapRoutes=cb.checked;syncMapLibreLayerVisibility();rerenderCompassIfActive();})(this)" ${showMapRoutes ? 'checked' : ''}>
-            <span>Show Routes</span>
-        </label>
-        <label class="map-layer-option select-none">
-            <input type="checkbox" class="journeys-show-cb h-4 w-4 flex-none" onchange="journeysSetShow(this.checked)" ${showJourneys ? 'checked' : ''}>
-            <span>Show Journeys<small>automatic routes</small></span>
-        </label>
-        <label class="map-layer-option select-none">
-            <input id="map-show-route-labels-cb" type="checkbox" class="h-4 w-4" onchange="(function(cb){showMapRouteLabels=cb.checked;rerenderCompassIfActive();})(this)" ${showMapRouteLabels ? 'checked' : ''}>
-            <span>Route Labels</span>
-        </label>
-        <label class="map-layer-option select-none">
-            <input id="map-show-places-cb" type="checkbox" class="h-4 w-4" onchange="(function(cb){showMapPlaces=cb.checked;syncMapLibreLayerVisibility();rerenderCompassIfActive();})(this)" ${showMapPlaces ? 'checked' : ''}>
-            <span>Show Places</span>
-        </label>
-        <label class="map-layer-option select-none">
-            <input id="map-show-place-labels-cb" type="checkbox" class="h-4 w-4" onchange="(function(cb){showMapPlaceLabels=cb.checked;syncMapLibreLayerVisibility();rerenderCompassIfActive();})(this)" ${showMapPlaceLabels ? 'checked' : ''}>
-            <span>Place Labels</span>
-        </label>
-        <label class="map-layer-option select-none">
-            <input id="map-show-favourites-cb" type="checkbox" class="h-4 w-4" onchange="(function(cb){showMapFavourites=cb.checked;syncMapLibreLayerVisibility();rerenderCompassIfActive();})(this)" ${showMapFavourites ? 'checked' : ''}>
-            <span>Show Favourites</span>
-        </label>
-        <label class="map-layer-option select-none">
-            <input id="map-show-find-labels-cb" type="checkbox" class="h-4 w-4" onchange="(function(cb){showMapFavouriteLabels=cb.checked;rerenderCompassIfActive();})(this)" ${showMapFavouriteLabels ? 'checked' : ''}>
-            <span>Favourite Labels</span>
-        </label>
-  </div>
-</div>
-
-
-            <!-- Routes and Journeys panels (V2.012: separate, creation control in each) -->
-            ${renderRoutesPanel(openMap)}
-
-            ${buildElevationGraphHtml(openMap)}
 
         </div>
     `;
