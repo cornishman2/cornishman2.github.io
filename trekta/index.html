@@ -517,7 +517,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.018
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.019
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1365,7 +1365,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.018';         // change whenever you publish (also the header)
+const APP_VERSION = '2.019';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-21';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -5162,51 +5162,14 @@ function loadAppLimits() {
 }
 
 // Which bottom tab a page belongs to (Settings/Export/Help live under More)
-/** V1.950: which tab Trekta opens on (as Detekta 3.46).
- *  A map is open and you are within 1 km of anything in it -> Map. A new map with nothing in it yet -> Map.
- *  Otherwise (or no position within 10 seconds, or a poor fix) -> the tab you last used.
- *  If you tap anything before the position arrives, it stays where you are. */
-const START_NEAR_MAP_M = 1000;
-let startupTouched = false, startupGpsAsked = false;
-try { document.addEventListener('pointerdown', () => { startupTouched = true; }, { once: true, capture: true }); } catch (e) {}
+/** V2.019: Trekta opens on the tab you last used. It goes to the Map only
+ *  when you tap Map or explicitly open a map; starting never jumps there. */
 function startupLastTab() {
     let t = ''; try { t = localStorage.getItem('trekta_last_tab') || ''; } catch (e) {}
     return ['Home', 'Compass', 'Places', 'Explore', 'More'].includes(t) ? t : 'Home';
 }
-function startupMapBounds(m) {
-    const pts = [];
-    (m.targets || []).forEach(t => { if (t && !t.deleted) { const c = parseLatLonStr(t.coordinates); if (c) pts.push(c); } });
-    (m.tracks || []).forEach(r => (r && !r.deleted ? (r.points || []) : []).forEach(q => { if (isFinite(q.lat) && isFinite(q.lon)) pts.push({ lat: q.lat, lon: q.lon }); }));
-    if (!pts.length) return null;
-    return { s: Math.min(...pts.map(p => p.lat)), n: Math.max(...pts.map(p => p.lat)), w: Math.min(...pts.map(p => p.lon)), e: Math.max(...pts.map(p => p.lon)) };
-}
 function startupChooseTab() {
     currentPage = startupLastTab();
-    const m = (maps || []).find(x => x && x.status === 'Open');
-    if (!m) return;
-    let b = null; try { b = startupMapBounds(m); } catch (e) {}
-    if (!b) { currentPage = 'Compass'; return; }          // nothing logged yet: you probably just made it here
-    if (currentPage === 'Compass' || startupGpsAsked) return;
-    startupGpsAsked = true;
-    const shownTab = currentPage;
-    const ask = () => {
-        try {
-            navigator.geolocation.getCurrentPosition(pos => {
-                if (startupTouched || currentPage !== shownTab) return;
-                const c = pos.coords; if (!c || !(c.accuracy <= START_NEAR_MAP_M)) return;
-                const la = Math.min(Math.max(c.latitude, b.s), b.n), lo = Math.min(Math.max(c.longitude, b.w), b.e);
-                if (distanceMeters(c.latitude, c.longitude, la, lo) > START_NEAR_MAP_M) return;
-                currentPage = 'Compass';
-                render(); try { updateActiveNavButtons(); } catch (e) {}
-            }, () => {}, { enableHighAccuracy: true, timeout: 10000, maximumAge: 120000 });
-        } catch (e) {}
-    };
-    try {
-        if (!navigator.geolocation) return;
-        if (navigator.permissions && navigator.permissions.query) {
-            navigator.permissions.query({ name: 'geolocation' }).then(r => { if (r.state === 'granted') ask(); }).catch(() => {});
-        } else ask();
-    } catch (e) {}
 }
 function getNavTabForPage(page) {
     if (page === 'Home' || page === 'Compass' || page === 'Places') return page;
@@ -5949,7 +5912,7 @@ function renderHelpPage() {
           <div><i class="fas fa-binoculars text-primary mr-2"></i><strong>Explore</strong> — search anywhere and plan places to visit</div>
           <div><i class="fas fa-ellipsis-h text-primary mr-2"></i><strong>More</strong> — Settings, Export &amp; Import, and Help</div>
         </div>
-        <p class="text-sm text-gray-700 mt-2">When you start Trekta within 1 km of anything in your open map, it opens straight onto the Map. Anywhere else, it opens on the tab you last used. If you tap something before the GPS has found you, it stays where you are.</p>
+        <p class="text-sm text-gray-700 mt-2">When you start Trekta, it opens on the tab you last used. It goes to the Map only when you tap Map or open a map.</p>
       </div>
 
       <!-- FULL SCREEN, COPY, EXPLORE -->
@@ -10795,7 +10758,6 @@ async function loadMapsFromDataDbAtStartup() {
     _mapsIdbReady = true;
     try { journeysEnsureMaps(); } catch (_) {}
     if (waited && (!Array.isArray(maps) || !maps.length)) { try { createDemoMapIfNeeded(); } catch (_) {} }
-    if (waited && !startupTouched) startupChooseTab();   // V1.950: the maps arrived late - choose again
     try { localStorage.removeItem('trektaFavourites'); } catch (_) {}   // old, no longer used
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().then(() => checkPhotoSafety()); } catch (_) {}
     await flushMapsSave();
@@ -24947,7 +24909,7 @@ try { const b = document.getElementById('hc-toggle-btn'); if (b) b.setAttribute(
 // The old tester limits are gone; tidy their settings away
 try { localStorage.removeItem('trekta_app_limits_v1'); localStorage.removeItem('trekta_app_runs_v1'); } catch (e) {}
 
-    // V1.950: open on the Map if you are near the open map, otherwise on the tab you last used (as Detekta)
+    // V2.019: open on the tab last used; never jump to the Map on starting
     startupChooseTab();
     render();                    // renders Home by default
     navScrollTop();              // V1.990: every tab starts at its top, refresh included
