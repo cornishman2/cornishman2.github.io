@@ -495,7 +495,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.000
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.001
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1348,7 +1348,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.000';         // change whenever you publish (also the header)
+const APP_VERSION = '2.001';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-21';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -4052,15 +4052,59 @@ function journeySyncFromRoute(j) {
 // --- other maps a journey passes through ---
 /** The area a map covers, from its places, planned routes and journeys
  *  (not counting the journey being asked about), with a margin. */
+// V2.001: map areas are worked out once and reused. Before, every Map
+// page redraw rescanned every journey point for every map (and again for
+// every journey), which could stall the Map tab on a phone with several
+// journey maps. The cache is rebuilt only when a cheap fingerprint of
+// the maps/journeys changes. A journey's own line never counts towards
+// another map's area: journey tracks are left out here and the journeys
+// belonging to a map are added from the journey records themselves.
+let _journeyAreaCache = { key: '', byMapId: new Map() };
+function _journeyAreaKey() {
+    let k = (Array.isArray(maps) ? maps.length : 0) + '/' + (Array.isArray(journeys) ? journeys.length : 0);
+    (Array.isArray(maps) ? maps : []).forEach(m => {
+        if (!m) return;
+        k += '|' + m.id + ':' + (m.dateLastChanged || 0) + ':' + ((m.targets || []).length) + ':' + ((m.tracks || []).length)
+            + ':' + (m.tracks || []).reduce((n, t) => n + ((t && t.points) ? t.points.length : 0), 0);
+    });
+    (Array.isArray(journeys) ? journeys : []).forEach(j => {
+        if (j) k += '|' + j.id + ':' + (j.mapId || '') + ':' + ((j.pts || []).length) + ':' + (j.end || 0);
+    });
+    return k;
+}
+function journeyMapAreaBboxes() {
+    const key = _journeyAreaKey();
+    if (_journeyAreaCache.key === key) return _journeyAreaCache.byMapId;
+    const acc = new Map();
+    const eat = (id, lat, lon) => {
+        if (!isFinite(lat) || !isFinite(lon)) return;
+        let a = acc.get(String(id));
+        if (!a) { a = { minLat: 90, maxLat: -90, minLon: 180, maxLon: -180, n: 0 }; acc.set(String(id), a); }
+        a.n++; if (lat < a.minLat) a.minLat = lat; if (lat > a.maxLat) a.maxLat = lat;
+        if (lon < a.minLon) a.minLon = lon; if (lon > a.maxLon) a.maxLon = lon;
+    };
+    (Array.isArray(maps) ? maps : []).forEach(map => {
+        if (!map) return;
+        (map.targets || []).forEach(t => { const c = t && parseLatLonStr(t.coordinates || ''); if (c) eat(map.id, c.lat, c.lon); });
+        (map.tracks || []).forEach(t => { if (t && !t.journeyId) (t.points || []).forEach(pt => eat(map.id, pt.lat, pt.lon)); });
+    });
+    (Array.isArray(journeys) ? journeys : []).forEach(j => {
+        if (j && j.mapId) (j.pts || []).forEach(pt => eat(j.mapId, pt[1], pt[2]));
+    });
+    const byMapId = new Map();
+    acc.forEach((a, id) => {
+        if (!a.n) return;
+        const latM = 1000 / 111132, lonM = 1000 / (111320 * Math.max(0.2, Math.cos((a.minLat + a.maxLat) / 2 * Math.PI / 180)));
+        byMapId.set(id, { minLat: a.minLat - latM, maxLat: a.maxLat + latM, minLon: a.minLon - lonM, maxLon: a.maxLon + lonM });
+    });
+    _journeyAreaCache = { key, byMapId };
+    return byMapId;
+}
 function journeyMapAreaBbox(map, excludeJourneyId) {
-    let minLat = 90, maxLat = -90, minLon = 180, maxLon = -180, n = 0;
-    const eat = (lat, lon) => { if (!isFinite(lat) || !isFinite(lon)) return; n++; if (lat < minLat) minLat = lat; if (lat > maxLat) maxLat = lat; if (lon < minLon) minLon = lon; if (lon > maxLon) maxLon = lon; };
-    (map.targets || []).forEach(t => { const c = parseLatLonStr(t.coordinates || ''); if (c) eat(c.lat, c.lon); });
-    (map.tracks || []).forEach(t => { if (excludeJourneyId && t.journeyId === excludeJourneyId) return; (t.points || []).forEach(p => eat(p.lat, p.lon)); });
-    journeys.forEach(j => { if (j.mapId === map.id && j.id !== excludeJourneyId) (j.pts || []).forEach(p => eat(p[1], p[2])); });
-    if (!n) return null;
-    const latM = 1000 / 111132, lonM = 1000 / (111320 * Math.max(0.2, Math.cos((minLat + maxLat) / 2 * Math.PI / 180)));
-    return { minLat: minLat - latM, maxLat: maxLat + latM, minLon: minLon - lonM, maxLon: maxLon + lonM };
+    if (!map) return null;
+    // The cached area never includes the asked-about journey in another
+    // map (see above), so it serves both callers.
+    return journeyMapAreaBboxes().get(String(map.id)) || null;
 }
 function segHitsBbox(a, b, bb) {
     const inB = p => p[0] >= bb.minLat && p[0] <= bb.maxLat && p[1] >= bb.minLon && p[1] <= bb.maxLon;
@@ -12976,7 +13020,9 @@ function updateMapWithUserLocationAndRender() {
             renderPlacePlot(places, userCoord);
         }
         if (savedScroll > 0) requestAnimationFrame(() => window.scrollTo(0, savedScroll));
-        attachPageEventListeners();
+        // V2.001: no attachPageEventListeners() here - the DOM did not
+        // change, and re-wiring every 800ms stacked thousands of duplicate
+        // listeners on the same buttons/checkboxes, freezing the Map tab.
         return;
     }
 
@@ -17368,7 +17414,8 @@ function rerenderCompassIfActive() {
             // Update GPS button text to reflect current state
             const gpsBtn = document.getElementById('toggle-gps-btn');
             if (gpsBtn) updateGpsBtnLook(gpsBtn);
-            if (typeof attachPageEventListeners === 'function') attachPageEventListeners();
+            // V2.001: light refresh, DOM unchanged - do not re-wire
+            // listeners (see updateMapWithUserLocationAndRender).
             return;
         }
 
@@ -17533,12 +17580,29 @@ function clearMapLibreOverlay() {
     if (_mlUserMarker) { _mlUserMarker.remove(); _mlUserMarker = null; }
 }
 
+let _mlOverlaySig = '';
 function updateMapLibreOverlay(parsedCoords, drawRoutes, userCoord, invZoom, pinZoomScale, routesOnly) {
     if (!_mlMap) return;
     if (!_mlMapReady) {
         _mlPendingOverlay = { parsedCoords, drawRoutes, userCoord, invZoom, pinZoomScale };
         return;
     }
+    // V2.001: the Map tab refreshes about once a second. Rebuilding every
+    // route/place feature and re-uploading it to the map each time made
+    // the tab feel unresponsive, especially with long journey lines.
+    // Skip that work when nothing drawn has changed; the blue dot,
+    // accuracy ring and navigation/follow overlays still update below.
+    const _sig = (routesOnly ? 'R' : 'F') + '|' + (drawRoutes || []).map(r => {
+        const pts = (r && r.points) || [], last = pts[pts.length - 1] || {};
+        return [r && r.id, pts.length, last.lat, last.lon, r && r.isRecording ? 1 : 0,
+                r && r.color, r && r.type, r && r.name].join(':');
+    }).join('|') + '#' + (parsedCoords || []).filter(t => !t.isUser).map(t =>
+        [t.id, t.lat, t.lon, t.type, t.status, t.favourite || t.isFavourite ? 1 : 0, t.description].join(':')
+    ).join('|') + '#' + [showMapRoutes, showJourneys, showMapPlaces, showMapPlaceLabels, showMapFavourites].join(',');
+    const _unchanged = _sig === _mlOverlaySig && !!_mlMap.getSource('trekta-routes')
+        && (routesOnly || !!_mlMap.getSource('trekta-places'));
+    if (!_unchanged) {
+    _mlOverlaySig = _sig;
     // ── Routes as GeoJSON ────────────────────────────────────────────────────
     const routeFeatures = [];
     drawRoutes.forEach(route => routeLineParts(route).forEach(part => routeFeatures.push({   // V1.918: gaps drawn dashed
@@ -17702,6 +17766,7 @@ function updateMapLibreOverlay(parsedCoords, drawRoutes, userCoord, invZoom, pin
         });
     }
 
+    } // end unchanged-overlay skip (V2.001)
     // ── User position marker ─────────────────────────────────────────────────
     if (userCoord) {
         const isRecording = isAnyRouteRecording ? isAnyRouteRecording() : false;
@@ -17772,13 +17837,17 @@ function applyMapLock() {
         }
         // As in Detekta: a locked map on the Map tab lets the page scroll
         // up and down over it (touch-action pan-y), instead of swallowing
-        // every touch and leaving the tab feeling unresponsive.
+        // every touch and leaving the tab feeling unresponsive. V2.001:
+        // set it on every container the touch can land on, not just the
+        // canvas - the outer boxes kept touch-action:none, so the page
+        // still would not scroll over a locked map.
         try {
-            const ta = (mapLocked && scrollPage) ? 'pan-y' : '';
-            const cc = m.getCanvasContainer && m.getCanvasContainer();
-            if (cc && cc.style.touchAction !== ta) cc.style.touchAction = ta;
-            const cv = m.getCanvas && m.getCanvas();
-            if (cv && cv.style.touchAction !== ta) cv.style.touchAction = ta;
+            const ta = (mapLocked && scrollPage) ? 'pan-y' : 'none';
+            const els = [];
+            try { const c = m.getContainer && m.getContainer(); if (c) els.push(c, c.parentElement); } catch (e) {}
+            try { const cc = m.getCanvasContainer && m.getCanvasContainer(); if (cc) els.push(cc); } catch (e) {}
+            try { const cv = m.getCanvas && m.getCanvas(); if (cv) els.push(cv); } catch (e) {}
+            els.forEach(el => { if (el && el.style && el.style.touchAction !== ta) el.style.touchAction = ta; });
         } catch (e) {}
     });
 }
@@ -18769,6 +18838,36 @@ function renderPlacePlot(places, userCoordsOrNull = null) {
         !isNaN(effectiveUserCoords.lat) &&
         !isNaN(effectiveUserCoords.lon);
     updateGpsWaitBadge(!hasUserGPS && showUserPosition);   // V1.955: say when the map is still waiting for a fix
+
+    // V2.001 fast path: with the live map ready, the pin/route HTML and
+    // SVG built below are thrown away (the map draws GeoJSON instead),
+    // yet they were rebuilt on every refresh - every route point, every
+    // 800ms. Go straight to the overlay update.
+    if (typeof _mlMap !== 'undefined' && _mlMap && _mlMapReady) {
+        const _om = maps.find(m => m && m.status === 'Open');
+        const _parsed = (places || []).map(t => {
+            const parts = String((t && t.coordinates) || '').split(',').map(c => parseFloat(String(c).trim()));
+            return { id: t.id, lat: parts[0], lon: parts[1], description: t.description, type: t.type,
+                     findType: t.findType, category: t.category, status: t.status, rating: t.rating,
+                     accuracy: parseFloat(t.accuracy) || 0, centerOnMap: !!t.centerOnMap,
+                     isFavourite: !!t.isFavourite || (String(t.type || '').toLowerCase() === 'find'),
+                     favourite: !!t.favourite, isUser: false };
+        }).filter(c => isFinite(c.lat) && isFinite(c.lon));
+        const _visible = (_om && Array.isArray(_om.tracks))
+            ? _om.tracks.filter(t => t && t.isVisible !== false && Array.isArray(t.points) && t.points.length > 1) : [];
+        const _draw = _visible.filter(r => isJourneyTrack(r, _om) ? showJourneys : showMapRoutes);
+        const _user = hasUserGPS ? { id: 'user', lat: effectiveUserCoords.lat, lon: effectiveUserCoords.lon,
+            description: 'You', type: 'User', category: '', status: '', accuracy: userAccuracy,
+            centerOnMap: false, isFavourite: false, isUser: true } : null;
+        requestAnimationFrame(() => {
+            updateMapLibreOverlay(_parsed, _draw, _user, invZoom, pinZoomScale);
+            try { applyMapLock(); } catch (e) {}
+        });
+        const _h = isMapFullscreen ? 'calc(100vh - 140px)' : Math.min(window.innerWidth - 32, 480) + 'px';
+        const _ta = (typeof mapLocked !== 'undefined' && mapLocked && !isMapFullscreen) ? 'pan-y' : 'none';
+        return '<div class="relative w-full bg-transparent rounded-xl border border-gray-200 overflow-hidden"'
+            + ' style="height: ' + _h + ';touch-action:' + _ta + ';" id="place-map-container"></div>';
+    }
 
     const userAccuracy = (typeof currentUserAccuracy === 'number') ? currentUserAccuracy : 0;
     const diameterInMeters = userAccuracy * 2;
@@ -23207,6 +23306,8 @@ if (privacyBtn) {
 const routeVisibilityToggles = document.querySelectorAll('.route-visibility-toggle');
 if (routeVisibilityToggles && routeVisibilityToggles.length > 0) {
     routeVisibilityToggles.forEach(cb => {
+        if (cb.dataset.trektaWired) return;   // V2.001: once per element
+        cb.dataset.trektaWired = '1';
         cb.addEventListener('change', (e) => {
             e.preventDefault();
             e.stopPropagation();
