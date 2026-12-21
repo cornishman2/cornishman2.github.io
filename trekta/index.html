@@ -517,7 +517,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.019
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.020
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1365,7 +1365,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.019';         // change whenever you publish (also the header)
+const APP_VERSION = '2.020';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-21';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -5246,7 +5246,7 @@ const TOURS = {
         { page: 'Compass', target: () => tourVisible('#place-map-container'),
           text: "This is the Map tab. It shows your places and routes, with your position as a blue dot. Pinch to zoom, and use the buttons on the map for full screen and more. When you start Trekta near your open map, it opens straight on the Map. Anywhere else, it opens on the tab you last used." },
         { page: 'Compass', target: () => { const b = document.querySelector('[onclick^="qlP=\'\';quickSaveFormPlace"]'); return (b && b.closest('.rounded-xl')) || tourVisible('#map-canvas-controls'); },
-          text: "To save where you are, use Quick Log. Pick a type, add a name if you like, then tap Quick Save. The star buttons save it with a rating in one tap, and the camera buttons take a photo first." },
+          text: "To save where you are, use Quick Log. Add a name if you like, add a photo if you like, then tap Save place. Type, rating and status can be set later on the place card." },
         { page: 'Compass', target: () => document.querySelector('div[onclick="toggleMapRouting()"]'),
           text: "To record a walk, a ride or a drive, open Record a journey and tap Record journey. Trekta also records journeys by itself when you travel with it open." },
         { page: 'Places', target: () => document.getElementById('places-list'),
@@ -5266,13 +5266,11 @@ const TOUR_PC = id => document.querySelector(`[data-place-card-id="${id}"]`);
 TOURS.places = { title: 'Places in depth', mins: 4, icon: 'fa-map-marker-alt', steps: [
     { text: "This tour goes deeper into places: logging them quickly, adding photos, editing them, and finding your way back." },
     { page: 'Compass', setup: () => { quickLogMin = false; }, target: () => tourVisible('#quick-form-name'),
-      text: "In Quick Log, the name comes first. Type one, or leave it blank and Trekta names the place for you from its type and the nearest town." },
-    { page: 'Compass', target: () => { const n = document.getElementById('ql-nearby'), r = document.getElementById('ql-recent'); return tourVisible('#ql-type-btn'); },
-      text: "Tap the Type box to choose a type. Search at the top (type s t a for station), pick one of your recent types, or choose from the full list. With signal, Trekta also suggests what's around you, like the café you're standing in." },
+      text: "In Quick Log, the name is optional. Type one, or leave it blank and Trekta names the place for you from the map and the time." },
     { page: 'Compass', target: () => document.querySelector('[onclick^="qlP=\'\';document.getElementById(\'quick-form-photo-input\')"]'),
-      text: "Tap Photo to take a picture first. Then tap Quick Save, and the place and photo are saved together." },
-    { page: 'Compass', target: () => { const g = [...document.querySelectorAll('#map-canvas-controls .grid-cols-5')]; return g.length ? g[0].parentElement : null; },
-      text: "The star buttons save the place with a rating in one tap. The camera and star buttons take a photo first, then save it with the rating." },
+      text: "Tap Photo to take a picture first. Then tap Save place, and the place and photo are saved together." },
+    { page: 'Compass', target: () => document.querySelector('[onclick^="qlP=\'\';quickSaveFormPlace"]'),
+      text: "Tap Save place and it is saved where you are. Type, rating, status and notes can all be added later on the place card." },
     { page: 'Places', setup: () => { placesFilterExpanded = true; }, target: () => { const b = document.querySelector('[onclick="placeSortMode=\'date\';render()"]'); return b ? b.parentElement : null; },
       text: "On the Places tab, the newest places are at the top. Under Search and Filter you can find a place by name, sort them by type instead, or show only some." },
     { page: 'Places', setup: () => { expandedPlaceIds.add('__tp1'); }, target: () => TOUR_PC('__tp1'),
@@ -5426,7 +5424,7 @@ TOURS.start = { title: 'Getting Started', mins: 3, icon: 'fa-flag-checkered', st
     { page: 'Compass', setup: () => { quickLogMin = true; }, target: () => tourVisible('[onclick="setQuickLogMin(false)"]') || tourVisible('[onclick="setQuickLogMin(true)"]'),
       text: "To save the spot where you're standing, you use the green Quick Log a Place bar. Tapping it opens the quick save panel. Tapping its arrow again closes the panel, so you can see more of the map." },
     { page: 'Compass', setup: () => { quickLogMin = false; }, target: () => tourVisible('[onclick^="qlP=\'\';quickSaveFormPlace"]'),
-      text: "This is the quick save panel, now open. You choose a type, such as café or viewpoint, add a name if you like, then tap the Quick Save button. The star buttons save the place with a rating in one tap. It's the fastest way to keep a note of somewhere you'd like to remember, or to visit again." },
+      text: "This is Quick Log, now open. Add a name if you like, add a photo if you like, then tap Save place. It is the fastest way to keep a note of somewhere you would like to remember, or to visit again. The details can be added later." },
     { page: 'Places', target: () => document.getElementById('places-list'),
       text: "This is what you see when you tap Places at the bottom of the screen. It lists everything you've saved, newest first." },
     { page: 'Places', setup: () => { expandedPlaceIds.delete('__tp1'); }, target: () => { const c = TOUR_PC('__tp1'), i = c && c.querySelector('.fa-chevron-down, .fa-chevron-up'); return i ? (i.parentElement.closest('[onclick]') ? i : i) : c; },
@@ -5437,13 +5435,11 @@ TOURS.start = { title: 'Getting Started', mins: 3, icon: 'fa-flag-checkered', st
 TOURS.places = { title: 'Places in depth', mins: 4, icon: 'fa-map-marker-alt', steps: [
     { text: "This tour shows how to save places quickly, add photos, and keep useful notes about them." },
     { page: 'Compass', setup: () => { quickLogMin = false; }, target: () => tourVisible('#quick-form-name'),
-      text: "In Quick Log, the name comes first. Type one if you want, or leave it blank and Trekta names the place for you from its type and the nearest town, so you never end up with a list of places called Unnamed." },
-    { page: 'Compass', target: () => { const n = document.getElementById('ql-nearby'), r = document.getElementById('ql-recent'); return tourVisible('#ql-type-btn'); },
-      text: "Tap the Type box to choose a type. At the top you can search: type S T A for station. Below are the types you use most, then the full list. Tap one and the box closes. When there's an internet connection, Trekta also suggests what's around you, like the café you're standing in, and fills in its name for you." },
+      text: "In Quick Log, the name is optional. Type one if you want, or leave it blank and Trekta names the place for you from the map and the time, so you never end up with a list of places called Unnamed." },
     { page: 'Compass', target: () => document.querySelector('[onclick^="qlP=\'\';document.getElementById(\'quick-form-photo-input\')"]'),
-      text: "Tap Photo to take a picture first, then tap Quick Save. The photo is kept with the place, so later you can see exactly what it was." },
-    { page: 'Compass', target: () => { const g = [...document.querySelectorAll('#map-canvas-controls .grid-cols-5')]; return g.length ? g[0].parentElement : null; },
-      text: "These buttons save the place and give it a rating at the same time. Tap 1 to 5 stars for a quick save with a rating. The camera buttons take a photo first, then save it with the rating. Handy when you only have a moment." },
+      text: "Tap Photo to take a picture first, then tap Save place. The photo is kept with the place, so later you can see exactly what it was." },
+    { page: 'Compass', target: () => document.querySelector('[onclick^="qlP=\'\';quickSaveFormPlace"]'),
+      text: "Tap Save place and it is saved where you are. Type, rating, status and notes can all be added later on the place card. Handy when you only have a moment." },
     { page: 'Places', setup: () => { placesFilterExpanded = true; }, target: () => { const b = document.querySelector('[onclick="placeSortMode=\'date\';render()"]'); return b ? b.parentElement : null; },
       text: "On the Places tab, the newest places come first. Open Search and Filter to find a place by name, sort them by type instead, or show only some, such as places you still want to visit." },
     { page: 'Places', setup: () => { expandedPlaceIds.add('__tp1'); }, target: () => TOUR_PC('__tp1'),
@@ -5961,7 +5957,7 @@ function renderHelpPage() {
       <div class="bg-white rounded-xl shadow border border-gray-100 p-4">
         <h3 class="text-lg font-bold text-primary mb-2 flex items-center gap-2"><i class="fas fa-compass"></i> Map Page</h3>
         <p class="text-sm text-gray-700 mb-3">The main field screen: a map of the open map's places and routes, with your GPS position as a pulsing dot. Drag to move the map and pinch to zoom; the buttons in the map's corner are: <i class="fas fa-expand"></i> full screen, <i class="fas fa-binoculars"></i> Explore from here, <i class="fas fa-expand-arrows-alt"></i> fit everything, <i class="fas fa-location-arrow"></i> show or hide your position, and <i class="fas fa-lock"></i> <strong>lock</strong>.</p>
-        <p class="text-sm text-gray-700 mb-3">The pale blue circle round your position shows how accurate the GPS says it is — you are probably somewhere inside it. The map switches between tabs without losing your zoom and position; <i class="fas fa-expand-arrows-alt"></i> fit everything shows the whole map again. The map's credit (OpenFreeMap / OpenStreetMap) is the small line under the star buttons.</p>
+        <p class="text-sm text-gray-700 mb-3">The pale blue circle round your position shows how accurate the GPS says it is — you are probably somewhere inside it. The map switches between tabs without losing your zoom and position; <i class="fas fa-expand-arrows-alt"></i> fit everything shows the whole map again. The map's credit (OpenFreeMap / OpenStreetMap) is the small line on the map.</p>
         <p class="text-sm text-gray-700 mb-3"><strong>Lock</strong> stops touches moving or zooming the map, so it can't be knocked in a pocket or on a bike mount. Tapping a place still opens it, and a finger on the map scrolls the page. The map <strong>locks itself when you start recording a journey</strong>; tap the padlock and choose Unlock map.</p>
         <p class="text-sm font-bold text-gray-700 mb-1">Map pictures and no signal</p>
         <p class="text-sm text-gray-700 mb-3">The map pictures come from <strong>OpenFreeMap</strong> (free, built from OpenStreetMap). They are downloaded when you view an area and kept on your phone, so areas you have already looked at still show without signal. Before a trip to somewhere with poor signal, open the map at home and look around the area at the zoom levels you will use. Your places, routes and photos never need signal.</p>
@@ -5986,27 +5982,14 @@ function renderHelpPage() {
         <p class="text-xs text-gray-500 mb-3">Favourites are displayed slightly larger with a small red heart. Pin labels show the place name and star rating. Pins grow as you zoom in, then stay a fixed size so they naturally separate.</p>
 
         <hr class="border-t border-gray-100 my-3">
-        <p class="text-sm font-bold text-gray-700 mb-1">Quick log form</p>
+        <p class="text-sm font-bold text-gray-700 mb-1">Quick Log a Place</p>
         <div class="text-sm text-gray-700 space-y-1 mb-3">
-          <div><strong>Type</strong> — tap the Type box and choose from separate expandable category lists, as in Quick Log.</div>
-          <div><strong>Name</strong> — optional. Defaults to the type if left blank.</div>
-          <div><strong>Photo</strong> — opens camera. Photo held ready — button turns green. Place not saved yet.</div>
-          <div><strong>Not visited / Visited</strong> — sets the initial status.</div>
-          <div><strong>Quick Save</strong> — saves the place with whatever has been filled in, including the photo.</div>
-          <div>Tap <i class="fas fa-chevron-up"></i> in its heading to shrink the form to a thin bar when it's in the way; tap the bar to open it again. Trekta remembers which way you left it.</div>
+          <div><strong>Name</strong> — optional. If you leave it blank, Trekta names the place from the map and the time.</div>
+          <div><strong>Photo</strong> — opens the camera. The photo is held ready and the button turns green. The place is not saved yet.</div>
+          <div><strong>Save place</strong> — saves the place, with the photo if you took one. On the Map it saves at your GPS position and marks it Visited. In Explore it saves at the red cross and marks it Not visited.</div>
+          <div>Type, rating, status and notes can be changed later on the place card.</div>
+          <div>Tap <i class="fas fa-chevron-up"></i> in its heading to shrink Quick Log to a thin bar when it is in the way; tap the bar to open it again. Trekta remembers which way you left it.</div>
         </div>
-
-        <hr class="border-t border-gray-100 my-3">
-        <p class="text-sm font-bold text-gray-700 mb-1">Star buttons</p>
-        <p class="text-sm text-gray-700 mb-2">Two rows of five star buttons log a place instantly. They pick up the Name and Type from the quick log form.</p>
-        <div class="flex gap-1 flex-wrap text-xs mb-3">
-          <span class="px-2 py-1 rounded bg-red-500 text-white font-semibold">&#9733; Avoid</span>
-          <span class="px-2 py-1 rounded bg-gray-900 text-white font-semibold">&#9733;&#9733; Visited</span>
-          <span class="px-2 py-1 rounded bg-gray-900 text-white font-semibold">&#9733;&#9733;&#9733; Visited</span>
-          <span class="px-2 py-1 rounded bg-yellow-400 text-gray-900 font-semibold">&#9733;&#9733;&#9733;&#9733; To return</span>
-          <span class="px-2 py-1 rounded bg-yellow-400 text-gray-900 font-semibold">&#9733;&#9733;&#9733;&#9733;&#9733; To return</span>
-        </div>
-        <p class="text-xs text-gray-500 mb-3">Row 1 (camera + stars) opens camera first then saves. Row 2 (stars only) saves immediately.</p>
 
         <hr class="border-t border-gray-100 my-3">
         <p class="text-sm font-bold text-gray-700 mb-1">Recording a route</p>
@@ -6110,7 +6093,7 @@ function renderHelpPage() {
           </div>
           <div class="flex gap-3 items-start">
             <span class="flex-none w-6 h-6 rounded-full bg-green-700 text-white text-xs font-bold flex items-center justify-center mt-0.5">4</span>
-            <div><strong>Log places.</strong> Select a type in the quick log form, optionally add a name and photo, then tap Quick Save. Or use the star buttons for instant logging.</div>
+            <div><strong>Log places.</strong> In Quick Log, optionally add a name and photo, then tap Save place. Details can be added later on the place card.</div>
           </div>
           <div class="flex gap-3 items-start">
             <span class="flex-none w-6 h-6 rounded-full bg-green-700 text-white text-xs font-bold flex items-center justify-center mt-0.5">5</span>
@@ -24109,17 +24092,9 @@ function setQuickLogMin(on) {
     refreshCompassPanels();
 }
 function buildQuickFormHtml(openMap, p = '', panel = false) {
-    const _wasSearching = !!(document.activeElement && document.activeElement.id === p + 'ql-search');
-    setTimeout(() => { const keep = qlP; qlP = p; qlRenderTypeRows(); qlShowNearby(); qlFetchNearby();
-        if (qlPickerOpenFor === p) { const b = qlEl('ql-type-btn'); if (b) b.innerHTML = qlTypeBtnInner(_quickFormType).replace('fa-chevron-down', 'fa-chevron-up');
-            if (_wasSearching) { const i = qlEl('ql-search'); if (i) { i.focus(); try { i.setSelectionRange(i.value.length, i.value.length); } catch (e) {} } } }
-        qlP = keep; }, 0);   // V1.916
-    const notVisClass = _quickFormStatus === 'Not visited'
-        ? 'bg-green-500 text-white' : 'bg-gray-100 text-gray-700';
-    const visClass = _quickFormStatus === 'Visited'
-        ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-700';
-
-    if (!panel && qlPanelOpen) return '';          // V1.917: one copy at a time (the full-screen or Explore panel is open)
+    // V2.020: Quick Log is only an optional name, Photo and Save place.
+    // Type, rating and status are details for the place card afterwards.
+    if (!panel && qlPanelOpen) return '';          // one copy at a time (full-screen or Explore panel is open)
     if (quickLogMin && !panel) {
         return `<div class="bg-green-50 px-3 py-1 rounded-xl shadow-sm border border-green-200 mb-2 flex items-center gap-2 cursor-pointer select-none"
                      onclick="setQuickLogMin(false)" title="Show the Quick Log form">
@@ -24141,24 +24116,10 @@ function buildQuickFormHtml(openMap, p = '', panel = false) {
                     class="w-9 h-9 -my-1 flex items-center justify-center rounded-lg text-green-700 hover:bg-green-100 flex-none"><i class="fas fa-chevron-up"></i></button>`}
         </div>
         <div class="space-y-2">
-            <div id="${p}ql-nearby"></div>
-            <!-- V1.954: Name first, then one Type box that opens a picker -->
             <input type="text" id="${p}quick-form-name" placeholder="Name (optional)"
                    value="${qlEsc(_quickFormName)}"
                    oninput="_quickFormName=this.value"
                    class="w-full border border-gray-300 rounded-md p-2 text-base">
-            <input type="hidden" id="${p}quick-form-type" value="${qlEsc(_quickFormType)}">
-            <button type="button" id="${p}ql-type-btn" onclick="qlP='${p}';qlToggleTypePicker()"
-                    class="w-full flex items-center gap-2 border border-gray-300 rounded-md px-3 py-2 text-base bg-white text-left">
-                ${qlTypeBtnInner(_quickFormType)}
-            </button>
-            <div id="${p}ql-picker" style="${qlPickerOpenFor === p ? '' : 'display:none;'}" class="ql-picker rounded-lg border border-green-300 bg-white p-2 space-y-2">
-                <input type="search" id="${p}ql-search" placeholder="Search types (e.g. sta, pub, beach)" autocomplete="off" value="${qlPickerOpenFor === p ? qlEsc(qlSearchText) : ''}"
-                       onfocus="qlP='${p}'" oninput="qlP='${p}';qlSearchText=this.value;qlRenderTypeRows()" class="w-full border border-gray-300 rounded-md p-2 text-sm">
-                <div id="${p}ql-search-results" onclick="qlP='${p}'"></div>
-                <div id="${p}ql-recent"></div>
-                <div id="${p}ql-all" style="max-height:40vh;overflow-y:auto;"></div>
-            </div>
             <div class="flex gap-2">
                 <button type="button"
                         onclick="qlP='${p}';document.getElementById('quick-form-photo-input').click()"
@@ -24166,41 +24127,15 @@ function buildQuickFormHtml(openMap, p = '', panel = false) {
                     <i class="fas fa-camera mr-1"></i> ${_quickFormPhotoRef ? '✓ Photo' : 'Photo'}
                 </button>
                 <button type="button"
-                        onclick="qlP='${p}';_quickFormStatus='Not visited';qlRefresh()"
-                        class="flex-1 py-2 rounded-lg text-sm font-semibold ${notVisClass}">
-                    Not visited
-                </button>
-                <button type="button"
-                        onclick="qlP='${p}';_quickFormStatus='Visited';qlRefresh()"
-                        class="flex-1 py-2 rounded-lg text-sm font-semibold ${visClass}">
-                    Visited
+                        onclick="qlP='${p}';quickSaveFormPlace()"
+                        class="flex-1 py-2 rounded-lg font-bold text-sm text-white shadow"
+                        style="background-color:rgb(var(--color-primary))">
+                    Save place
                 </button>
             </div>
-            <button type="button"
-                    onclick="qlP='${p}';quickSaveFormPlace()"
-                    class="w-full py-2 rounded-lg font-bold text-sm text-white shadow"
-                    style="background-color:rgb(var(--color-primary))">
-                Quick Save
-            </button>
-            ${p !== 'ex-' ? qlStarRowsHtml(p, panel) : ''}
         </div>
     </div>`;
 }
-// V1.922: one-tap buttons inside the Quick Log panel: save with a rating, or take a photo and save with a rating
-function qlStarRowsHtml(p, panel) {
-    const cols = ['#ef4444', '#1f2937', '#1f2937', '#eab308', '#eab308'];
-    const close = panel ? 'closeQlPanel();' : '';
-    const row = (photo) => cols.map((c, i) => `<button type="button" class="ql-star w-full py-2.5 rounded-lg text-white font-extrabold text-xs shadow leading-tight" style="background:${c};"
-            onclick="qlP='${p}';${photo ? `if(gpsFixOrWarn()){_quickPhotoStarPlace(${i + 1});document.getElementById('quick-photo-place-input').click();}` : `quickLogStarPlace(${i + 1});`}${close}">
-            ${photo ? '<i class="fas fa-camera" style="font-size:13px;"></i> ' : ''}${i + 1}★</button>`).join('');
-    return `<div class="pt-2 mt-1 border-t border-green-200">
-            <div class="text-xs font-semibold text-green-800 mb-1">One tap: save with a rating</div>
-            <div class="grid grid-cols-5 gap-2">${row(false)}</div>
-            <div class="text-xs font-semibold text-green-800 mt-2 mb-1">Photo, then save with a rating</div>
-            <div class="grid grid-cols-5 gap-2">${row(true)}</div>
-        </div>`;
-}
-
 function buildElevationGraphHtml(openMap) {
     if (!openMap || !Array.isArray(openMap.tracks)) return '';
 
@@ -24428,11 +24363,14 @@ function _getQuickFormNameAndType() {
 }
 
 async function quickSaveFormPlace() {
-    const { type, name } = _getQuickFormNameAndType();
+    const nameEl = qlEl('quick-form-name');
+    const typed = ((nameEl && nameEl.value.trim()) || _quickFormName.trim());
+    const openMap = maps.find(s => s.status === 'Open');
     const opts = {
-        description: name,
-        type: type,
-        status: _quickFormStatus,
+        description: typed || placeAutoName(openMap, Date.now()),
+        type: 'Something else',
+        // At your GPS position you are there; at the Explore cross you may not be.
+        status: qlP === 'ex-' ? 'Not visited' : 'Visited',
         rating: ''
     };
     if (_quickFormPhotoRef) {
@@ -24442,12 +24380,9 @@ async function quickSaveFormPlace() {
     if (qlP === 'ex-' && typeof exploreMap !== 'undefined' && exploreMap) { const c = exploreMap.getCenter(); opts.coords = { lat: c.lat, lon: c.lng }; opts.fromExplore = true; }
     const ok = quickLogPlaceByCategory('', 'QUICK', opts);
     if (ok === false) return;
-    qlRememberType(type);   // V1.916
-    // Reset form
     _quickFormName = '';
-    _quickFormStatus = 'Not visited';
     _quickFormPhotoRef = null;
-    if (qlPanelOpen && qlP === qlPanelOpen) closeQlPanel();   // V1.917: the panel slides away after adding
+    if (qlPanelOpen && qlP === qlPanelOpen) closeQlPanel();
     else refreshCompassPanels();
 }
 
@@ -24462,7 +24397,7 @@ async function handleQuickFormPhotoSelected(event) {
         const refs    = await saveDataUrlsAsPhotoRefs([dataUrl]);
         if (!refs[0]) throw new Error('The photo could not be stored');
         _quickFormPhotoRef = refs[0];
-        showMessage('Photo ready — tap Quick Save.', 'success');
+        showMessage('Photo ready — tap Save place.', 'success');
         qlRefresh();
     } catch(e) {
         console.error('Quick form photo error:', e);
@@ -24489,7 +24424,7 @@ function _quickPhotoStarPlace(stars) {
 }
 
 let _quickPhotoPlacePending = null;
-let _quickFormPhotoRef = null;  // photo held ready for Quick Save
+let _quickFormPhotoRef = null;  // photo held ready for Save place
 
 
 
