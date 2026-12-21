@@ -408,6 +408,28 @@ return maplibregl$1;
   html.hc #planned-route-toolbar .prt-tool { border: 2px solid #000; }
   html.hc #planned-route-toolbar .prt-save { background: #000; color: #fff; border: 2px solid #000; }
 
+
+  /* V1.973: tidy Routes cards and Map Layers alignment */
+  .map-layer-grid { display:grid; grid-template-columns:1fr 1fr; column-gap:18px; row-gap:4px; align-items:start; }
+  .map-layer-option { display:flex; align-items:flex-start; gap:10px; min-height:44px; padding:7px 0; line-height:1.2; cursor:pointer; }
+  .map-layer-option input[type="checkbox"] { flex:0 0 auto; width:22px; height:22px; margin:1px 0 0; }
+  .map-layer-option span { padding-top:2px; }
+  .map-layer-option small { display:block; font-size:12px; font-weight:600; color:#4b5563; }
+  html.hc .map-layer-option small { color:#000; }
+  .route-card { padding:12px 0; }
+  .route-card-main { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; align-items:start; }
+  .route-card-head { display:flex; align-items:flex-start; gap:10px; min-width:0; }
+  .route-card-head > input[type="checkbox"] { flex:0 0 auto; width:22px; height:22px; margin-top:2px; }
+  .route-colour-dot { flex:0 0 auto; width:16px; height:16px; margin-top:5px; border-radius:999px; border:2px solid #111827; }
+  .route-card-text { display:flex; flex-direction:column; min-width:0; flex:1; }
+  .route-card-title { display:flex; align-items:center; flex-wrap:wrap; gap:6px; font-size:16px; font-weight:800; line-height:1.25; }
+  .route-card-meta { margin-top:2px; font-size:13px; line-height:1.35; }
+  .route-card-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .route-card-actions button { flex:1 1 118px; min-height:42px; margin:0 !important; padding:8px 10px !important; border-radius:10px !important; font-size:13px !important; }
+  .route-card-tools { display:flex; align-items:center; gap:8px; }
+  .route-card-tools button { width:44px; height:44px; padding:0 !important; display:flex; align-items:center; justify-content:center; border-radius:10px !important; }
+  @media (max-width:380px){ .map-layer-grid{column-gap:12px} .route-card-actions button{flex-basis:104px} }
+
   /* The Sunlight button itself */
   #hc-toggle-btn { white-space: nowrap; }
   html.hc #hc-toggle-btn { background: #000 !important; color: #fff !important; border-color: #000 !important; }
@@ -440,7 +462,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.972
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.973
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1601,7 +1623,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '1.972';         // change whenever you publish (also the header)
+const APP_VERSION = '1.973';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-21';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -8839,7 +8861,7 @@ function photoSafetyMissingHtml(ps) {
         <div class="mb-4 p-4 rounded-xl border-2 border-red-600 bg-red-50" role="alert">
             <p class="font-extrabold text-red-700 text-lg mb-1"><i class="fas fa-exclamation-triangle mr-1"></i>${ps.missing} photo${ps.missing === 1 ? ' is' : 's are'} missing from this phone</p>
             <p class="text-sm text-gray-800 mb-2">The phone's web browser deleted ${ps.missing === 1 ? 'it' : 'them'}, usually because the phone ran low on space. Your maps and places are safe; only the photos have gone.</p>
-            ${ps.digs.length ? `<div class="mb-2">${ps.digs.slice(0, 8).map(d => `<div class="flex items-center justify-between gap-2 py-1"><span class="text-sm font-semibold text-gray-800">${escapeHtml(d.name)} (${d.n})</span>
+            ${ps.digs.length ? `<div class="mb-2">${ps.digs.slice(0, 8).map(d => `<div class="route-card-main"><span class="text-sm font-semibold text-gray-800">${escapeHtml(d.name)} (${d.n})</span>
                 <button type="button" onclick="bkRepairDig('${escapeHtml(String(d.id))}', false)" class="flex-none px-3 py-2 rounded-lg bg-red-600 text-white text-sm font-bold"><i class="fas fa-tools mr-1"></i>Repair</button></div>`).join('')}</div>` : ''}
             <p class="text-sm text-gray-800 mb-1"><strong>To get them back:</strong> tap Repair: Trekta puts them back from the copies in Downloads/Trekta/Photos. Without copies, import your latest backup ZIP (More → Export → Import Map).</p>
             <p class="text-sm text-gray-800"><strong>To stop it happening again:</strong> keep a few GB free on the phone, and install Trekta as an app (Chrome menu ⋮ → Add to Home screen → Install).</p>
@@ -18645,32 +18667,32 @@ const toPercent = (x, y) => {
 <!-- Map layer toggles (draw only; bounds still include all) -->
 <div class="mt-3 bg-white border border-gray-200 rounded-xl p-3 shadow-sm">
     <div class="text-sm font-semibold text-gray-700 mb-2">Map layers</div>
-  <div class="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-        <label class="flex items-center gap-2 select-none">
+  <div class="mt-2 map-layer-grid text-sm">
+        <label class="map-layer-option select-none">
             <input id="map-show-routes-cb" type="checkbox" class="h-4 w-4" onchange="(function(cb){showMapRoutes=cb.checked;syncMapLibreLayerVisibility();rerenderCompassIfActive();})(this)" ${showMapRoutes ? 'checked' : ''}>
             <span>Show Routes</span>
         </label>
-        <label class="flex items-center gap-2 select-none">
+        <label class="map-layer-option select-none">
             <input type="checkbox" class="journeys-show-cb h-4 w-4 flex-none" onchange="journeysSetShow(this.checked)" ${showJourneys ? 'checked' : ''}>
-            <span>Show Journeys (automatic routes)</span>
+            <span>Show Journeys<small>automatic routes</small></span>
         </label>
-        <label class="flex items-center gap-2 select-none">
+        <label class="map-layer-option select-none">
             <input id="map-show-route-labels-cb" type="checkbox" class="h-4 w-4" onchange="(function(cb){showMapRouteLabels=cb.checked;rerenderCompassIfActive();})(this)" ${showMapRouteLabels ? 'checked' : ''}>
             <span>Route Labels</span>
         </label>
-        <label class="flex items-center gap-2 select-none">
+        <label class="map-layer-option select-none">
             <input id="map-show-places-cb" type="checkbox" class="h-4 w-4" onchange="(function(cb){showMapPlaces=cb.checked;syncMapLibreLayerVisibility();rerenderCompassIfActive();})(this)" ${showMapPlaces ? 'checked' : ''}>
             <span>Show Places</span>
         </label>
-        <label class="flex items-center gap-2 select-none">
+        <label class="map-layer-option select-none">
             <input id="map-show-place-labels-cb" type="checkbox" class="h-4 w-4" onchange="(function(cb){showMapPlaceLabels=cb.checked;syncMapLibreLayerVisibility();rerenderCompassIfActive();})(this)" ${showMapPlaceLabels ? 'checked' : ''}>
             <span>Place Labels</span>
         </label>
-        <label class="flex items-center gap-2 select-none">
+        <label class="map-layer-option select-none">
             <input id="map-show-favourites-cb" type="checkbox" class="h-4 w-4" onchange="(function(cb){showMapFavourites=cb.checked;syncMapLibreLayerVisibility();rerenderCompassIfActive();})(this)" ${showMapFavourites ? 'checked' : ''}>
             <span>Show Favourites</span>
         </label>
-        <label class="flex items-center gap-2 select-none">
+        <label class="map-layer-option select-none">
             <input id="map-show-find-labels-cb" type="checkbox" class="h-4 w-4" onchange="(function(cb){showMapFavouriteLabels=cb.checked;rerenderCompassIfActive();})(this)" ${showMapFavouriteLabels ? 'checked' : ''}>
             <span>Favourite Labels</span>
         </label>
@@ -19397,7 +19419,7 @@ function renderRoutesPanel(openMap) {
                 : '';
 
             return `
-                <div class="border-b border-gray-100 last:border-b-0">
+                <div class="route-card border-b border-gray-100 last:border-b-0">
 
                 ${expandedRouteEditId === route.id ? `
                     <!-- INLINE EDIT FORM -->
@@ -19492,7 +19514,7 @@ function renderRoutesPanel(openMap) {
                 ` : `
                     <!-- NORMAL ROW -->
                     <div class="flex items-center justify-between gap-2 py-1">
-                        <div class="flex items-center gap-2 select-none min-w-0 flex-1">
+                        <div class="route-card-head select-none">
                             <input
                                 type="checkbox"
                                 class="route-visibility-toggle h-4 w-4 text-primary flex-shrink-0"
@@ -19500,13 +19522,14 @@ function renderRoutesPanel(openMap) {
                                 ${isVisible ? 'checked' : ''}
                                 onchange="toggleRouteVisibility('${route.id}', this.checked)"
                             >
-                            <div class="flex flex-col min-w-0">
-                                <span class="text-sm font-medium text-gray-700 truncate">
+                            <span class="route-colour-dot" style="background:${route.color || 'rgba(59,130,246,0.9)'}" aria-hidden="true"></span>
+                            <div class="route-card-text">
+                                <span class="route-card-title text-gray-700">
                                     ${route.name || 'Route'}
                                     ${route.type ? `<span class="ml-1 text-[10px] font-normal text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded">${route.type}</span>` : ''}
                                     ${route.planned ? `<span class="ml-1 text-[10px] font-bold text-green-800 bg-green-100 px-1.5 py-0.5 rounded">Planned</span>` : ''}
                                 </span>
-                                <span class="text-xs text-gray-500 truncate">
+                                <span class="route-card-meta text-gray-500">
                                     ${pointsCount} points${route.planned && pointsCount > 1 ? ` · ${plannedRouteDistanceText(route.points)}` : ''}${created ? ` · ${created}` : ''}
                                 </span>
                                 ${_elevHtml}
@@ -19515,6 +19538,7 @@ function renderRoutesPanel(openMap) {
                                         ${desc}
                                     </span>
                                 ` : ''}
+                                <div class="route-card-actions">
                                 ${pointsCount > 1 ? (String(followRouteId) === String(route.id) ? `
                                     <button type="button" onclick="stopFollowingRoute()" title="Stop following this route"
                                         class="follow-btn mt-1 self-start px-2 py-1 rounded-md bg-orange-100 text-orange-800 border border-orange-400 text-xs font-bold">
@@ -19537,13 +19561,12 @@ function renderRoutesPanel(openMap) {
                                     <button type="button" onclick="promoteRouteToJourney('${route.id}')" title="${route.journeyId ? 'Open this route\'s journey map' : 'Make this recorded route into a journey with its own map'}"
                                         class="mt-1 self-start px-2 py-1 rounded-md bg-violet-600 text-white text-xs font-bold">
                                         <i class="fas fa-route mr-1"></i>${route.journeyId ? 'Journey map' : 'Make journey'}</button>` : ''}
+                                </div>
                             </div>
                         </div>
 
-                        <div class="flex items-center gap-2 flex-shrink-0">
+                        <div class="route-card-tools">
                             ${activeBadge}
-                            <span class="inline-block w-4 h-4 rounded-full flex-shrink-0"
-                                  style="background:${route.color || 'rgba(59,130,246,0.9)'}"></span>
                             <button
                                 type="button"
                                 onclick="expandedRouteEditId='${route.id}';refreshCompassPanels()"
@@ -19937,32 +19960,32 @@ ${(() => {
     </h3>
     <i class="fas ${mapLayersExpanded ? 'fa-chevron-up' : 'fa-chevron-down'} map-panel-chevron text-gray-400"></i>
   </div>
-  <div class="map-panel-body px-4 py-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm" style="${mapLayersExpanded ? '' : 'display:none'}">
-        <label class="flex items-center gap-2 select-none">
+  <div class="map-panel-body px-4 py-3 map-layer-grid text-sm" style="${mapLayersExpanded ? '' : 'display:none'}">
+        <label class="map-layer-option select-none">
             <input id="map-show-routes-cb" type="checkbox" class="h-4 w-4" onchange="(function(cb){showMapRoutes=cb.checked;syncMapLibreLayerVisibility();rerenderCompassIfActive();})(this)" ${showMapRoutes ? 'checked' : ''}>
             <span>Show Routes</span>
         </label>
-        <label class="flex items-center gap-2 select-none">
+        <label class="map-layer-option select-none">
             <input type="checkbox" class="journeys-show-cb h-4 w-4 flex-none" onchange="journeysSetShow(this.checked)" ${showJourneys ? 'checked' : ''}>
-            <span>Show Journeys (automatic routes)</span>
+            <span>Show Journeys<small>automatic routes</small></span>
         </label>
-        <label class="flex items-center gap-2 select-none">
+        <label class="map-layer-option select-none">
             <input id="map-show-route-labels-cb" type="checkbox" class="h-4 w-4" onchange="(function(cb){showMapRouteLabels=cb.checked;rerenderCompassIfActive();})(this)" ${showMapRouteLabels ? 'checked' : ''}>
             <span>Route Labels</span>
         </label>
-        <label class="flex items-center gap-2 select-none">
+        <label class="map-layer-option select-none">
             <input id="map-show-places-cb" type="checkbox" class="h-4 w-4" onchange="(function(cb){showMapPlaces=cb.checked;syncMapLibreLayerVisibility();rerenderCompassIfActive();})(this)" ${showMapPlaces ? 'checked' : ''}>
             <span>Show Places</span>
         </label>
-        <label class="flex items-center gap-2 select-none">
+        <label class="map-layer-option select-none">
             <input id="map-show-place-labels-cb" type="checkbox" class="h-4 w-4" onchange="(function(cb){showMapPlaceLabels=cb.checked;syncMapLibreLayerVisibility();rerenderCompassIfActive();})(this)" ${showMapPlaceLabels ? 'checked' : ''}>
             <span>Place Labels</span>
         </label>
-        <label class="flex items-center gap-2 select-none">
+        <label class="map-layer-option select-none">
             <input id="map-show-favourites-cb" type="checkbox" class="h-4 w-4" onchange="(function(cb){showMapFavourites=cb.checked;syncMapLibreLayerVisibility();rerenderCompassIfActive();})(this)" ${showMapFavourites ? 'checked' : ''}>
             <span>Show Favourites</span>
         </label>
-        <label class="flex items-center gap-2 select-none">
+        <label class="map-layer-option select-none">
             <input id="map-show-find-labels-cb" type="checkbox" class="h-4 w-4" onchange="(function(cb){showMapFavouriteLabels=cb.checked;rerenderCompassIfActive();})(this)" ${showMapFavouriteLabels ? 'checked' : ''}>
             <span>Favourite Labels</span>
         </label>
