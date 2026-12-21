@@ -480,7 +480,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.990
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.991
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -753,33 +753,8 @@ return maplibregl$1;
       </div>
 
       <div class="mb-4">
-        <label for="edit-route-type" class="block text-sm font-medium text-gray-700">Route Type</label>
-        <select id="edit-route-type" name="routeType"
-                class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2 focus:ring-primary focus:border-primary"
-                onchange="applyRouteTypeColour(this.value)">
-          <option value="">(select type)</option>
-          <option value="Any">Any</option>
-          <option value="A Road">A Road</option>
-          <option value="B Road">B Road</option>
-          <option value="Beach">Beach</option>
-          <option value="Bridle Path">Bridle Path</option>
-          <option value="Canal">Canal</option>
-          <option value="Coastal Path">Coastal Path</option>
-          <option value="Cycleway">Cycleway</option>
-          <option value="Field">Field</option>
-          <option value="Flight Path">Flight Path</option>
-          <option value="Footpath">Footpath</option>
-          <option value="Lane">Lane</option>
-          <option value="Motorway">Motorway</option>
-          <option value="Path">Path</option>
-          <option value="Private Property">Private Property</option>
-          <option value="Railway">Railway</option>
-          <option value="River">River</option>
-          <option value="Sea Route">Sea Route</option>
-          <option value="Street">Street</option>
-          <option value="Towpath">Towpath</option>
-          <option value="Unclassified Road">Unclassified Road</option>
-        </select>
+        <label for="edit-route-type-btn" class="block text-sm font-medium text-gray-700">Route Type</label>
+        <div data-type-picker="edit-route-type" data-kind="route" data-name="routeType" data-placeholder="Choose a route type" data-include-empty="1" data-empty-label="(select type)" data-onchange="applyRouteTypeColour(this.value)"></div>
       </div>
 
       <div class="mb-4">
@@ -908,97 +883,8 @@ return maplibregl$1;
 
       <!-- Type -->
       <div>
-        <label class="block text-xs font-semibold text-gray-600 mb-1" for="edit-find-type">Type</label>
-        <select id="edit-find-type" name="findType"
-                class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-primary focus:border-primary">
-          <option value="">— select type —</option>
-          <optgroup label="Access &amp; Navigation">
-          <option value="Bridge">Bridge</option>
-          <option value="Dead End">Dead End</option>
-          <option value="Gate">Gate</option>
-          <option value="One Way">One Way</option>
-          </optgroup>
-          <optgroup label="Accommodation">
-          <option value="Camping Barn">Camping Barn</option>
-          <option value="Campsite">Campsite</option>
-          <option value="Home">Home</option>
-          <option value="Hostel">Hostel</option>
-          <option value="Hotel">Hotel</option>
-          <option value="House">House</option>
-          </optgroup>
-          <optgroup label="Food &amp; Drink">
-          <option value="Bakery">Bakery</option>
-          <option value="Bar">Bar</option>
-          <option value="Café">Café</option>
-          <option value="Fast Food">Fast Food</option>
-          <option value="Pub">Pub</option>
-          <option value="Restaurant">Restaurant</option>
-          <option value="Shop">Shop</option>
-          <option value="Supermarket">Supermarket</option>
-          </optgroup>
-          <optgroup label="Nature &amp; Landscape">
-          <option value="Beach">Beach</option>
-          <option value="Cliff Edge">Cliff Edge</option>
-          <option value="Field">Field</option>
-          <option value="Forest / Wood">Forest / Wood</option>
-          <option value="Hill / Summit">Hill / Summit</option>
-          <option value="Lake / Reservoir">Lake / Reservoir</option>
-          <option value="Mountain">Mountain</option>
-          <option value="Moorland">Moorland</option>
-          <option value="Quarry">Quarry</option>
-          <option value="Standing Stones">Standing Stones</option>
-          <option value="River">River</option>
-          <option value="Stile">Stile</option>
-          <option value="Stream">Stream</option>
-          <option value="Trig Point">Trig Point</option>
-          <option value="Valley">Valley</option>
-          <option value="Viewpoint">Viewpoint</option>
-          <option value="Woods">Woods</option>
-          </optgroup>
-          <optgroup label="Places of Interest">
-          <option value="Castle / Ruins">Castle / Ruins</option>
-          <option value="Church / Chapel">Church / Chapel</option>
-          <option value="Cinema">Cinema</option>
-          <option value="City Centre">City Centre</option>
-<option value="Historic Site">Historic Site</option>
-          <option value="Museum">Museum</option>
-<option value="Old Town">Old Town</option>
-          <option value="Park">Park</option>
-          <option value="Playground">Playground</option>
-<option value="Shopping Centre / Mall">Shopping Centre / Mall</option>
-          <option value="Sports Field">Sports Field</option>
-<option value="Town Centre">Town Centre</option>
-<option value="Town Square">Town Square</option>
-          </optgroup>
-          <optgroup label="Services">
-          <option value="ATM">ATM</option>
-          <option value="Bank">Bank</option>
-          <option value="Dentist">Dentist</option>
-          <option value="Emergency Department">Emergency Department</option>
-          <option value="GP Surgery">GP Surgery</option>
-          <option value="Hospital">Hospital</option>
-          <option value="Information Point">Information Point</option>
-          <option value="Minor Injuries Unit">Minor Injuries Unit</option>
-          <option value="Pharmacy">Pharmacy</option>
-          <option value="Police Station">Police Station</option>
-          <option value="Public Toilet">Public Toilet</option>
-<option value="Town Hall">Town Hall</option>
-          </optgroup>
-          <optgroup label="Transport">
-          <option value="Airport">Airport</option>
-          <option value="Bus Stop">Bus Stop</option>
-          <option value="Ferry Terminal">Ferry Terminal</option>
-          <option value="Free Parking">Free Parking</option>
-          <option value="Long Stay Parking">Long Stay Parking</option>
-<option value="Metro / Underground">Metro / Underground</option>
-          <option value="Petrol Station">Petrol Station</option>
-          <option value="Short Stay Parking">Short Stay Parking</option>
-          <option value="Train Station">Train Station</option>
-          </optgroup>
-          <optgroup label="Other">
-          <option value="Something else">Something else</option>
-          </optgroup>
-        </select>
+        <label class="block text-xs font-semibold text-gray-600 mb-1" for="edit-find-type-btn">Type</label>
+        <div data-type-picker="edit-find-type" data-kind="place" data-name="findType" data-placeholder="Choose a type" data-include-empty="1" data-button-class="text-sm"></div>
       </div>
 
       <!-- Star Rating -->
@@ -1096,102 +982,11 @@ return maplibregl$1;
 
         <!-- Type -->
         <div class="mb-4 col-span-2">
-            <label for="place-type"
+            <label for="place-type-btn"
                    class="block text-sm font-medium text-gray-700">
                 Type
             </label>
-            <select id="place-type"
-                    name="placeType"
-                    class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2
-                           focus:ring-primary focus:border-primary">
-                <option value="">— select type —</option>
-                <optgroup label="Access &amp; Navigation">
-                <option value="Bridge">Bridge</option>
-                <option value="Dead End">Dead End</option>
-                <option value="Gate">Gate</option>
-                <option value="One Way">One Way</option>
-                </optgroup>
-                <optgroup label="Accommodation">
-                <option value="Camping Barn">Camping Barn</option>
-                <option value="Campsite">Campsite</option>
-                <option value="Home">Home</option>
-                <option value="Hostel">Hostel</option>
-                <option value="Hotel">Hotel</option>
-                <option value="House">House</option>
-                </optgroup>
-                <optgroup label="Food &amp; Drink">
-                <option value="Bakery">Bakery</option>
-                <option value="Bar">Bar</option>
-                <option value="Café">Café</option>
-                <option value="Fast Food">Fast Food</option>
-                <option value="Pub">Pub</option>
-                <option value="Restaurant">Restaurant</option>
-                <option value="Shop">Shop</option>
-                <option value="Supermarket">Supermarket</option>
-                </optgroup>
-                <optgroup label="Nature &amp; Landscape">
-                <option value="Beach">Beach</option>
-                <option value="Cliff Edge">Cliff Edge</option>
-                <option value="Field">Field</option>
-                <option value="Forest / Wood">Forest / Wood</option>
-                <option value="Hill / Summit">Hill / Summit</option>
-                <option value="Lake / Reservoir">Lake / Reservoir</option>
-                <option value="Mountain">Mountain</option>
-                <option value="Moorland">Moorland</option>
-                <option value="Quarry">Quarry</option>
-                <option value="Standing Stones">Standing Stones</option>
-                <option value="River">River</option>
-                <option value="Stile">Stile</option>
-                <option value="Stream">Stream</option>
-                <option value="Trig Point">Trig Point</option>
-                <option value="Valley">Valley</option>
-                <option value="Viewpoint">Viewpoint</option>
-                <option value="Woods">Woods</option>
-                </optgroup>
-                <optgroup label="Places of Interest">
-                <option value="Castle / Ruins">Castle / Ruins</option>
-                <option value="Church / Chapel">Church / Chapel</option>
-                <option value="Cinema">Cinema</option>
-                <option value="City Centre">City Centre</option>
-<option value="Historic Site">Historic Site</option>
-                <option value="Museum">Museum</option>
-<option value="Old Town">Old Town</option>
-                <option value="Park">Park</option>
-                <option value="Playground">Playground</option>
-<option value="Shopping Centre / Mall">Shopping Centre / Mall</option>
-                <option value="Sports Field">Sports Field</option>
-<option value="Town Centre">Town Centre</option>
-<option value="Town Square">Town Square</option>
-                </optgroup>
-                <optgroup label="Services">
-                <option value="ATM">ATM</option>
-                <option value="Bank">Bank</option>
-                <option value="Dentist">Dentist</option>
-                <option value="Emergency Department">Emergency Department</option>
-                <option value="GP Surgery">GP Surgery</option>
-                <option value="Hospital">Hospital</option>
-                <option value="Information Point">Information Point</option>
-                <option value="Minor Injuries Unit">Minor Injuries Unit</option>
-                <option value="Pharmacy">Pharmacy</option>
-                <option value="Police Station">Police Station</option>
-                <option value="Public Toilet">Public Toilet</option>
-<option value="Town Hall">Town Hall</option>
-                </optgroup>
-                <optgroup label="Transport">
-                <option value="Airport">Airport</option>
-                <option value="Bus Stop">Bus Stop</option>
-                <option value="Ferry Terminal">Ferry Terminal</option>
-                <option value="Free Parking">Free Parking</option>
-                <option value="Long Stay Parking">Long Stay Parking</option>
-<option value="Metro / Underground">Metro / Underground</option>
-                <option value="Petrol Station">Petrol Station</option>
-                <option value="Short Stay Parking">Short Stay Parking</option>
-                <option value="Train Station">Train Station</option>
-                </optgroup>
-                <optgroup label="Other">
-                <option value="Something else">Something else</option>
-                </optgroup>
-            </select>
+            <div data-type-picker="place-type" data-kind="place" data-name="placeType" data-placeholder="Choose a type" data-include-empty="1"></div>
         </div>
 
         <!-- Star Rating -->
@@ -1348,97 +1143,8 @@ return maplibregl$1;
     <div id="edit-place-photo-preview-wrapper" class="mt-2 hidden w-full"></div>
 </div>
                     <div class="mb-4 col-span-2">
-                        <label for="edit-place-type" class="block text-sm font-medium text-gray-700">Type</label>
-                        <select id="edit-place-type" name="placeType"
-                                class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2 focus:ring-primary focus:border-primary bg-white">
-                            <option value="">— select type —</option>
-                <optgroup label="Access &amp; Navigation">
-                <option value="Bridge">Bridge</option>
-                <option value="Dead End">Dead End</option>
-                <option value="Gate">Gate</option>
-                <option value="One Way">One Way</option>
-                </optgroup>
-                <optgroup label="Accommodation">
-                <option value="Camping Barn">Camping Barn</option>
-                <option value="Campsite">Campsite</option>
-                <option value="Home">Home</option>
-                <option value="Hostel">Hostel</option>
-                <option value="Hotel">Hotel</option>
-                <option value="House">House</option>
-                </optgroup>
-                <optgroup label="Food &amp; Drink">
-                <option value="Bakery">Bakery</option>
-                <option value="Bar">Bar</option>
-                <option value="Café">Café</option>
-                <option value="Fast Food">Fast Food</option>
-                <option value="Pub">Pub</option>
-                <option value="Restaurant">Restaurant</option>
-                <option value="Shop">Shop</option>
-                <option value="Supermarket">Supermarket</option>
-                </optgroup>
-                <optgroup label="Nature &amp; Landscape">
-                <option value="Beach">Beach</option>
-                <option value="Cliff Edge">Cliff Edge</option>
-                <option value="Field">Field</option>
-                <option value="Forest / Wood">Forest / Wood</option>
-                <option value="Hill / Summit">Hill / Summit</option>
-                <option value="Lake / Reservoir">Lake / Reservoir</option>
-                <option value="Mountain">Mountain</option>
-                <option value="Moorland">Moorland</option>
-                <option value="Quarry">Quarry</option>
-                <option value="Standing Stones">Standing Stones</option>
-                <option value="River">River</option>
-                <option value="Stile">Stile</option>
-                <option value="Stream">Stream</option>
-                <option value="Trig Point">Trig Point</option>
-                <option value="Valley">Valley</option>
-                <option value="Viewpoint">Viewpoint</option>
-                <option value="Woods">Woods</option>
-                </optgroup>
-                <optgroup label="Places of Interest">
-                <option value="Castle / Ruins">Castle / Ruins</option>
-                <option value="Church / Chapel">Church / Chapel</option>
-                <option value="Cinema">Cinema</option>
-                <option value="City Centre">City Centre</option>
-<option value="Historic Site">Historic Site</option>
-                <option value="Museum">Museum</option>
-<option value="Old Town">Old Town</option>
-                <option value="Park">Park</option>
-                <option value="Playground">Playground</option>
-<option value="Shopping Centre / Mall">Shopping Centre / Mall</option>
-                <option value="Sports Field">Sports Field</option>
-<option value="Town Centre">Town Centre</option>
-<option value="Town Square">Town Square</option>
-                </optgroup>
-                <optgroup label="Services">
-                <option value="ATM">ATM</option>
-                <option value="Bank">Bank</option>
-                <option value="Dentist">Dentist</option>
-                <option value="Emergency Department">Emergency Department</option>
-                <option value="GP Surgery">GP Surgery</option>
-                <option value="Hospital">Hospital</option>
-                <option value="Information Point">Information Point</option>
-                <option value="Minor Injuries Unit">Minor Injuries Unit</option>
-                <option value="Pharmacy">Pharmacy</option>
-                <option value="Police Station">Police Station</option>
-                <option value="Public Toilet">Public Toilet</option>
-<option value="Town Hall">Town Hall</option>
-                </optgroup>
-                <optgroup label="Transport">
-                <option value="Airport">Airport</option>
-                <option value="Bus Stop">Bus Stop</option>
-                <option value="Ferry Terminal">Ferry Terminal</option>
-                <option value="Free Parking">Free Parking</option>
-                <option value="Long Stay Parking">Long Stay Parking</option>
-<option value="Metro / Underground">Metro / Underground</option>
-                <option value="Petrol Station">Petrol Station</option>
-                <option value="Short Stay Parking">Short Stay Parking</option>
-                <option value="Train Station">Train Station</option>
-                </optgroup>
-                <optgroup label="Other">
-                <option value="Something else">Something else</option>
-                </optgroup>
-                        </select>
+                        <label for="edit-place-type-btn" class="block text-sm font-medium text-gray-700">Type</label>
+                        <div data-type-picker="edit-place-type" data-kind="place" data-name="placeType" data-placeholder="Choose a type" data-include-empty="1"></div>
                     </div>
                     <div class="mb-4 col-span-2">
                             <label class="block text-sm font-medium text-gray-700 mb-2">Rating</label>
@@ -1641,7 +1347,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '1.990';         // change whenever you publish (also the header)
+const APP_VERSION = '1.991';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-21';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -2386,42 +2092,6 @@ const PLACE_TYPE_TO_CATEGORY = (function() {
     return map;
 })();
 
-// Build grouped <optgroup> HTML for any list of place types (filtered or full)
-function buildGroupedPlaceTypeOptions(types, selectedValue) {
-    const sel = selectedValue || '';
-    const buckets = {};
-    const order = Object.keys(PLACE_TYPE_CATEGORIES);
-    const other = [];
-
-    types.forEach(function(t) {
-        const cat = PLACE_TYPE_TO_CATEGORY[t];
-        if (cat) {
-            if (!buckets[cat]) buckets[cat] = [];
-            buckets[cat].push(t);
-        } else if (t) {
-            other.push(t);
-        }
-    });
-
-    let html = '';
-    order.forEach(function(cat) {
-        if (!buckets[cat] || !buckets[cat].length) return;
-        html += '<optgroup label="' + cat.replace(/&/g, '&amp;') + '">'
-            + buckets[cat].map(function(t) {
-                return '<option value="' + t + '"' + (sel === t ? ' selected' : '') + '>' + t + '</option>';
-            }).join('')
-            + '</optgroup>';
-    });
-    if (other.length) {
-        html += '<optgroup label="Other">'
-            + other.map(function(t) {
-                return '<option value="' + t + '"' + (sel === t ? ' selected' : '') + '>' + t + '</option>';
-            }).join('')
-            + '</optgroup>';
-    }
-    return html;
-}
-
 // Category fill colours for map pins (distinct from status ring colours)
 const PLACE_CATEGORY_COLORS = {
     'Access & Navigation': '#6b7280', // grey
@@ -2509,6 +2179,189 @@ function getPlaceTypeColour(type) {
 function getPlaceTypeIcon(type) {
     return PLACE_TYPE_ICONS[type] || 'fa-map-pin';
 }
+
+// V1.991: every type chooser uses Quick Log's separate expandable category lists,
+// never the phone's long native dropdown. Detekta has no categorised place/route
+// types, so the style, placement and behaviour follow Quick Log in this app.
+const ROUTE_TYPE_CATEGORIES = {
+    'Roads': ['A Road','B Road','Lane','Motorway','Street','Unclassified Road'],
+    'Paths': ['Bridle Path','Coastal Path','Cycleway','Footpath','Path','Towpath'],
+    'Land & Water': ['Beach','Canal','Field','Flight Path','Private Property','Railway','River','Sea Route'],
+    'Other': ['Any']
+};
+const ROUTE_TYPE_TO_CATEGORY = (function() {
+    const map = {};
+    Object.keys(ROUTE_TYPE_CATEGORIES).forEach(function(cat) {
+        ROUTE_TYPE_CATEGORIES[cat].forEach(function(t) { map[t] = cat; });
+    });
+    return map;
+})();
+function ptEsc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function allPlaceTypes() {
+    const all = [];
+    Object.keys(PLACE_TYPE_CATEGORIES).forEach(c => PLACE_TYPE_CATEGORIES[c].forEach(t => all.push(t)));
+    all.push('Something else');
+    return all;
+}
+const typePickerConfigs = {};
+let ptOpenPickerId = '';
+function ptStoredOpenCats() {
+    try { const a = JSON.parse(localStorage.getItem('trekta_ql_open_cats') || 'null');
+        return Array.isArray(a) ? new Set(a) : null; } catch (e) { return null; }
+}
+function ptCatIsOpen(cat, selected) {
+    const open = ptStoredOpenCats();
+    if (open) return open.has(cat);
+    return !!selected && (PLACE_TYPE_TO_CATEGORY[selected] === cat || ROUTE_TYPE_TO_CATEGORY[selected] === cat);
+}
+function typePickerButtonInner(id, open) {
+    const cfg = typePickerConfigs[id] || {};
+    const input = document.getElementById(id);
+    const value = input ? input.value : (cfg.value || '');
+    const chev = '<i class="fas fa-chevron-' + (open ? 'up' : 'down') + ' text-gray-500"></i>';
+    if (cfg.allValue != null && value === cfg.allValue) {
+        return '<i class="fas fa-layer-group text-gray-500" style="width:1.25rem;text-align:center;"></i>'
+            + '<span class="flex-1 font-semibold text-gray-800">' + ptEsc(cfg.allLabel || 'All types') + '</span>' + chev;
+    }
+    if (!value) {
+        return '<i class="fas fa-tag text-gray-400" style="width:1.25rem;text-align:center;"></i>'
+            + '<span class="flex-1 text-gray-500">' + ptEsc(cfg.placeholder || 'Choose a type') + '</span>' + chev;
+    }
+    if (cfg.kind === 'route') {
+        const col = (typeof ROUTE_TYPE_COLOURS !== 'undefined' && ROUTE_TYPE_COLOURS[value]) || '#15803d';
+        return '<span style="width:1rem;height:1rem;border-radius:50%;background:' + col + ';border:1px solid #d1d5db;flex:none;"></span>'
+            + '<span class="flex-1 font-semibold text-gray-800">' + ptEsc(value) + '</span>' + chev;
+    }
+    return '<i class="fas ' + getPlaceTypeIcon(value) + '" style="color:' + getPlaceTypeColour(value) + ';width:1.25rem;text-align:center;"></i>'
+        + '<span class="flex-1 font-semibold text-gray-800">' + ptEsc(value) + '</span>' + chev;
+}
+function syncTypePicker(id) {
+    const btn = document.getElementById(id + '-btn');
+    if (btn) btn.innerHTML = typePickerButtonInner(id, ptOpenPickerId === id);
+}
+function typePickerHtml(id, kind, value, types, opts) {
+    opts = opts || {};
+    typePickerConfigs[id] = {
+        kind: kind || 'place', value: value || '',
+        types: Array.isArray(types) ? types.slice() : null,
+        placeholder: opts.placeholder || 'Choose a type',
+        includeEmpty: !!opts.includeEmpty, emptyLabel: opts.emptyLabel || '— select type —',
+        allValue: opts.allValue != null ? opts.allValue : null, allLabel: opts.allLabel || 'All types'
+    };
+    if (ptOpenPickerId === id) ptOpenPickerId = '';
+    return '<div data-pt-wrap="' + ptEsc(id) + '">'
+        + '<input type="hidden" id="' + ptEsc(id) + '"' + (opts.name ? ' name="' + ptEsc(opts.name) + '"' : '')
+        + ' value="' + ptEsc(value || '') + '"' + (opts.onchange ? ' onchange="' + ptEsc(opts.onchange) + '"' : '') + '>'
+        + '<button type="button" id="' + ptEsc(id) + '-btn" aria-haspopup="true" aria-expanded="false" aria-controls="' + ptEsc(id) + '-panel"'
+        + ' onclick="toggleTypePicker(\'' + ptEsc(id) + '\')"'
+        + ' class="w-full flex items-center gap-2 border border-gray-300 rounded-md px-3 py-2 ' + (opts.buttonClass || 'text-base') + ' bg-white text-left">'
+        + typePickerButtonInner(id, false) + '</button>'
+        + '<div id="' + ptEsc(id) + '-panel" class="ql-picker rounded-lg border border-green-300 bg-white p-2"'
+        + ' style="display:none;margin-top:6px;max-height:40vh;overflow-y:auto;"></div></div>';
+}
+function renderTypePickerPanel(id) {
+    const cfg = typePickerConfigs[id]; const panel = document.getElementById(id + '-panel');
+    const input = document.getElementById(id);
+    if (!cfg || !panel || !input) return;
+    const selected = input.value || '';
+    let types = cfg.types ? cfg.types.slice() : (cfg.kind === 'route' ? ROUTE_TYPE_NAMES.slice() : allPlaceTypes());
+    if (selected && cfg.allValue == null && !types.includes(selected)) types.push(selected);
+    const cats = cfg.kind === 'route' ? ROUTE_TYPE_CATEGORIES : PLACE_TYPE_CATEGORIES;
+    const toCat = cfg.kind === 'route' ? ROUTE_TYPE_TO_CATEGORY : PLACE_TYPE_TO_CATEGORY;
+    const groups = {}; const other = [];
+    types.forEach(t => { const c = toCat[t]; if (c && cats[c]) (groups[c] = groups[c] || []).push(t); else if (t) other.push(t); });
+    const chip = (value, label) => {
+        const col = cfg.kind === 'route'
+            ? ((typeof ROUTE_TYPE_COLOURS !== 'undefined' && ROUTE_TYPE_COLOURS[value]) || '#15803d')
+            : getPlaceTypeColour(value);
+        const icon = cfg.kind === 'route' ? 'fa-route' : getPlaceTypeIcon(value);
+        return '<button type="button" class="ql-chip' + (selected === value ? ' ql-chip-on' : '') + '" style="--pc:' + col + ';"'
+            + ' data-picker="' + ptEsc(id) + '" data-value="' + ptEsc(value) + '" onclick="pickTypePickerValue(this)">'
+            + '<i class="fas ' + icon + '"></i><span>' + ptEsc(label) + '</span></button>';
+    };
+    let html = '';
+    if (cfg.allValue != null) html += '<div class="ql-row">' + chip(cfg.allValue, cfg.allLabel) + '</div>';
+    if (cfg.includeEmpty) html += '<div class="ql-row">' + chip('', cfg.emptyLabel) + '</div>';
+    const section = (label, list) => {
+        const open = ptCatIsOpen(label, selected);
+        const bodyId = id + '-cat-' + label.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+        return '<button type="button" class="ql-cat-btn" data-picker="' + ptEsc(id) + '" data-cat="' + ptEsc(label) + '"'
+            + ' aria-expanded="' + open + '" aria-controls="' + ptEsc(bodyId) + '" onclick="toggleTypePickerCat(this)">'
+            + '<span>' + ptEsc(label) + '</span><span class="ql-cat-count">(' + list.length + ')</span>'
+            + '<i class="fas fa-chevron-down ql-cat-chev"></i></button>'
+            + '<div id="' + ptEsc(bodyId) + '" class="ql-row" style="margin-top:6px;' + (open ? '' : 'display:none;') + '">'
+            + list.map(t => chip(t, t)).join('') + '</div>';
+    };
+    html += Object.keys(cats).filter(c => groups[c] && groups[c].length).map(c => section(c, groups[c])).join('');
+    if (other.length) html += section('Other', other);
+    panel.innerHTML = html;
+}
+function toggleTypePicker(id) {
+    const panel = document.getElementById(id + '-panel');
+    const btn = document.getElementById(id + '-btn');
+    if (!panel || !btn) return;
+    const show = ptOpenPickerId !== id;
+    if (ptOpenPickerId && ptOpenPickerId !== id) {
+        const oldPanel = document.getElementById(ptOpenPickerId + '-panel');
+        const oldBtn = document.getElementById(ptOpenPickerId + '-btn');
+        if (oldPanel) oldPanel.style.display = 'none';
+        if (oldBtn) oldBtn.setAttribute('aria-expanded', 'false');
+        const oldId = ptOpenPickerId; ptOpenPickerId = ''; syncTypePicker(oldId);
+    }
+    ptOpenPickerId = show ? id : '';
+    panel.style.display = show ? '' : 'none';
+    btn.setAttribute('aria-expanded', String(show));
+    if (show) renderTypePickerPanel(id);
+    syncTypePicker(id);
+}
+function toggleTypePickerCat(btn) {
+    const id = btn.dataset.picker, cat = btn.dataset.cat;
+    const input = document.getElementById(id);
+    let open = ptStoredOpenCats();
+    if (!open) {
+        const selected = input ? input.value : '';
+        open = new Set(Object.keys(PLACE_TYPE_CATEGORIES).concat(Object.keys(ROUTE_TYPE_CATEGORIES), ['Other'])
+            .filter(c => ptCatIsOpen(c, selected)));
+    }
+    if (open.has(cat)) open.delete(cat); else open.add(cat);
+    try { localStorage.setItem('trekta_ql_open_cats', JSON.stringify([...open])); } catch (e) {}
+    try { qlOpenCats = new Set(open); } catch (e) {}
+    renderTypePickerPanel(id);
+}
+function pickTypePickerValue(btn) {
+    const id = btn.dataset.picker;
+    const input = document.getElementById(id);
+    if (!input) return;
+    input.value = btn.dataset.value || '';
+    ptOpenPickerId = '';
+    const panel = document.getElementById(id + '-panel');
+    if (panel) panel.style.display = 'none';
+    const mainBtn = document.getElementById(id + '-btn');
+    if (mainBtn) mainBtn.setAttribute('aria-expanded', 'false');
+    syncTypePicker(id);
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    syncTypePicker(id);   // a handler may reset the value, e.g. Change Route Type
+}
+function setTypePickerTypes(id, types) {
+    if (typePickerConfigs[id]) typePickerConfigs[id].types = Array.isArray(types) ? types.slice() : null;
+    if (ptOpenPickerId === id) renderTypePickerPanel(id);
+    syncTypePicker(id);
+}
+function initStaticTypePickers() {
+    document.querySelectorAll('[data-type-picker]').forEach(function(el) {
+        const id = el.getAttribute('data-type-picker');
+        el.innerHTML = typePickerHtml(id, el.getAttribute('data-kind') || 'place', '', null, {
+            name: el.getAttribute('data-name') || '',
+            placeholder: el.getAttribute('data-placeholder') || 'Choose a type',
+            includeEmpty: el.getAttribute('data-include-empty') === '1',
+            emptyLabel: el.getAttribute('data-empty-label') || '— select type —',
+            onchange: el.getAttribute('data-onchange') || '',
+            buttonClass: el.getAttribute('data-button-class') || 'text-base'
+        });
+    });
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initStaticTypePickers);
+else initStaticTypePickers();
 
 // Default all route types to black, width 1
 const ROUTE_TYPE_NAMES = [
@@ -5988,7 +5841,7 @@ function renderHelpPage() {
         <p class="text-sm text-gray-700 mb-3">Your map dashboard. Shows all maps with counts. Only one map can be <strong>Open</strong> at a time: it's marked OPEN, and it's the one the Map and Places tabs show and where new places are saved. Tap any other map to open its card, then tap <strong>Open this map</strong>. At the bottom of each card, <strong>More for this map</strong> has Rename, Duplicate, Move to folder, Archive, Save as ZIP (keep a copy), Share as ZIP (send it to someone) and Delete.</p>
 
         <p class="text-sm font-bold text-gray-700 mb-1">Creating a map</p>
-        <p class="text-sm text-gray-700 mb-3">Tap <strong>Create New Map</strong>, enter a name, description and choose a <strong>Map Type</strong> (Town/City, Countryside, Road Trip, Flight, Train/Rail, Water, Coastal/Beach, or General). The map type filters the route and place type dropdowns to show only relevant options.</p>
+        <p class="text-sm text-gray-700 mb-3">Tap <strong>Create New Map</strong>, enter a name, description and choose a <strong>Map Type</strong> (Town/City, Countryside, Road Trip, Flight, Train/Rail, Water, Coastal/Beach, or General). The map type filters the route and place type lists to show only relevant options. Types are in separate expandable category lists, as in Quick Log.</p>
 
         <p class="text-sm font-bold text-gray-700 mb-1">Editing a map</p>
         <p class="text-sm text-gray-700 mb-3">Tap a map card to expand it. Name, Description and Map Type are editable directly on the card. Collapse the card to auto-save, or tap <strong>Cancel</strong> to revert changes.</p>
@@ -6034,7 +5887,7 @@ function renderHelpPage() {
         <hr class="border-t border-gray-100 my-3">
         <p class="text-sm font-bold text-gray-700 mb-1">Quick log form</p>
         <div class="text-sm text-gray-700 space-y-1 mb-3">
-          <div><strong>Type</strong> — select a place type from grouped categories (filtered by map type).</div>
+          <div><strong>Type</strong> — tap the Type box and choose from separate expandable category lists, as in Quick Log (filtered by map type).</div>
           <div><strong>Name</strong> — optional. Defaults to the type if left blank.</div>
           <div><strong>Photo</strong> — opens camera. Photo held ready — button turns green. Place not saved yet.</div>
           <div><strong>Not visited / Visited</strong> — sets the initial status.</div>
@@ -8419,18 +8272,9 @@ const ROUTE_TYPE_COLOURS = {
     'Unclassified Road':  '#FFFF00',  // yellow
 };
 
-function buildPlaceTypeOptionsHtml(mapType, selectedValue) {
+function allowedPlaceTypesForMap(mapType) {
     const allowed = getFilteredPlaceTypes(mapType);
-    if (!allowed) {
-        // General — return full optgroup list (already in the HTML forms)
-        return null;
-    }
-    // Filtered — flat list sorted alphabetically
-    const sel = selectedValue || '';
-    return '<option value="">— select type —</option>'
-        + allowed.map(function(t) {
-            return '<option value="' + t + '"' + (sel === t ? ' selected' : '') + '>' + t + '</option>';
-        }).join('');
+    return allowed ? allowed.slice() : allPlaceTypes();
 }
 
 function getFilteredRouteTypes(mapType) {
@@ -8501,11 +8345,8 @@ function applyRouteTypeColour(type) {
         preview.id = 'route-type-colour-preview';
         preview.style.cssText = 'display:inline-block;width:20px;height:20px;border-radius:50%;border:2px solid #ccc;vertical-align:middle;margin-left:8px;flex-shrink:0;';
         const sel = document.getElementById('edit-route-type');
-        if (sel && sel.parentNode) {
-            sel.parentNode.style.display = 'flex';
-            sel.parentNode.style.alignItems = 'center';
-            sel.parentNode.appendChild(preview);
-        }
+        const wrap = sel && (sel.closest('[data-pt-wrap]') || sel.parentNode);
+        if (wrap) { preview.style.margin = '8px 0 0'; wrap.appendChild(preview); }
     }
     preview.style.background = colour;
     // Clear manual swatch selections
@@ -13616,13 +13457,9 @@ function showNewPlaceModal() {
     const form = document.getElementById('new-place-form');
     if (form) form.reset();
 
-    // Filter place type dropdown by map type
+    // Filter the place types by map type, in the expandable category picker
     setTimeout(function() {
-        const typeEl = document.getElementById('place-type');
-        if (typeEl) {
-            const opts = buildPlaceTypeOptionsHtml(openMap.mapType, '');
-            if (opts) typeEl.innerHTML = opts;
-        }
+        setTypePickerTypes('place-type', allowedPlaceTypesForMap(openMap.mapType));
     }, 150);
 
     currentNewPlacePhotos = [];
@@ -13923,6 +13760,11 @@ function placeFieldSave(placeId, mapId, field, el) {
     saveMapsToLocalStorage();
     const card = el.closest('[data-place-card-id]');
     if (card && field === 'description') { const h = card.querySelector('[data-place-title]'); if (h) h.textContent = v || 'Unnamed Place'; }
+    if (card && field === 'type') {
+        card.style.setProperty('--pc', getPlaceTypeColour(v));
+        const tt = card.querySelector('[data-place-type-text]'); if (tt) tt.textContent = v || 'Unknown';
+        const ti = card.querySelector('[data-place-type-icon] i'); if (ti) ti.className = 'fas ' + getPlaceTypeIcon(v) + ' text-lg';
+    }
     placeSavedFlash(el.parentElement && el.parentElement.querySelector(':scope > label'));
     placeShowUndo(placeId);
 }
@@ -16782,15 +16624,11 @@ const filterBarHtml = `
                        class="w-full border border-gray-300 rounded-md p-2 text-sm">
             </div>
 
+            <div>
+                <label class="block text-xs font-semibold text-gray-600 mb-1">Type</label>
+                ${typePickerHtml('places-filter-type', 'place', placesFilter.type, placeTypeOptions, { allValue: 'All', allLabel: 'All types', onchange: 'placesFilter.type=this.value;render()', buttonClass: 'text-sm' })}
+            </div>
             <div class="grid grid-cols-2 gap-3">
-                <div>
-                    <label class="block text-xs font-semibold text-gray-600 mb-1">Type</label>
-                    <select onchange="placesFilter.type=this.value;render()"
-                            class="w-full border border-gray-300 rounded-md p-2 text-sm">
-                        <option value="All" ${placesFilter.type==='All'?'selected':''}>All types</option>
-                        ${placeTypeOptions.map(t => '<option value="' + t + '" ' + (placesFilter.type===t?'selected':'') + '>' + t + '</option>').join('')}
-                    </select>
-                </div>
                 <div>
                     <label class="block text-xs font-semibold text-gray-600 mb-1">Status</label>
                     <select onchange="placesFilter.status=this.value;render()"
@@ -16802,8 +16640,7 @@ const filterBarHtml = `
                         <option value="Avoid" ${placesFilter.status==='Avoid'?'selected':''}>Avoid</option>
                     </select>
                 </div>
-            </div>
-            <div class="mt-3">
+                <div>
                 <label class="block text-xs font-semibold text-gray-600 mb-1">Favourites</label>
                 <select onchange="placesFilter.favourite=this.value;render()"
                         class="w-full border border-gray-300 rounded-md p-2 text-sm">
@@ -16811,6 +16648,7 @@ const filterBarHtml = `
                     <option value="Yes" ${placesFilter.favourite==='Yes'?'selected':''}>♥ Favourites only</option>
                     <option value="No"  ${placesFilter.favourite==='No'?'selected':''}>Non-favourites only</option>
                 </select>
+                </div>
             </div>
             <div class="mt-3">
                 <label class="block text-xs font-semibold text-gray-600 mb-1">Map</label>
@@ -16929,26 +16767,9 @@ function renderPlaceCard(place, mapId) {
     // Logged date/time (read-only display on card)
     const loggedText = formatPlaceLoggedDateTime(place);
 
-    // Pre-compute filtered place type options (avoids nested template literal issues)
     const openMap = maps.find(s => s.status === 'Open');
-    const _placeTypeOpts = (function() {
-        const allowed = getFilteredPlaceTypes(openMap ? openMap.mapType : 'General');
-        const cur = place.type || '';
-        if (!allowed) {
-            // General — build full optgroup list
-            return '<option value="">— select type —</option>'
-                + '<optgroup label="Access &amp; Navigation"><option value="Bridge"' + (cur==='Bridge'?' selected':'') + '>Bridge</option><option value="Dead End"' + (cur==='Dead End'?' selected':'') + '>Dead End</option><option value="Gate"' + (cur==='Gate'?' selected':'') + '>Gate</option><option value="One Way"' + (cur==='One Way'?' selected':'') + '>One Way</option></optgroup>'
-                + '<optgroup label="Accommodation"><option value="Camping Barn"' + (cur==='Camping Barn'?' selected':'') + '>Camping Barn</option><option value="Campsite"' + (cur==='Campsite'?' selected':'') + '>Campsite</option><option value="Home"' + (cur==='Home'?' selected':'') + '>Home</option><option value="Hostel"' + (cur==='Hostel'?' selected':'') + '>Hostel</option><option value="Hotel"' + (cur==='Hotel'?' selected':'') + '>Hotel</option><option value="House"' + (cur==='House'?' selected':'') + '>House</option></optgroup>'
-                + '<optgroup label="Food &amp; Drink"><option value="Bakery"' + (cur==='Bakery'?' selected':'') + '>Bakery</option><option value="Bar"' + (cur==='Bar'?' selected':'') + '>Bar</option><option value="Café"' + (cur==='Café'?' selected':'') + '>Café</option><option value="Fast Food"' + (cur==='Fast Food'?' selected':'') + '>Fast Food</option><option value="Pub"' + (cur==='Pub'?' selected':'') + '>Pub</option><option value="Restaurant"' + (cur==='Restaurant'?' selected':'') + '>Restaurant</option><option value="Shop"' + (cur==='Shop'?' selected':'') + '>Shop</option><option value="Supermarket"' + (cur==='Supermarket'?' selected':'') + '>Supermarket</option></optgroup>'
-                + '<optgroup label="Nature &amp; Landscape"><option value="Beach"' + (cur==='Beach'?' selected':'') + '>Beach</option><option value="Cliff Edge"' + (cur==='Cliff Edge'?' selected':'') + '>Cliff Edge</option><option value="Field"' + (cur==='Field'?' selected':'') + '>Field</option><option value="Forest / Wood"' + (cur==='Forest / Wood'?' selected':'') + '>Forest / Wood</option><option value="Hill / Summit"' + (cur==='Hill / Summit'?' selected':'') + '>Hill / Summit</option><option value="Lake / Reservoir"' + (cur==='Lake / Reservoir'?' selected':'') + '>Lake / Reservoir</option><option value="Mountain"' + (cur==='Mountain'?' selected':'') + '>Mountain</option><option value="Moorland"' + (cur==='Moorland'?' selected':'') + '>Moorland</option><option value="Quarry"' + (cur==='Quarry'?' selected':'') + '>Quarry</option><option value="Standing Stones"' + (cur==='Standing Stones'?' selected':'') + '>Standing Stones</option><option value="River"' + (cur==='River'?' selected':'') + '>River</option><option value="Stile"' + (cur==='Stile'?' selected':'') + '>Stile</option><option value="Stream"' + (cur==='Stream'?' selected':'') + '>Stream</option><option value="Trig Point"' + (cur==='Trig Point'?' selected':'') + '>Trig Point</option><option value="Valley"' + (cur==='Valley'?' selected':'') + '>Valley</option><option value="Viewpoint"' + (cur==='Viewpoint'?' selected':'') + '>Viewpoint</option><option value="Woods"' + (cur==='Woods'?' selected':'') + '>Woods</option></optgroup>'
-                + '<optgroup label="Places of Interest"><option value="Castle / Ruins"' + (cur==='Castle / Ruins'?' selected':'') + '>Castle / Ruins</option><option value="Church / Chapel"' + (cur==='Church / Chapel'?' selected':'') + '>Church / Chapel</option><option value="Cinema"' + (cur==='Cinema'?' selected':'') + '>Cinema</option><option value="City Centre"' + (cur==='City Centre'?' selected':'') + '>City Centre</option><option value="Historic Site"' + (cur==='Historic Site'?' selected':'') + '>Historic Site</option><option value="Museum"' + (cur==='Museum'?' selected':'') + '>Museum</option><option value="Old Town"' + (cur==='Old Town'?' selected':'') + '>Old Town</option><option value="Park"' + (cur==='Park'?' selected':'') + '>Park</option><option value="Playground"' + (cur==='Playground'?' selected':'') + '>Playground</option><option value="Shopping Centre / Mall"' + (cur==='Shopping Centre / Mall'?' selected':'') + '>Shopping Centre / Mall</option><option value="Sports Field"' + (cur==='Sports Field'?' selected':'') + '>Sports Field</option><option value="Town Centre"' + (cur==='Town Centre'?' selected':'') + '>Town Centre</option><option value="Town Square"' + (cur==='Town Square'?' selected':'') + '>Town Square</option></optgroup>'
-                + '<optgroup label="Services"><option value="ATM"' + (cur==='ATM'?' selected':'') + '>ATM</option><option value="Bank"' + (cur==='Bank'?' selected':'') + '>Bank</option><option value="Dentist"' + (cur==='Dentist'?' selected':'') + '>Dentist</option><option value="Emergency Department"' + (cur==='Emergency Department'?' selected':'') + '>Emergency Department</option><option value="GP Surgery"' + (cur==='GP Surgery'?' selected':'') + '>GP Surgery</option><option value="Hospital"' + (cur==='Hospital'?' selected':'') + '>Hospital</option><option value="Information Point"' + (cur==='Information Point'?' selected':'') + '>Information Point</option><option value="Minor Injuries Unit"' + (cur==='Minor Injuries Unit'?' selected':'') + '>Minor Injuries Unit</option><option value="Pharmacy"' + (cur==='Pharmacy'?' selected':'') + '>Pharmacy</option><option value="Police Station"' + (cur==='Police Station'?' selected':'') + '>Police Station</option><option value="Public Toilet"' + (cur==='Public Toilet'?' selected':'') + '>Public Toilet</option><option value="Town Hall"' + (cur==='Town Hall'?' selected':'') + '>Town Hall</option></optgroup>'
-                + '<optgroup label="Transport"><option value="Airport"' + (cur==='Airport'?' selected':'') + '>Airport</option><option value="Bus Stop"' + (cur==='Bus Stop'?' selected':'') + '>Bus Stop</option><option value="Ferry Terminal"' + (cur==='Ferry Terminal'?' selected':'') + '>Ferry Terminal</option><option value="Free Parking"' + (cur==='Free Parking'?' selected':'') + '>Free Parking</option><option value="Long Stay Parking"' + (cur==='Long Stay Parking'?' selected':'') + '>Long Stay Parking</option><option value="Metro / Underground"' + (cur==='Metro / Underground'?' selected':'') + '>Metro / Underground</option><option value="Petrol Station"' + (cur==='Petrol Station'?' selected':'') + '>Petrol Station</option><option value="Short Stay Parking"' + (cur==='Short Stay Parking'?' selected':'') + '>Short Stay Parking</option><option value="Train Station"' + (cur==='Train Station'?' selected':'') + '>Train Station</option></optgroup>'
-                + '<optgroup label="Other"><option value="Something else"' + (cur==='Something else'?' selected':'') + '>Something else</option></optgroup>';
-        }
-        return '<option value="">— select type —</option>'
-            + allowed.map(function(t) { return '<option value="' + t + '"' + (cur===t?' selected':'') + '>' + t + '</option>'; }).join('');
-    })();
+    const _allowedPlaceTypes = allowedPlaceTypesForMap(openMap ? openMap.mapType : 'General');
+    if (place.type && !_allowedPlaceTypes.includes(place.type)) _allowedPlaceTypes.push(place.type);
 
     // --- Type icon & colour chip (uses shared icon lookup) ---
     let typeColor = 'bg-primary';
@@ -17061,7 +16882,7 @@ function renderPlaceCard(place, mapId) {
             <div class="flex items-center justify-between p-4 cursor-pointer select-none"
                  onclick="togglePlaceCard('${place.id}')">
                 <div class="flex items-center space-x-2 min-w-0 flex-1">
-                    <span class="inline-flex items-center justify-center w-9 h-9 flex-shrink-0 rounded-full text-white" style="background-color:var(--pc);">
+                    <span data-place-type-icon class="inline-flex items-center justify-center w-9 h-9 flex-shrink-0 rounded-full text-white" style="background-color:var(--pc);">
                         <i class="${typeIcon} text-lg"></i>
                     </span>
                     <div class="min-w-0">
@@ -17069,7 +16890,7 @@ function renderPlaceCard(place, mapId) {
                             ${place.favourite ? '<span class="text-red-500 mr-1">♥</span>' : ''}<span data-place-title>${escapeHtml(place.description || 'Unnamed Place')}</span>
                         </h3>
                         <p class="text-xs text-gray-500">
-                            ${place.type || 'Unknown'} · ${place.rating ? '★'.repeat(Number(place.rating)) : 'No rating'}
+                            <span data-place-type-text>${escapeHtml(place.type || 'Unknown')}</span> · ${place.rating ? '★'.repeat(Number(place.rating)) : 'No rating'}
                             ${placesFilter.mapId === 'All' && place._mapName ? ' · <span class="text-primary">' + place._mapName + '</span>' : ''}
                         </p>
                     </div>
@@ -17116,10 +16937,7 @@ function renderPlaceCard(place, mapId) {
                     <!-- Type -->
                     <div>
                         <label class="block text-sm font-bold text-gray-800 mb-1">Type</label>
-                        <select id="inline-type-${place.id}" onchange="placeFieldSave('${place.id}','${mapId}','type',this)"
-                                class="w-full border border-gray-300 rounded-md px-3 py-2 text-base bg-white focus:ring-primary focus:border-primary">
-                            ${_placeTypeOpts}
-                        </select>
+                        ${typePickerHtml('inline-type-' + place.id, 'place', place.type || '', _allowedPlaceTypes, { placeholder: 'Choose a type', includeEmpty: true, onchange: "placeFieldSave('" + place.id + "','" + mapId + "','type',this)" })}
                     </div>
 
                     <!-- Rating -->
@@ -20135,12 +19953,11 @@ function renderRoutesPanel(openMap) {
                         </div>
                         <div class="mb-3">
                             <label class="block text-sm font-medium text-gray-700 mb-1">Route Type</label>
-                            <select id="inline-edit-route-type-${route.id}"
-                                    class="block w-full border border-gray-300 rounded-md shadow-sm p-2 text-sm"
-                                    onchange="(function(v){const c=getRouteTypeColour(v);if(c){document.querySelectorAll('#inline-edit-route-swatches-${route.id} .et-swatch').forEach(x=>{x.style.borderColor='transparent';x.style.transform='scale(1)'});document.getElementById('inline-edit-route-colour-${route.id}').value=c;}})(this.value)">
-                              <option value=""${!route.type ? ' selected' : ''}>(select type)</option>
-                              ${getFilteredRouteTypes(openMap ? openMap.mapType : 'General').map(t => '<option value="' + t + '"' + (route.type === t ? ' selected' : '') + '>' + t + '</option>').join('')}
-                            </select>
+                            ${typePickerHtml('inline-edit-route-type-' + route.id, 'route', route.type || '',
+                                (function() { const a = getFilteredRouteTypes(openMap ? openMap.mapType : 'General').slice();
+                                    if (route.type && !a.includes(route.type)) a.push(route.type); return a; })(),
+                                { placeholder: 'Choose a route type', includeEmpty: true, emptyLabel: '(select type)', buttonClass: 'text-sm',
+                                  onchange: "(function(v){const c=getRouteTypeColour(v);if(c){document.querySelectorAll('#inline-edit-route-swatches-" + route.id + " .et-swatch').forEach(x=>{x.style.borderColor='transparent';x.style.transform='scale(1)'});document.getElementById('inline-edit-route-colour-" + route.id + "').value=c;}})(this.value)" })}
                         </div>
                         <div class="mb-3">
                             <label class="block text-sm font-medium text-gray-700 mb-2">Route Colour</label>
@@ -20525,13 +20342,11 @@ ${(() => {
             + ' title="' + s.type + '"></button>';
     }).join('');
 
-    // Type dropdown — simple onchange calls named function
-    const _startTypeSelect = '<select id="inline-route-type"'
-        + ' class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2 text-sm"'
-        + ' onchange="onInlineRouteTypeChange(this.value)">'
-        + '<option value=""></option>'
-        + _routeTypes.map(rt => '<option value="' + rt.type + '">' + rt.type + '</option>').join('')
-        + '</select>';
+    // Route type: expandable category picker, as in Quick Log
+    const _startTypeSelect = typePickerHtml('inline-route-type', 'route', '',
+        _routeTypes.map(rt => rt.type),
+        { placeholder: 'Choose a route type', includeEmpty: true, emptyLabel: 'No route type',
+          buttonClass: 'text-sm', onchange: 'onInlineRouteTypeChange(this.value)' });
 
     // Body shown when ROUTING IS OFF — name, type, colour, cancel/start
     const _bodyOff = '<div class="p-4">'        + '<p class="text-sm text-gray-600 mb-3">Record a route in this map. Journeys are recorded automatically when you travel with Trekta open and no route is recording.</p>'
@@ -20541,7 +20356,10 @@ ${(() => {
         + '</div>';
 
     // Body shown when ROUTING IS ON — status + stop
-    const _bodyOn = '<div class="p-4">'        + '<p class="text-sm text-gray-600 mb-3">Recording a route in this map. Automatic journey recording is paused until you stop.</p>'        + '<p class="text-sm font-semibold text-green-700 mb-3 flex items-center gap-2">'        +   '<i class="fas fa-circle text-green-500"></i>'        +   (activeRoute ? ('<span class="text-gray-800">' + (activeRoute.name || 'Route') + '</span>') : 'Recording…')        + '</p>'        + '<div class="mb-4">'        +   '<label class="block text-sm font-medium text-gray-700 mb-1">Change Route Type</label>'        +   '<select id="switch-route-type" class="block w-full border border-gray-300 rounded-md shadow-sm p-2 text-sm" onchange="switchRouteType(this.value);this.value=\'\'">'        +   '<option value="">— change route type —</option>'        + getFilteredRouteTypes(openMap ? openMap.mapType : 'General').map(function(t){ return '<option value="' + t + '">' + t + '</option>'; }).join('')        +   '</select>'        + '</div>'        + '<div class="flex gap-2">'        +   '<button type="button" onclick="mapRoutingExpanded=false;fullRerenderCompass()" class="flex-1 min-w-0 h-12 rounded-xl bg-gray-200 text-gray-700 font-semibold text-sm hover:bg-gray-300">Cancel</button>'        +   '<button id="stop-route-btn" type="button" onclick="handleStopRouteClick()" class="flex-1 min-w-0 h-12 rounded-xl font-bold text-white shadow bg-red-600 hover:bg-red-700">🔴 Stop recording</button>'        + pocketLockBtnHtml('', true)        + '</div>'        + '</div>';
+    const _bodyOn = '<div class="p-4">'        + '<p class="text-sm text-gray-600 mb-3">Recording a route in this map. Automatic journey recording is paused until you stop.</p>'        + '<p class="text-sm font-semibold text-green-700 mb-3 flex items-center gap-2">'        +   '<i class="fas fa-circle text-green-500"></i>'        +   (activeRoute ? ('<span class="text-gray-800">' + (activeRoute.name || 'Route') + '</span>') : 'Recording…')        + '</p>'        + '<div class="mb-4">'        +   '<label class="block text-sm font-medium text-gray-700 mb-1">Change Route Type</label>'                +   typePickerHtml('switch-route-type', 'route', '',
+                getFilteredRouteTypes(openMap ? openMap.mapType : 'General'),
+                { placeholder: '— change route type —', buttonClass: 'text-sm',
+                  onchange: "switchRouteType(this.value);this.value=''" })        + '</div>'        + '<div class="flex gap-2">'        +   '<button type="button" onclick="mapRoutingExpanded=false;fullRerenderCompass()" class="flex-1 min-w-0 h-12 rounded-xl bg-gray-200 text-gray-700 font-semibold text-sm hover:bg-gray-300">Cancel</button>'        +   '<button id="stop-route-btn" type="button" onclick="handleStopRouteClick()" class="flex-1 min-w-0 h-12 rounded-xl font-bold text-white shadow bg-red-600 hover:bg-red-700">🔴 Stop recording</button>'        + pocketLockBtnHtml('', true)        + '</div>'        + '</div>';
 
     const _bodyDesign = plannedRouteDesign ? ('<div class="px-4 py-3">'
         + '<p class="text-sm text-gray-700"><strong>Designing: ' + String(plannedRouteDesign.name || 'Planned route').replace(/</g, '&lt;') + '</strong>'
@@ -24038,30 +23856,11 @@ function setQuickLogMin(on) {
     refreshCompassPanels();
 }
 function buildQuickFormHtml(openMap, p = '', panel = false) {
-    const allowed = getFilteredPlaceTypes(openMap ? openMap.mapType : 'General');
-    const fullTypeList = ['Airport','ATM','Bakery','Bank','Bar','Beach','Bridge','Bus Stop',
-       'Café','Camping Barn','Campsite','Castle / Ruins','Church / Chapel','Cinema',
-       'City Centre','Cliff Edge','Dead End','Dentist','Emergency Department',
-       'Fast Food','Ferry Terminal','Field','Forest / Wood','Free Parking',
-       'Gate','GP Surgery','Hill / Summit','Historic Site','Home',
-       'Hostel','Hospital','Hotel','House','Information Point','Lake / Reservoir',
-       'Long Stay Parking','Metro / Underground','Minor Injuries Unit','Moorland',
-       'Mountain','Museum','Old Town','One Way','Park','Petrol Station','Pharmacy',
-       'Playground','Police Station',
-       'Pub','Public Toilet','Quarry','Restaurant','River','Sea Route','Shop',
-       'Shopping Centre / Mall','Short Stay Parking','Sports Field','Standing Stones',
-       'Stile','Stream','Supermarket',
-       'Town Centre','Town Hall','Town Square','Train Station','Trig Point',
-       'Valley','Viewpoint','Woods','Something else'];
-
     const _wasSearching = !!(document.activeElement && document.activeElement.id === p + 'ql-search');
     setTimeout(() => { const keep = qlP; qlP = p; qlRenderTypeRows(); qlShowNearby(); qlFetchNearby();
         if (qlPickerOpenFor === p) { const b = qlEl('ql-type-btn'); if (b) b.innerHTML = qlTypeBtnInner(_quickFormType).replace('fa-chevron-down', 'fa-chevron-up');
             if (_wasSearching) { const i = qlEl('ql-search'); if (i) { i.focus(); try { i.setSelectionRange(i.value.length, i.value.length); } catch (e) {} } } }
         qlP = keep; }, 0);   // V1.916
-    const typeOpts = '<option value=""' + (_quickFormType === '' ? ' selected' : '') + '>…or choose from all types</option>'
-        + buildGroupedPlaceTypeOptions(allowed || fullTypeList, _quickFormType);
-
     const notVisClass = _quickFormStatus === 'Not visited'
         ? 'bg-green-500 text-white' : 'bg-gray-100 text-gray-700';
     const visClass = _quickFormStatus === 'Visited'
