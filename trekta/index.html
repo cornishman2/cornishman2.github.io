@@ -504,7 +504,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.007
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.008
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1357,7 +1357,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.007';         // change whenever you publish (also the header)
+const APP_VERSION = '2.008';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-21';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -3334,12 +3334,11 @@ function journeyLiveStats() {
 }
 
 function journeyName(j) {
+    // V2.008: no guessed mode and no date/times in the title; the card
+    // shows date, times and distance once, underneath. User names win.
     if (j.customName) return j.customName;
-    const s = new Date(j.start), e = new Date(j.end);
-    const hm = x => x.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    const day = s.toLocaleDateString([], { day: 'numeric', month: 'short', year: s.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
-    const route = j.from && j.to && j.from !== j.to ? `, ${j.from} → ${j.to}` : (j.from ? `, ${j.from}` : '');
-    return `${j.mode || 'Journey'} · ${day}, ${hm(s)}–${hm(e)}${route}`;
+    const place = j.from || j.to || '';
+    return place ? 'Journey near ' + place : 'Journey';
 }
 function journeyNormaliseMode(m) { return ({ 'Plane': 'Flight', 'Cycle': 'Bike ride', '': 'Car or train' })[m == null ? '' : m] || (JOURNEY_TYPES.includes(m) ? m : 'Car or train'); }
 function journeyAddFinished(r, src) {
@@ -3897,10 +3896,10 @@ function journeyDetailsText(j) {
     const hm = x => x.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const day = sDate.toLocaleDateString([], { day: 'numeric', month: 'short', year: sDate.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
     const route = j.from && j.to && j.from !== j.to ? j.from + ' \u2192 ' + j.to : (j.from || j.to || '');
-    return [j.mode, day, hm(sDate) + '\u2013' + hm(eDate), j.km + ' km', dur, route,
+    return [day, hm(sDate) + '\u2013' + hm(eDate), j.km + ' km', dur, route,
         j.parts ? 'part ' + j.part + ' of ' + j.parts : ''].filter(Boolean).join(' \u00b7 ');
 }
-/** V2.007: compact card line: date, times, distance (title already says mode/towns). */
+/** V2.008: compact card line: date, times, distance, shown once (title is Journey near place). */
 function journeyWhenText(j) {
     if (!j) return '';
     const sDate = new Date(j.start), eDate = new Date(j.end);
@@ -3908,13 +3907,12 @@ function journeyWhenText(j) {
     const day = sDate.toLocaleDateString([], { day: 'numeric', month: 'short', year: sDate.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
     return [day, hm(sDate) + '\u2013' + hm(eDate), (j.km != null ? j.km + ' km' : '')].filter(Boolean).join(' \u00b7 ');
 }
-/** V2.007: expanded card line: mode, duration, towns, part. */
+/** V2.008: expanded card line: duration and part only (no guessed mode). */
 function journeyExtraText(j) {
     if (!j) return '';
     const mins = Math.max(0, Math.round((j.end - j.start) / 60000));
     const dur = mins >= 60 ? Math.floor(mins / 60) + ' h ' + (mins % 60) + ' min' : mins + ' min';
-    const route = j.from && j.to && j.from !== j.to ? j.from + ' \u2192 ' + j.to : (j.from || j.to || '');
-    return [j.mode, dur, route, j.parts ? 'part ' + j.part + ' of ' + j.parts : ''].filter(Boolean).join(' \u00b7 ');
+    return [dur, j.parts ? 'part ' + j.part + ' of ' + j.parts : ''].filter(Boolean).join(' \u00b7 ');
 }
 function journeyEnsureMap(j) {
     if (!j || !Array.isArray(maps)) return null;
@@ -6087,7 +6085,7 @@ function renderHelpPage() {
           <div><strong>Export as GPX</strong> — standard GPX format for Google Maps, OsmAnd etc.</div>
           <div><strong>Import Map (ZIP or JSON)</strong> — restores a previously exported map, for example on a new phone. Tap <strong>Import</strong> to confirm.</div>
           <div><strong>Backing up when you close a map</strong> — if a map has changes that haven't been backed up, Trekta asks <em>Back up before closing?</em> (Back up then close / Close without backing up / Cancel). Turn on Settings → Backups to back up automatically without being asked.</div>
-          <div><strong>Import GPX</strong> — imports waypoints as Places and tracks or planned routes as routes, from a GPX file or GPX text you paste in (for example from an AI chat). A recorded track with complete real times arrives as a route and can then be turned into a journey with <strong>Make journey</strong>.</div>
+          <div><strong>Import GPX</strong> — imports waypoints as Places and tracks or planned routes as routes, from a GPX file or GPX text you paste in (for example from an AI chat). A recorded track with complete real times arrives as a journey.</div>
         </div>
       </div>
 
@@ -11902,7 +11900,7 @@ function renderExportPage() {
             <div class="bg-white p-4 rounded-xl shadow-lg border-l-4 border-sky-500">
                 <h4 class="text-lg font-semibold text-sky-700 mb-2">Import GPX</h4>
                 <p class="text-sm text-gray-600 mb-3">
-                    Import a <strong>.gpx</strong> file containing waypoints, recorded tracks and/or planned routes. Waypoints become Places. A recorded track with complete real times becomes a route you can then turn into a journey with <strong>Make journey</strong>; a planned route, or one with missing times, stays a route.
+                    Import a <strong>.gpx</strong> file containing waypoints, recorded tracks and/or planned routes. Waypoints become Places. A recorded track with complete real times is shown as a journey; a planned route, or one with missing times, stays a route.
                 </p>
 
                 <label class="flex items-center gap-2 text-sm text-gray-700 mb-3">
@@ -12564,7 +12562,7 @@ async function handleGpxImport(event) {
                 existingRouteGeometry.add(routeGeometry(trk.points));
                 importedRoutes++;
                 appendLog(trk.timesComplete
-                    ? `Route "${newRoute.name}": recorded track with complete times. Use Make journey on it to turn it into a journey.`
+                    ? `Route "${newRoute.name}": recorded track with complete times, shown as a journey.`
                     : `Route "${newRoute.name}": planned or incomplete times, so it stays a route and cannot become a journey.`);
             }
 
@@ -14854,7 +14852,7 @@ function saveInlineRouteEdit(routeId) {
     }
     found.map.dateLastChanged = Date.now();
     saveMapsToLocalStorage();
-    try { const j = journeys.find(x => String(x.id) === String(found.route.journeyId || '')); if (j) { j.kept = true; journeySyncFromRoute(j); journeysSave(); refreshJourneyLayers(); } } catch (e) {}   // V1.986: you edited this journey, so it is kept
+    try { const j = journeys.find(x => String(x.id) === String(found.route.journeyId || '')); if (j) { j.kept = true; if (!j.customName && newName === journeyName(j)) found.route.journeyNameSeen = newName; journeySyncFromRoute(j); journeysSave(); refreshJourneyLayers(); } } catch (e) {}   // V1.986: you edited this journey, so it is kept; V2.008: saving the auto title unchanged does not make it a user name
 
     expandedRouteEditId = null;
     refreshCompassPanels();
@@ -19936,6 +19934,12 @@ function renderRoutesPanel(openMap) {
                 journey || route.isRecording || route.recordedTimes === true ||
                 (isFinite(_firstTime) && isFinite(_lastTime) && _firstTime > 0 && _lastTime > _firstTime));
 
+            // V2.008: auto journey title is Journey near place; a name the
+            // user gave the route/journey is preserved exactly.
+            const _autoJourneyTitle = journey && !journey.customName
+                && (!route.journeyRoute || route.name === route.journeyNameSeen || route.name === journey.name)
+                ? journeyName(journey) : '';
+            const _cardTitle = _autoJourneyTitle || route.name || 'Route';
             // V2.007: cards start collapsed (Detekta find cards); recording/following stay open.
             const cardExpanded = expandedRouteCardIds.has('r:' + route.id) || !!route.isRecording
                 || String(followRouteId) === String(route.id);
@@ -19943,12 +19947,11 @@ function renderRoutesPanel(openMap) {
             const _day = t => new Date(t).toLocaleDateString([], { day: 'numeric', month: 'short' });
             const _compactMeta = journey ? journeyWhenText(journey)
                 : (isJourneyLine && isFinite(_firstTime) && _firstTime > 0)
-                    ? _day(_firstTime) + ' \u00b7 ' + _hm(_firstTime) + (isFinite(_lastTime) && _lastTime > _firstTime ? '\u2013' + _hm(_lastTime) : '')
+                    ? _day(_firstTime) + ' \u00b7 ' + _hm(_firstTime) + (isFinite(_lastTime) && _lastTime > _firstTime ? '\u2013' + _hm(_lastTime) : '') + (pointsCount > 1 ? ' \u00b7 ' + plannedRouteDistanceText(route.points) : '')
                     : route.planned && pointsCount > 1 ? plannedRouteDistanceText(route.points) + ' \u00b7 ' + pointsCount + ' points'
                     : pointsCount + ' points' + (created ? ' \u00b7 ' + created : '');
             const _extraMeta = [
                 journey ? journeyExtraText(journey) : '',
-                !journey && isJourneyLine && pointsCount > 1 ? plannedRouteDistanceText(route.points) : '',
                 route.type || '',
                 pointsCount + ' points'
             ].filter(Boolean).join(' \u00b7 ');
@@ -20014,7 +20017,7 @@ function renderRoutesPanel(openMap) {
                             <label class="block text-sm font-medium text-gray-700 mb-1">Route Name</label>
                             <input id="inline-edit-route-name-${route.id}"
                                    type="text"
-                                   value="${(route.name || 'Route').replace(/"/g, '&quot;')}"
+                                   value="${_cardTitle.replace(/"/g, '&quot;')}"
                                    class="block w-full border border-gray-300 rounded-md shadow-sm p-2 text-sm">
                         </div>
                         <div class="mb-3">
@@ -20080,7 +20083,7 @@ function renderRoutesPanel(openMap) {
                     <!-- INLINE DELETE CONFIRM -->
                     <div class="py-3 px-1">
                         <p class="text-sm text-gray-700 mb-3">
-                            Delete <strong>${escapeHtml(route.name || 'this route')}</strong>?${isJourneyRoute ? ' This deletes the journey.' : ''} This cannot be undone.
+                            Delete <strong>${escapeHtml(_cardTitle)}</strong>?${isJourneyRoute ? ' This deletes the journey.' : ''} This cannot be undone.
                         </p>
                         <div class="flex gap-3">
                             <button type="button"
@@ -20112,8 +20115,9 @@ function renderRoutesPanel(openMap) {
                             <div class="route-card-text route-card-toggle" onclick="toggleRouteCard('r:${route.id}')"
                                  role="button" aria-expanded="${cardExpanded}" title="${cardExpanded ? 'Collapse' : 'Expand'}">
                                 <span class="route-card-title text-gray-700">
-                                    <span>${escapeHtml(route.name || 'Route')}</span>
-                                    ${isJourneyLine
+                                    <span>${escapeHtml(_cardTitle)}</span>
+                                    ${_autoJourneyTitle ? ''
+                                        : isJourneyLine
                                         ? `<span class="route-kind-badge journey-badge">Journey</span>`
                                         : `<span class="route-kind-badge route-badge">Route</span>`}
                                     ${activeBadge}
@@ -20121,7 +20125,7 @@ function renderRoutesPanel(openMap) {
                                 <span class="route-card-meta text-gray-500">${escapeHtml(_compactMeta)}</span>
                             </div>
                             <button type="button" class="route-card-chevron" onclick="toggleRouteCard('r:${route.id}')"
-                                aria-expanded="${cardExpanded}" aria-label="${cardExpanded ? 'Collapse' : 'Expand'} ${escapeHtml(route.name || 'route')}">
+                                aria-expanded="${cardExpanded}" aria-label="${cardExpanded ? 'Collapse' : 'Expand'} ${escapeHtml(_cardTitle)}">
                                 <i class="fas ${cardExpanded ? 'fa-chevron-up' : 'fa-chevron-down'}"></i>
                             </button>
                         </div>
@@ -20152,10 +20156,6 @@ function renderRoutesPanel(openMap) {
                                     <button type="button" onclick="tidyRoute('${route.id}')" title="Remove GPS jumps (tunnels, under cover)"
                                         class="mt-1 self-start px-2 py-1 rounded-md bg-sky-600 text-white text-xs font-bold">
                                         <i class="fas fa-broom mr-1"></i>Tidy</button>`) : ''}
-                                ${!isJourneyRoute && routeCanPromoteToJourney(route) ? `
-                                    <button type="button" onclick="promoteRouteToJourney('${route.id}')" title="${route.journeyId ? 'Open this route\'s journey map' : 'Make this recorded route into a journey with its own map'}"
-                                        class="mt-1 self-start px-2 py-1 rounded-md make-journey-btn text-xs font-bold">
-                                        <i class="fas fa-route mr-1"></i>${route.journeyId ? 'Journey map' : 'Make journey'}</button>` : ''}
                                 </div>
                     <div class="route-card-editrow">
                         <button type="button"
@@ -20195,13 +20195,12 @@ function renderRoutesPanel(openMap) {
                             <div class="route-card-text route-card-toggle" onclick="toggleRouteCard('j:${String(journey.id).replace(/'/g, '')}')"
                                  role="button" aria-expanded="${cardExpanded}" title="${cardExpanded ? 'Collapse' : 'Expand'}">
                                 <span class="route-card-title text-gray-700">
-                                    <span>${escapeHtml(journey.name || 'Journey')}</span>
-                                    <span class="route-kind-badge journey-badge">Journey</span>
+                                    <span>${escapeHtml(journeyName(journey))}</span>${journey.customName ? ' <span class="route-kind-badge journey-badge">Journey</span>' : ''}
                                 </span>
                                 <span class="route-card-meta text-gray-500">From ${escapeHtml(source.name || 'another map')} \u00b7 ${escapeHtml(journeyWhenText(journey))}</span>
                             </div>
                             <button type="button" class="route-card-chevron" onclick="toggleRouteCard('j:${String(journey.id).replace(/'/g, '')}')"
-                                aria-expanded="${cardExpanded}" aria-label="${cardExpanded ? 'Collapse' : 'Expand'} ${escapeHtml(journey.name || 'journey')}">
+                                aria-expanded="${cardExpanded}" aria-label="${cardExpanded ? 'Collapse' : 'Expand'} ${escapeHtml(journeyName(journey))}">
                                 <i class="fas ${cardExpanded ? 'fa-chevron-up' : 'fa-chevron-down'}"></i>
                             </button>
                         </div>
