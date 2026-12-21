@@ -504,7 +504,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.013
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.014
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1352,7 +1352,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.013';         // change whenever you publish (also the header)
+const APP_VERSION = '2.014';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-21';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -3330,11 +3330,27 @@ function journeyLiveStats() {
     return { type: typ, start: p[0][0], lat: p[p.length - 1][1], lon: p[p.length - 1][2], secs: Math.round((Date.now() - p[0][0]) / 1000), metres: jLength(p), mph: v / MPH, kmh: v * 3.6, town };
 }
 
+// V2.014: names Trekta itself generated in older versions (mode, date,
+// times and places) are not user names, even if an old sync copied one
+// into customName. Recognise that exact shape so it can be replaced by
+// "Journey near place"; a genuine user name does not match it.
+function journeyGeneratedName(name) {
+    const s = String(name || '').trim();
+    return /^Journey near .+$/i.test(s)
+        || /^(?:Journey|Walk|Run|Bike ride|Car|Bus|Car or train|Train|Flight|Boat)\s*\u00b7\s*\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)(?:\s+\d{4})?\s*(?:,|\u00b7)\s*\d{1,2}:\d{2}\s*[\u2013-]\s*\d{1,2}:\d{2}(?:\s*(?:,|\u00b7)\s*.+)?$/i.test(s);
+}
+function journeyGeneratedPlace(name) {
+    const s = String(name || '').trim();
+    const near = s.match(/^Journey near (.+)$/i);
+    if (near) return near[1].trim();
+    const old = s.match(/\d{1,2}:\d{2}\s*[\u2013-]\s*\d{1,2}:\d{2}\s*(?:,|\u00b7)\s*(.+)$/);
+    return old ? old[1].split('\u2192')[0].trim() : '';
+}
 function journeyName(j) {
     // V2.008: no guessed mode and no date/times in the title; the card
     // shows date, times and distance once, underneath. User names win.
-    if (j.customName) return j.customName;
-    const place = j.from || j.to || '';
+    if (j.customName && !journeyGeneratedName(j.customName)) return j.customName;
+    const place = j.from || j.to || journeyGeneratedPlace(j.customName) || journeyGeneratedPlace(j.name) || '';
     return place ? 'Journey near ' + place : 'Journey';
 }
 function journeyNormaliseMode(m) { return ({ 'Plane': 'Flight', 'Cycle': 'Bike ride', '': 'Car or train' })[m == null ? '' : m] || (JOURNEY_TYPES.includes(m) ? m : 'Car or train'); }
@@ -3382,7 +3398,7 @@ function journeysSave() { try { journeys.forEach(j => { if (typeof journeySyncFr
 async function journeysLoad() {
     const arr = await journeyStoreGet(JOURNEY_STORE);
     if (Array.isArray(arr)) journeys = arr.concat(journeys.filter(j => !arr.some(a => a.id === j.id)));
-    journeys.forEach(j => { j.mode = journeyNormaliseMode(j.mode); if (!j.added) j.added = j.end; if (typeof j.folder !== 'string') j.folder = ''; j.name = journeyName(j); });   // V1.928
+    journeys.forEach(j => { j.mode = journeyNormaliseMode(j.mode); if (!j.added) j.added = j.end; if (typeof j.folder !== 'string') j.folder = ''; j.name = journeyName(j); if (journeyGeneratedName(j.customName)) delete j.customName; });   // V1.928; V2.014: an old generated name is not a user name
     journeys.sort((a, b) => b.start - a.start);
     journeysPurge();
     let live = await journeyStoreGet(JOURNEY_LIVE);
@@ -3871,7 +3887,7 @@ function journeyEnsureRoute(j, map) {
     // Keep the route in step with the journey (towns filled in, type corrected)
     // without overwriting the user's own rename, colour, type or tick-box.
     let changed = false;
-    if (!j.customName && route.journeyNameSeen && route.name === route.journeyNameSeen && j.name && route.name !== j.name) { route.name = j.name; changed = true; }
+    if ((!j.customName || journeyGeneratedName(j.customName)) && j.name && route.name !== j.name && (route.name === route.journeyNameSeen || journeyGeneratedName(route.name))) { route.name = j.name; changed = true; }
     if (route.journeyNameSeen !== (j.name || '')) { route.journeyNameSeen = j.name || ''; changed = true; }
     if (route.journeyModeSeen && route.journeyModeSeen !== j.mode
         && String(route.color || '').toLowerCase() === String(journeyStyle(route.journeyModeSeen)[0]).toLowerCase()
@@ -3966,8 +3982,9 @@ function journeySyncFromRoute(j) {
         || !Array.isArray(j.pts) || j.pts.length !== pts.length;
     j.pts = pts; j.start = pts[0][0]; j.end = pts[pts.length - 1][0];
     j.km = +(jLength(pts) / 1000).toFixed(1);
+    if (journeyGeneratedName(j.customName)) { j.name = journeyName(j); delete j.customName; }
     if (route.name && route.name !== j.name) {
-        if (route.journeyRoute && route.name === route.journeyNameSeen && !j.customName) {
+        if ((route.journeyRoute && route.name === route.journeyNameSeen && !j.customName) || journeyGeneratedName(route.name)) {
             route.name = j.name;   // journey name moved on (towns filled in); route was just stale
         } else {
             j.customName = route.name; j.name = route.name;   // the user renamed the route
@@ -4013,8 +4030,8 @@ function promoteRouteToJourney(routeId) {
         start: pts[0][0], end: pts[pts.length - 1][0], km: +(jLength(pts) / 1000).toFixed(1),
         pts, straight: false, from: '', to: '', added: Date.now(), kept: true,
         folder: openMap.folder || '', routeMapId: openMap.id, routeId: route.id,
-        customName: route.name || 'Journey' };
-    j.name = j.customName;
+        customName: journeyGeneratedName(route.name) ? '' : (route.name || 'Journey') };
+    j.name = j.customName || (journeyGeneratedPlace(route.name) ? 'Journey near ' + journeyGeneratedPlace(route.name) : 'Journey');
     route.journeyId = j.id;
     journeys.push(j); journeys.sort((a, b) => b.start - a.start);
     const own = journeyEnsureMap(j);
@@ -14854,7 +14871,7 @@ function saveInlineRouteEdit(routeId) {
     }
     found.map.dateLastChanged = Date.now();
     saveMapsToLocalStorage();
-    try { const j = journeys.find(x => String(x.id) === String(found.route.journeyId || '')); if (j) { j.kept = true; if (!j.customName && newName === journeyName(j)) found.route.journeyNameSeen = newName; journeySyncFromRoute(j); journeysSave(); refreshJourneyLayers(); } } catch (e) {}   // V1.986: you edited this journey, so it is kept; V2.008: saving the auto title unchanged does not make it a user name
+    try { const j = journeys.find(x => String(x.id) === String(found.route.journeyId || '')); if (j) { j.kept = true; if (journeyGeneratedName(newName) || newName === journeyName(j)) { if (journeyGeneratedName(j.customName)) delete j.customName; found.route.journeyNameSeen = newName; } journeySyncFromRoute(j); journeysSave(); refreshJourneyLayers(); } } catch (e) {}   // V1.986: you edited this journey, so it is kept; V2.008: saving the auto title unchanged does not make it a user name
 
     expandedRouteEditId = null;
     refreshCompassPanels();
@@ -20115,9 +20132,11 @@ function renderRoutesPanel(openMap) {
 
             // V2.008: auto journey title is Journey near place; a name the
             // user gave the route/journey is preserved exactly.
-            const _autoJourneyTitle = journey && !journey.customName
-                && (!route.journeyRoute || route.name === route.journeyNameSeen || route.name === journey.name)
-                ? journeyName(journey) : '';
+            const _autoJourneyTitle = journey && (!journey.customName || journeyGeneratedName(journey.customName))
+                && (!route.journeyRoute || route.name === route.journeyNameSeen || route.name === journey.name || journeyGeneratedName(route.name))
+                ? journeyName(journey)
+                : (isJourneyLine && journeyGeneratedName(route.name)
+                    ? (journeyGeneratedPlace(route.name) ? 'Journey near ' + journeyGeneratedPlace(route.name) : 'Journey') : '');
             const _cardTitle = _autoJourneyTitle || route.name || 'Route';
             // V2.007: cards start collapsed (Detekta find cards); recording/following stay open.
             const cardExpanded = expandedRouteCardIds.has('r:' + route.id) || !!route.isRecording
