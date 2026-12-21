@@ -465,7 +465,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.986
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.987
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1626,7 +1626,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '1.986';         // change whenever you publish (also the header)
+const APP_VERSION = '1.987';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-21';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -17495,7 +17495,13 @@ function setMapLocked(on, quiet) {
     mapLocked = !!on;
     try { localStorage.setItem('trekta_map_locked', mapLocked ? '1' : '0'); } catch (e) {}
     applyMapLock();
-    // The quick map refresh doesn't redraw the corner buttons: update the padlock(s) here
+    // V1.987: the choice has been made, so the Lock/Unlock + Pocket lock buttons
+    // must disappear. Detekta gets this from a full render() in setMapLocked();
+    // Trekta's quick Map refresh doesn't redraw the corner buttons (to keep the
+    // live map), so remove the panel explicitly, wherever it is showing.
+    lockPick = false;
+    document.querySelectorAll('.lock-pick-panel').forEach(el => el.remove());
+    // Update the padlock(s) here for the same reason
     document.querySelectorAll('button.lock-ctl-btn').forEach(b => {
         b.title = mapLocked ? 'Map locked' : 'Lock';
         b.setAttribute('aria-expanded', String(!!lockPick));
@@ -17647,10 +17653,10 @@ function updateGpsBtnLook(btn) {
 /** The lock: a plain padlock. Tap for two choices: lock the map (touches can't move it), or pocket lock (the whole screen), as in Detekta. */
 function mapLockBtnHtml(extraStyle, big) {
     const b = 'class="rounded-lg flex flex-col items-center justify-center" style="width:78px;height:56px;font-size:11px;font-weight:700;line-height:1.15;';
-    return `<div style="${extraStyle ? 'position:absolute;' + extraStyle + 'z-index:8;' : 'position:relative;'}">
+    return `<div class="lock-pick-wrap" style="${extraStyle ? 'position:absolute;' + extraStyle + 'z-index:8;' : 'position:relative;'}">
         <button type="button" id="lock-ctl-btn" onclick="lockPick=!lockPick;ctlRerender()" title="${mapLocked ? 'Map locked' : 'Lock'}" aria-label="Lock" aria-expanded="${lockPick}"
             class="fs-ctl lock-ctl-btn ${big ? 'w-12 h-12' : 'w-11 h-11'} rounded-xl flex items-center justify-center flex-none ${mapLocked || lockPick ? 'fs-ctl-on' : ''}"><i class="fas ${mapLocked ? 'fa-lock' : 'fa-lock-open'}"></i></button>
-        ${lockPick ? `<div class="fs-panel rounded-xl p-1 flex gap-1" style="position:absolute;right:calc(100% + 8px);top:50%;transform:translateY(-50%);z-index:8;">
+        ${lockPick ? `<div class="lock-pick-panel fs-panel rounded-xl p-1 flex gap-1" style="position:absolute;right:calc(100% + 8px);top:50%;transform:translateY(-50%);z-index:8;">
             <button type="button" onclick="lockPick=false;toggleMapLock()" ${b}${mapLocked ? 'background-color: rgb(var(--color-primary));color:#fff;' : 'color:#374151;'}">
                 <i class="fas ${mapLocked ? 'fa-lock-open' : 'fa-lock'}" style="font-size:18px;margin-bottom:3px;"></i>${mapLocked ? 'Unlock map' : 'Lock map'}</button>
             <button type="button" onclick="lockPick=false;ctlRerender();pocketLock(true, true)" ${b}background:#111827;color:#fff;">
@@ -17658,6 +17664,20 @@ function mapLockBtnHtml(extraStyle, big) {
         </div>` : ''}
     </div>`;
 }
+
+// V1.987: tapping anywhere else puts the lock choices away at once, without
+// swallowing that tap (the map or button tapped still gets it). Taps on the
+// padlock or on the choices themselves are left to their own handlers.
+document.addEventListener('pointerdown', e => {
+    if (!lockPick) return;
+    if (e.target && e.target.closest && e.target.closest('.lock-pick-wrap')) return;
+    lockPick = false;
+    document.querySelectorAll('.lock-pick-panel').forEach(el => el.remove());
+    document.querySelectorAll('button.lock-ctl-btn').forEach(b => {
+        b.setAttribute('aria-expanded', 'false');
+        b.classList.toggle('fs-ctl-on', mapLocked);
+    });
+}, true);
 
 // No-op placeholder kept for compatibility
 function repositionPinsForMapLibre() {}
