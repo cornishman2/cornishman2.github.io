@@ -465,7 +465,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.983
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.984
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1626,7 +1626,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '1.983';         // change whenever you publish (also the header)
+const APP_VERSION = '1.984';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-21';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -2815,6 +2815,7 @@ function renderFsControls() {
     let el = document.getElementById('fs-controls');
     if (!el) { el = document.createElement('div'); el.id = 'fs-controls'; document.body.appendChild(el); }
     const rec = (typeof isAnyRouteRecording === 'function') && isAnyRouteRecording();
+    const journey = (typeof journeyLiveDet !== 'undefined') && !!journeyLiveDet.pts;
     const designing = (typeof plannedRouteDesign !== 'undefined') && !!plannedRouteDesign;
     const btn = (onclick, inner, title, extra = '') => `<button type="button" onclick="${onclick}" title="${title}" ${extra}
         class="fs-ctl w-12 h-12 rounded-xl font-bold text-lg flex items-center justify-center">${inner}</button>`;
@@ -2833,7 +2834,7 @@ function renderFsControls() {
         <div style="position:fixed;left:8px;right:8px;bottom:calc(66px + env(safe-area-inset-bottom));z-index:47;${(qlPanelOpen === 'fs-' || designing) ? 'display:none;' : ''}" class="flex gap-2">
             <button type="button" onclick="openQlPanel('fs-')" class="fs-ctl flex-1 min-w-0 h-12 px-2 rounded-xl font-extrabold text-sm"><i class="fas fa-map-pin mr-1"></i> QUICK LOG A PLACE</button>
             ${rec ? `<button type="button" onclick="handleStopRouteClick();setTimeout(renderFsControls,300)" class="fs-ctl h-12 px-3 rounded-xl font-extrabold text-sm flex-none" style="color:#b91c1c;"><i class="fas fa-stop mr-1"></i> STOP</button>` : ''}
-            <button type="button" id="fs-pocket-lock-btn" onclick="pocketLock(true, true)" title="Turn on pocket lock" aria-label="Turn on pocket lock" class="pocket-btn h-12 px-3 rounded-xl font-extrabold text-sm text-white flex-none" style="background:#111827;">${POCKET_ICO}&nbsp; Pocket lock</button>
+            ${(rec || journey) ? pocketLockBtnHtml('fs-track px-3 h-11 rounded-xl bg-gray-900 text-white font-bold whitespace-nowrap flex-none') : ''}
         </div>`;
     try { syncPlannedRouteDesignToolbar(); } catch (e) {}
 }
@@ -4612,6 +4613,7 @@ function ensureExploreMap(slot) {
     });
     exploreMap.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
     try { exploreMap.touchZoomRotate.disableRotation(); } catch (e) {}
+    try { applyMapLock(); } catch (e) {}
     exploreMap.on('moveend', () => { const c = exploreMap.getCenter(); saveExploreView(c.lat, c.lng, exploreMap.getZoom()); updateExploreReadout(); });
     exploreMap.on('move', updateExploreReadout);
     exploreMap.on('load', addExploreLayers);
@@ -4784,7 +4786,7 @@ function renderExplorePage() {
         <div style="position:absolute;right:8px;top:45%;transform:translateY(-50%);z-index:5;" class="flex flex-col gap-2">
             <button type="button" onclick="toggleExploreFullscreen()" title="${exploreFullscreen ? 'Leave full screen' : 'Full screen'}" class="fs-ctl w-12 h-12 rounded-xl flex items-center justify-center ${exploreFullscreen ? 'fs-ctl-on' : ''}"><i class="fas ${exploreFullscreen ? 'fa-compress' : 'fa-expand'}"></i></button>
             <button type="button" onclick="exploreGoToMe()" title="Go to my position" class="fs-ctl w-12 h-12 rounded-xl flex items-center justify-center"><i class="fas fa-location-arrow"></i></button>
-            <button type="button" onclick="pocketLock(true, true)" title="Pocket lock" aria-label="Pocket lock" class="fs-ctl pocket-btn w-12 h-12 rounded-xl flex items-center justify-center">${POCKET_ICO}</button>
+            ${mapLockBtnHtml('', true)}
         </div>
         <div style="position:absolute;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:5;">
             ${(() => {
@@ -5184,8 +5186,8 @@ TOURS.mapbtns = { title: 'The map buttons', mins: 3, icon: 'fa-map-marked-alt', 
       text: "Tap this to show everything: the map zooms out to fit all your places and routes on the screen. Useful when you've zoomed in and lost your bearings." },
     { page: 'Compass', target: () => document.getElementById('toggle-gps-btn'),
       text: "The arrow shows or hides your position, the blue dot. When it's dark, your position is shown and the map can centre on you." },
-    { page: 'Compass', target: () => tourVisible('button[onclick="toggleMapLock()"]'),
-      text: "The padlock locks the map, so it can't be moved or zoomed by accident, and the page scrolls normally when you swipe over it. The map starts locked. Tap the padlock to unlock it when you want to drag or pinch the map, and again to lock it." },
+    { page: 'Compass', target: () => tourVisible('#lock-ctl-btn'),
+      text: "The padlock gives two choices, as in Detekta: Lock map, so it can't be moved or zoomed by accident, or Pocket lock, which locks the whole screen. The map starts locked." },
     { page: 'Compass', setup: () => { try { if (!isMapFullscreen) enterMapFullscreen(); } catch (e) {} }, target: () => tourVisible('[onclick="exitMapFullscreen()"]'),
       text: "This is the full-screen map. The button at the top of the right-hand column, where the full-screen button was, takes you back to the normal screen." },
     { page: 'Compass', target: () => tourVisible('[onclick="fsCentreOnMe()"]'),
@@ -5249,8 +5251,8 @@ TOURS.routes = { title: 'Routes', mins: 3, icon: 'fa-draw-polygon', steps: [
 ] };
 TOURS.pocket = { title: 'Pocket lock', mins: 2, icon: 'fa-lock', steps: [
     { text: "Pocket lock stops your phone pressing buttons by itself in a pocket or bag, while Trekta keeps saving your route or journey. It also keeps the screen awake, so the phone can't pause Trekta." },
-    { page: 'Compass', target: () => document.getElementById('map-pocket-lock-btn'),
-      text: "The black Pocket lock button is on the Map tab, under Record a route, and in full screen too. Tap it before you put the phone away." },
+    { page: 'Compass', target: () => document.getElementById('lock-ctl-btn'),
+      text: "While you're recording, a Pocket button appears next to Stop or Finish journey, as in Detekta. The padlock on the map also gives Lock map and Pocket lock choices. Tap Pocket lock before you put the phone away." },
     { page: 'Compass', setup: () => { try { pocketLock(true); } catch (e) {} }, target: () => document.getElementById('pocket-lock-info'),
       text: "The screen shows a live map with the journey being drawn, and ignores every touch. It shows the time, how long you've been going, and the distance, so you can check without unlocking." },
     { page: 'Compass', target: () => document.getElementById('pocket-unlock'),
@@ -5686,7 +5688,7 @@ function renderHelpPage() {
         <h3 class="text-lg font-bold text-primary mb-2 flex items-center gap-2"><i class="fas fa-compass"></i> Map Page</h3>
         <p class="text-sm text-gray-700 mb-3">The main field screen: a map of the open map's places and routes, with your GPS position as a pulsing dot. Drag to move the map and pinch to zoom; the buttons in the map's corner are: <i class="fas fa-expand"></i> full screen, <i class="fas fa-binoculars"></i> Explore from here, <i class="fas fa-expand-arrows-alt"></i> fit everything, <i class="fas fa-location-arrow"></i> show or hide your position, and <i class="fas fa-lock"></i> <strong>lock</strong>.</p>
         <p class="text-sm text-gray-700 mb-3">The pale blue circle round your position shows how accurate the GPS says it is — you are probably somewhere inside it. The map switches between tabs without losing your zoom and position; <i class="fas fa-expand-arrows-alt"></i> fit everything shows the whole map again. The map's credit (OpenFreeMap / OpenStreetMap) is the small line under the star buttons.</p>
-        <p class="text-sm text-gray-700 mb-3"><strong>Lock</strong> stops touches moving or zooming the map, so it can't be knocked in a pocket or on a bike mount. Tapping a place still opens it, and a finger on the map scrolls the page. The map <strong>locks itself when you start recording a route</strong>; tap the padlock to unlock it.</p>
+        <p class="text-sm text-gray-700 mb-3"><strong>Lock</strong> stops touches moving or zooming the map, so it can't be knocked in a pocket or on a bike mount. Tapping a place still opens it, and a finger on the map scrolls the page. The map <strong>locks itself when you start recording a route</strong>; tap the padlock and choose Unlock map.</p>
         <p class="text-sm font-bold text-gray-700 mb-1">Map pictures and no signal</p>
         <p class="text-sm text-gray-700 mb-3">The map pictures come from <strong>OpenFreeMap</strong> (free, built from OpenStreetMap). They are downloaded when you view an area and kept on your phone, so areas you have already looked at still show without signal. Before a trip to somewhere with poor signal, open the map at home and look around the area at the zoom levels you will use. Your places, routes and photos never need signal.</p>
 
@@ -5740,7 +5742,7 @@ function renderHelpPage() {
           <div>While recording, use <strong>Change Route Type</strong> to switch type mid-walk — the current route saves and a new one starts instantly.</div>
           <div>Tap <strong>Stop recording</strong> to finish.</div>
           <div>Journeys are recorded automatically while you travel with Trekta open and no route is recording. If you refresh Trekta while a journey is recording and you are still moving, the same journey carries on. Starting a route finishes the journey first, so the two never merge. To end a journey yourself, tap <strong>Finish journey now</strong> in the Journeys card or in Record a route, or hold the Finish journey button on the pocket lock for 3 seconds. Otherwise it ends by itself after about 5 minutes without moving.</div>
-          <div><i class="fas fa-lock"></i> <strong>Pocket lock</strong> (the black button on the Map tab under Record a route, and in full screen) shows a live map with the route or journey being drawn, and makes the screen ignore every touch while recording continues — handy in a pocket, on a lanyard or on a bike mount. It shows the time, the route's time and distance. To unlock, <strong>hold the padlock for 3 seconds</strong>, touching nothing else (any other touch starts the count again). While a journey is recording there is also a <strong>Finish journey</strong> button: hold it for 3 seconds to finish and save the journey and unlock the screen. In Settings you can make it lock itself after 30 seconds without a touch.</div>
+          <div><i class="fas fa-lock"></i> <strong>Pocket lock</strong> (the black Pocket button next to Stop or Finish journey while recording, or the Pocket lock choice from the map padlock, as in Detekta) shows a live map with the route or journey being drawn, and makes the screen ignore every touch while recording continues — handy in a pocket, on a lanyard or on a bike mount. It shows the time, the route's time and distance. To unlock, <strong>hold the padlock for 3 seconds</strong>, touching nothing else (any other touch starts the count again). While a journey is recording there is also a <strong>Finish journey</strong> button: hold it for 3 seconds to finish and save the journey and unlock the screen. In Settings you can make it lock itself after 30 seconds without a touch.</div>
           <div class="text-xs text-gray-500 mt-1">If the phone screen locks during recording, the route is automatically split at the gap point to avoid a straight line across the map.</div>
         </div>
 
@@ -17422,26 +17424,30 @@ function keepUserOnMap(userCoord) {
 // ---- Map lock (V1.886): stops touches moving or zooming the map (taps on places still work) ----
 let mapLocked = (() => { try { return localStorage.getItem('trekta_map_locked') !== '0'; } catch (e) { return false; } })();
 function applyMapLock() {
-    if (!_mlMap) return;
     const how = mapLocked ? 'disable' : 'enable';
-    ['dragPan', 'scrollZoom', 'boxZoom', 'doubleClickZoom', 'touchZoomRotate', 'keyboard'].forEach(k => {
-        try { if (_mlMap[k] && _mlMap[k][how]) _mlMap[k][how](); } catch (e) {}
+    const mapsToLock = [];
+    try { if (_mlMap) mapsToLock.push(_mlMap); } catch (e) {}
+    try { if (typeof exploreMap !== 'undefined' && exploreMap) mapsToLock.push(exploreMap); } catch (e) {}
+    mapsToLock.forEach(m => {
+        ['dragPan', 'scrollZoom', 'boxZoom', 'doubleClickZoom', 'dragRotate', 'touchZoomRotate', 'keyboard'].forEach(k => {
+            try { if (m[k] && m[k][how]) m[k][how](); } catch (e) {}
+        });
+        try { if (!mapLocked) m.touchZoomRotate.disableRotation(); } catch (e) {}   // pinch zooms, never rotates
     });
-    try { if (!mapLocked) _mlMap.touchZoomRotate.disableRotation(); } catch (e) {}   // pinch zooms, never rotates
 }
 function setMapLocked(on, quiet) {
     mapLocked = !!on;
     try { localStorage.setItem('trekta_map_locked', mapLocked ? '1' : '0'); } catch (e) {}
     applyMapLock();
     // The quick map refresh doesn't redraw the corner buttons: update the padlock(s) here
-    document.querySelectorAll('button[onclick="toggleMapLock()"]').forEach(b => {
-        b.title = mapLocked ? 'Unlock the map' : 'Lock the map';
-        b.setAttribute('aria-pressed', String(mapLocked));
-        b.classList.toggle('fs-ctl-on', mapLocked);
-        b.innerHTML = mapLockIco();
+    document.querySelectorAll('button.lock-ctl-btn').forEach(b => {
+        b.title = mapLocked ? 'Map locked' : 'Lock';
+        b.setAttribute('aria-expanded', String(!!lockPick));
+        b.classList.toggle('fs-ctl-on', mapLocked || !!lockPick);
+        b.innerHTML = `<i class="fas ${mapLocked ? 'fa-lock' : 'fa-lock-open'}"></i>`;
     });
     if (!quiet) showMessage(mapLocked ? 'Map locked — touches can’t move it. Tap a place to see it.' : 'Map unlocked — drag to move, pinch to zoom.', 'info');
-    try { rerenderCompassIfActive(); } catch (e) { try { render(); } catch (_) {} }
+    try { if (typeof currentPage !== 'undefined' && currentPage === 'Explore') render(); else rerenderCompassIfActive(); } catch (e) { try { render(); } catch (_) {} }
     try { renderFsControls(); } catch (e) {}
 }
 
@@ -17450,6 +17456,22 @@ function setMapLocked(on, quiet) {
 // ---------------------------------------------------------------------
 function mapLockIco() { return `<span class="ico-badged"><i class="fas fa-map"></i><i class="fas ${mapLocked ? 'fa-lock' : 'fa-lock-open'} ico-badge"></i></span>`; }
 const POCKET_ICO = '<span class="ico-badged"><i class="fas fa-mobile-alt"></i><i class="fas fa-lock ico-badge"></i></span>';
+let lockPick = false;   // the lock button's two choices are showing, as in Detekta
+function ctlRerender() {
+    try {
+        if (typeof isMapFullscreen !== 'undefined' && isMapFullscreen) renderFsControls();
+        else if (typeof currentPage !== 'undefined' && (currentPage === 'Explore' || currentPage === 'PlaceMap')) render();
+        else if (typeof fullRerenderCompass === 'function') fullRerenderCompass();
+        else render();
+    } catch (e) { try { render(); } catch (_) {} }
+}
+/** The Pocket lock button (shown while recording), as in Detekta. */
+function pocketLockBtnHtml(cls, compact) {
+    if (compact) return `<button type="button" onclick="pocketLock(true, true)" title="Pocket lock: lock the screen (hold the padlock 3 seconds to unlock)" aria-label="Pocket lock"
+                            class="pocket-btn w-14 shrink-0 h-12 rounded-xl bg-gray-900 hover:bg-black text-white shadow flex flex-col items-center justify-center leading-tight"><span class="text-base">${POCKET_ICO}</span><span class="text-[10px] font-semibold">Pocket</span></button>`;
+    return `<button type="button" onclick="pocketLock(true, true)" title="Lock the screen (hold the padlock 3 seconds to unlock)" class="pocket-btn ${cls}">
+        <span class="mr-1">${POCKET_ICO}</span> Pocket lock</button>`;
+}
 // ---------------------------------------------------------------------
 // Press and hold a map button to see what it does. The label appears beside the button,
 // away from the finger. A hold doesn't press the button.
@@ -17457,8 +17479,9 @@ const POCKET_ICO = '<span class="ico-badged"><i class="fas fa-mobile-alt"></i><i
 function buttonTipText(b) {
     const oc = b.getAttribute('onclick') || '', id = b.id || '';
     const T = [
-        [/toggleMapLock/, () => mapLocked ? "The map is locked. Tap to unlock it, so you can move and zoom." : "Lock the map, so it can't be moved or zoomed by accident."],
         [/pocketLock\(true/, () => "Pocket lock: the screen shows the live map and journey line, and ignores touches. Hold the padlock for 3 seconds to unlock."],
+        [/^lock-ctl-btn$|lockPick/, () => "Lock: stop the map moving, or pocket lock the whole screen."],
+        [/toggleMapLock/, () => mapLocked ? "The map is locked. Tap to unlock it, so you can move and zoom." : "Lock the map, so it can't be moved or zoomed by accident."],
         [/toggleExploreFullscreen/, () => (typeof exploreFullscreen !== 'undefined' && exploreFullscreen) ? "Leave full screen." : "Full screen: hide the bars, to see more of the map."],
         [/enterMapFullscreen|^map-fs-btn$/, () => "Full screen: the map fills the whole screen."],
         [/exitMapFullscreen/, () => "Leave full screen."],
@@ -17545,7 +17568,7 @@ function toggleMapLock() { setMapLocked(!mapLocked); }
 // V1.954: the map starts locked (until you choose otherwise). If you try to drag sideways or pinch a locked map, say how to unlock it.
 (function () {
     let st = null, last = 0;
-    const hint = () => { const n = Date.now(); if (n - last < 30000) return; last = n; showMessage('Map locked — tap the padlock to move or zoom it.', 'info'); };
+    const hint = () => { const n = Date.now(); if (n - last < 30000) return; last = n; showMessage('Map locked — tap the padlock and choose Unlock map to move or zoom it.', 'info'); };
     const onMap = e => e.target && e.target.closest && e.target.closest('#place-map-container,#target-map-container');
     document.addEventListener('touchstart', e => {
         st = null; if (!mapLocked || !onMap(e)) return;
@@ -17565,10 +17588,19 @@ function updateGpsBtnLook(btn) {
     btn.title = (showUserPosition ? 'Hide' : 'Show') + ' my position';
     btn.classList.toggle('fs-ctl-on', !!showUserPosition);
 }
+/** The lock: a plain padlock. Tap for two choices: lock the map (touches can't move it), or pocket lock (the whole screen), as in Detekta. */
 function mapLockBtnHtml(extraStyle, big) {
-    return `<button type="button" onclick="toggleMapLock()" title="${mapLocked ? 'Unlock the map' : 'Lock the map'}" aria-pressed="${mapLocked}"
-        class="fs-ctl ${extraStyle ? 'absolute ' : ''}${big ? 'w-12 h-12' : 'w-11 h-11'} rounded-xl flex items-center justify-center ${mapLocked ? 'fs-ctl-on' : ''}" ${extraStyle ? `style="${extraStyle}"` : ''}>
-        ${mapLockIco()}</button>`;
+    const b = 'class="rounded-lg flex flex-col items-center justify-center" style="width:78px;height:56px;font-size:11px;font-weight:700;line-height:1.15;';
+    return `<div style="${extraStyle ? 'position:absolute;' + extraStyle + 'z-index:8;' : 'position:relative;'}">
+        <button type="button" id="lock-ctl-btn" onclick="lockPick=!lockPick;ctlRerender()" title="${mapLocked ? 'Map locked' : 'Lock'}" aria-label="Lock" aria-expanded="${lockPick}"
+            class="fs-ctl lock-ctl-btn ${big ? 'w-12 h-12' : 'w-11 h-11'} rounded-xl flex items-center justify-center flex-none ${mapLocked || lockPick ? 'fs-ctl-on' : ''}"><i class="fas ${mapLocked ? 'fa-lock' : 'fa-lock-open'}"></i></button>
+        ${lockPick ? `<div class="fs-panel rounded-xl p-1 flex gap-1" style="position:absolute;right:calc(100% + 8px);top:50%;transform:translateY(-50%);z-index:8;">
+            <button type="button" onclick="lockPick=false;toggleMapLock()" ${b}${mapLocked ? 'background-color: rgb(var(--color-primary));color:#fff;' : 'color:#374151;'}">
+                <i class="fas ${mapLocked ? 'fa-lock-open' : 'fa-lock'}" style="font-size:18px;margin-bottom:3px;"></i>${mapLocked ? 'Unlock map' : 'Lock map'}</button>
+            <button type="button" onclick="lockPick=false;ctlRerender();pocketLock(true, true)" ${b}background:#111827;color:#fff;">
+                <span style="font-size:18px;margin-bottom:3px;">${POCKET_ICO}</span>Pocket lock</button>
+        </div>` : ''}
+    </div>`;
 }
 
 // No-op placeholder kept for compatibility
@@ -20142,14 +20174,13 @@ ${(() => {
 
     // Body shown when ROUTING IS OFF — name, type, colour, cancel/start
     const _bodyOff = '<div class="p-4">'        + '<p class="text-sm text-gray-600 mb-3">Record a route in this map. Journeys are recorded automatically when you travel with Trekta open and no route is recording.</p>'
-        + (journeyLive ? '<button type="button" onclick="journeyFinishNowAndTell()" class="w-full py-3 mb-3 rounded-xl font-bold text-white shadow bg-red-700 hover:bg-red-800"><i class="fas fa-flag-checkered mr-2"></i>Finish journey now</button>' : '')        + '<div class="mb-3">'        +   '<label class="block text-sm font-medium text-gray-700 mb-1">New Route Name</label>'        +   '<input id="inline-route-name" type="text" value="' + _defName.replace(/"/g, '&quot;') + '" class="block w-full border border-gray-300 rounded-md shadow-sm p-2 text-sm" placeholder="e.g. Perimeter">'        + '</div>'        + '<div class="mb-3">'        +   '<label class="block text-sm font-medium text-gray-700 mb-1">New Route Type</label>'        +   _startTypeSelect        + '</div>'        + '<div class="mb-4">'        +   '<label class="block text-sm font-medium text-gray-700 mb-2">New Route Colour <span class="font-normal text-gray-500">(optional — otherwise the type\'s colour)</span></label>'        +   '<div class="flex gap-2 flex-wrap">' + _startSwatchHtml + '</div>'        +   '<input type="hidden" id="inline-route-colour" value="">'        + '</div>'        + '<div class="flex gap-3">'        +   '<button type="button" onclick="mapRoutingExpanded=false;fullRerenderCompass()" class="flex-1 py-2 rounded-lg bg-gray-200 text-gray-700 font-semibold text-sm hover:bg-gray-300">Cancel</button>'        +   '<button id="start-route-btn" type="button" onclick="handleStartRouteClick()" class="flex-1 py-3 rounded-xl font-bold text-white shadow bg-green-600 hover:bg-green-700">\uD83D\uDFE2 Record route</button>'        + '</div>'
+        + (journeyLive ? '<div class="flex gap-2 mb-3"><button type="button" onclick="journeyFinishNowAndTell()" class="flex-1 min-w-0 h-12 rounded-xl font-bold text-white shadow bg-red-700 hover:bg-red-800"><i class="fas fa-flag-checkered mr-2"></i>Finish journey now</button>' + pocketLockBtnHtml('', true) + '</div>' : '')        + '<div class="mb-3">'        +   '<label class="block text-sm font-medium text-gray-700 mb-1">New Route Name</label>'        +   '<input id="inline-route-name" type="text" value="' + _defName.replace(/"/g, '&quot;') + '" class="block w-full border border-gray-300 rounded-md shadow-sm p-2 text-sm" placeholder="e.g. Perimeter">'        + '</div>'        + '<div class="mb-3">'        +   '<label class="block text-sm font-medium text-gray-700 mb-1">New Route Type</label>'        +   _startTypeSelect        + '</div>'        + '<div class="mb-4">'        +   '<label class="block text-sm font-medium text-gray-700 mb-2">New Route Colour <span class="font-normal text-gray-500">(optional — otherwise the type\'s colour)</span></label>'        +   '<div class="flex gap-2 flex-wrap">' + _startSwatchHtml + '</div>'        +   '<input type="hidden" id="inline-route-colour" value="">'        + '</div>'        + '<div class="flex gap-3">'        +   '<button type="button" onclick="mapRoutingExpanded=false;fullRerenderCompass()" class="flex-1 py-2 rounded-lg bg-gray-200 text-gray-700 font-semibold text-sm hover:bg-gray-300">Cancel</button>'        +   '<button id="start-route-btn" type="button" onclick="handleStartRouteClick()" class="flex-1 py-3 rounded-xl font-bold text-white shadow bg-green-600 hover:bg-green-700">\uD83D\uDFE2 Record route</button>'        + '</div>'
         + '<button type="button" onclick="startPlannedRouteDesign()" class="w-full mt-3 py-3 rounded-xl font-bold text-green-800 border-2 border-green-600 bg-green-50 hover:bg-green-100"><i class="fas fa-draw-polygon mr-2"></i>Design planned route</button>'
         + '<p class="text-xs text-gray-500 mt-2">Design by tapping points on the map below. Straight lines join them. A planned route is saved in this map; it is not a journey.</p>'
         + '</div>';
 
     // Body shown when ROUTING IS ON — status + stop
-    const _bodyOn = '<div class="p-4">'        + '<p class="text-sm text-gray-600 mb-3">Recording a route in this map. Automatic journey recording is paused until you stop.</p>'        + '<p class="text-sm font-semibold text-green-700 mb-3 flex items-center gap-2">'        +   '<i class="fas fa-circle text-green-500"></i>'        +   (activeRoute ? ('<span class="text-gray-800">' + (activeRoute.name || 'Route') + '</span>') : 'Recording…')        + '</p>'        + '<div class="mb-4">'        +   '<label class="block text-sm font-medium text-gray-700 mb-1">Change Route Type</label>'        +   '<select id="switch-route-type" class="block w-full border border-gray-300 rounded-md shadow-sm p-2 text-sm" onchange="switchRouteType(this.value);this.value=\'\'">'        +   '<option value="">— change route type —</option>'        + getFilteredRouteTypes(openMap ? openMap.mapType : 'General').map(function(t){ return '<option value="' + t + '">' + t + '</option>'; }).join('')        +   '</select>'        + '</div>'        + '<div class="flex gap-3">'        +   '<button type="button" onclick="mapRoutingExpanded=false;fullRerenderCompass()" class="flex-1 py-2 rounded-lg bg-gray-200 text-gray-700 font-semibold text-sm hover:bg-gray-300">Cancel</button>'        +   '<button id="stop-route-btn" type="button" onclick="handleStopRouteClick()" class="flex-1 py-3 rounded-xl font-bold text-white shadow bg-red-600 hover:bg-red-700">🔴 Stop recording</button>'        + '</div>'
-        + '<button type="button" onclick="pocketLock(true, true)" title="Lock the screen (hold the padlock 3 seconds to unlock)" class="pocket-btn w-full mt-3 py-3 rounded-xl font-bold text-white shadow bg-gray-900 hover:bg-black">' + POCKET_ICO + '&nbsp; Pocket lock</button>'        + '</div>';
+    const _bodyOn = '<div class="p-4">'        + '<p class="text-sm text-gray-600 mb-3">Recording a route in this map. Automatic journey recording is paused until you stop.</p>'        + '<p class="text-sm font-semibold text-green-700 mb-3 flex items-center gap-2">'        +   '<i class="fas fa-circle text-green-500"></i>'        +   (activeRoute ? ('<span class="text-gray-800">' + (activeRoute.name || 'Route') + '</span>') : 'Recording…')        + '</p>'        + '<div class="mb-4">'        +   '<label class="block text-sm font-medium text-gray-700 mb-1">Change Route Type</label>'        +   '<select id="switch-route-type" class="block w-full border border-gray-300 rounded-md shadow-sm p-2 text-sm" onchange="switchRouteType(this.value);this.value=\'\'">'        +   '<option value="">— change route type —</option>'        + getFilteredRouteTypes(openMap ? openMap.mapType : 'General').map(function(t){ return '<option value="' + t + '">' + t + '</option>'; }).join('')        +   '</select>'        + '</div>'        + '<div class="flex gap-2">'        +   '<button type="button" onclick="mapRoutingExpanded=false;fullRerenderCompass()" class="flex-1 min-w-0 h-12 rounded-xl bg-gray-200 text-gray-700 font-semibold text-sm hover:bg-gray-300">Cancel</button>'        +   '<button id="stop-route-btn" type="button" onclick="handleStopRouteClick()" class="flex-1 min-w-0 h-12 rounded-xl font-bold text-white shadow bg-red-600 hover:bg-red-700">🔴 Stop recording</button>'        + pocketLockBtnHtml('', true)        + '</div>'        + '</div>';
 
     const _bodyDesign = plannedRouteDesign ? ('<div class="px-4 py-3">'
         + '<p class="text-sm text-gray-700"><strong>Designing: ' + String(plannedRouteDesign.name || 'Planned route').replace(/</g, '&lt;') + '</strong>'
@@ -20175,12 +20206,6 @@ ${(() => {
     </div>
     `;
 })()}
-
-            <button type="button" id="map-pocket-lock-btn" onclick="pocketLock(true, true)"
-                    title="Turn on pocket lock" aria-label="Turn on pocket lock"
-                    class="pocket-btn w-full mb-3 py-3 rounded-xl font-extrabold text-white shadow bg-gray-900 hover:bg-black">
-                ${POCKET_ICO}&nbsp; Pocket lock
-            </button>
 
             <!-- Map -->
             <div class="bg-white rounded-xl shadow-sm border border-gray-200 mb-3 overflow-hidden">
@@ -20463,7 +20488,7 @@ return `
             <!-- Pocket lock -->
 <div class="bg-white p-4 rounded-xl shadow-lg mb-6 border-l-4 border-gray-800">
   <h3 class="text-lg font-semibold text-gray-700 mb-2"><i class="fas fa-lock mr-1"></i> Pocket lock</h3>
-  <p class="text-sm text-gray-600 mb-3">The black <strong>Pocket lock</strong> button on the Map tab, under Record a route (and in full screen), shows a live map with the route or journey being drawn, and makes the screen ignore every touch, so a phone in a pocket, on a lanyard or on a bike mount can't press anything. The route keeps recording and the screen shows the time, date, distance, how long it has been recording and the journey map. While a journey is recording, the big Photo button still works: the photo becomes a Place on the journey map. To unlock, hold the padlock for 3 seconds, touching nothing else. While a journey is recording, hold <strong>Finish journey</strong> for 3 seconds to finish and save the journey and unlock the screen.</p>
+  <p class="text-sm text-gray-600 mb-3">The black <strong>Pocket</strong> button next to Stop or Finish journey while recording — or <strong>Pocket lock</strong> from the map padlock choices, as in Detekta — shows a live map with the route or journey being drawn, and makes the screen ignore every touch, so a phone in a pocket, on a lanyard or on a bike mount can't press anything. The route keeps recording and the screen shows the time, date, distance, how long it has been recording and the journey map. While a journey is recording, the big Photo button still works: the photo becomes a Place on the journey map. To unlock, hold the padlock for 3 seconds, touching nothing else. While a journey is recording, hold <strong>Finish journey</strong> for 3 seconds to finish and save the journey and unlock the screen.</p>
   <label class="flex items-start gap-3 cursor-pointer">
     <input type="checkbox" class="mt-1 h-5 w-5" ${isPocketAutoLockEnabled() ? 'checked' : ''} onchange="setPocketAutoLockEnabled(this.checked)">
     <span><span class="font-semibold text-gray-800">Lock automatically after 30 seconds without a touch</span>
