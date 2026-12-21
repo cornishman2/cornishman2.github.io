@@ -454,7 +454,16 @@ return maplibregl$1;
   .route-card-tools { display:flex; align-items:center; gap:8px; }
   .route-card-tools button { width:44px; height:44px; padding:0 !important; display:flex; align-items:center; justify-content:center; border-radius:10px !important; }
   /* V1.995: prebuilt Tailwind has no violet classes, so style journey controls directly (white text was invisible on white) */
-  .journey-badge { color:#5b21b6; background:#ede9fe; }
+  .journey-badge { color:#4c1d95; background:#ddd6fe; }
+  /* V2.007: expandable route/journey cards, as Detekta find cards */
+  .route-kind-badge { flex:0 0 auto; font-size:12px; font-weight:800; line-height:1.2; padding:3px 9px; border-radius:999px; white-space:nowrap; }
+  .route-badge { color:#14532d; background:#bbf7d0; }
+  .route-card-chevron { flex:0 0 auto; width:40px; height:40px; display:flex; align-items:center; justify-content:center; border-radius:10px; color:#374151; background:#f3f4f6; }
+  .route-card-toggle { cursor:pointer; }
+  .route-card-details { margin-top:8px; font-size:14px; line-height:1.45; color:#374151; }
+  .route-card-details .route-card-meta { font-size:14px; }
+  .route-card-editrow { display:flex; gap:8px; margin-top:8px; }
+  .route-card-editrow button { flex:1 1 0; min-height:42px; border-radius:10px; font-size:14px; font-weight:700; }
   .make-journey-btn { background:#7c3aed !important; color:#fff !important; border:2px solid #5b21b6; display:flex; align-items:center; justify-content:center; gap:4px; overflow:hidden; }
   .make-journey-btn i { color:#fff; flex:0 0 auto; }
   @media (max-width:380px){ .map-layer-grid{column-gap:12px} .route-card-actions button{font-size:12px !important} .make-journey-btn{font-size:11px !important} }
@@ -495,7 +504,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.006
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.007
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1348,7 +1357,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.006';         // change whenever you publish (also the header)
+const APP_VERSION = '2.007';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-21';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -1376,6 +1385,7 @@ let expandedFavouriteIds    = new Set(); // find IDs whose cards are currently e
 let mapSummaryExpanded  = true;     // map summary panel on map page
 let mapRoutingExpanded = false;    // routing controls panel (collapsed by default)
 let mapCanvasExpanded   = true;     // map map canvas + controls
+let expandedRouteCardIds  = new Set(); // V2.007: 'r:<routeId>' / 'j:<journeyId>' cards expanded in Routes and Journeys
 let expandedRouteEditId   = null;     // route ID currently open for inline editing (null = none)
 let expandedRouteDeleteId = null;     // route ID currently open for inline delete confirm (null = none)
 let newMapPanelOpen     = false;    // whether the inline new-map form is expanded on the home page
@@ -3890,6 +3900,22 @@ function journeyDetailsText(j) {
     return [j.mode, day, hm(sDate) + '\u2013' + hm(eDate), j.km + ' km', dur, route,
         j.parts ? 'part ' + j.part + ' of ' + j.parts : ''].filter(Boolean).join(' \u00b7 ');
 }
+/** V2.007: compact card line: date, times, distance (title already says mode/towns). */
+function journeyWhenText(j) {
+    if (!j) return '';
+    const sDate = new Date(j.start), eDate = new Date(j.end);
+    const hm = x => x.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const day = sDate.toLocaleDateString([], { day: 'numeric', month: 'short', year: sDate.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
+    return [day, hm(sDate) + '\u2013' + hm(eDate), (j.km != null ? j.km + ' km' : '')].filter(Boolean).join(' \u00b7 ');
+}
+/** V2.007: expanded card line: mode, duration, towns, part. */
+function journeyExtraText(j) {
+    if (!j) return '';
+    const mins = Math.max(0, Math.round((j.end - j.start) / 60000));
+    const dur = mins >= 60 ? Math.floor(mins / 60) + ' h ' + (mins % 60) + ' min' : mins + ' min';
+    const route = j.from && j.to && j.from !== j.to ? j.from + ' \u2192 ' + j.to : (j.from || j.to || '');
+    return [j.mode, dur, route, j.parts ? 'part ' + j.part + ' of ' + j.parts : ''].filter(Boolean).join(' \u00b7 ');
+}
 function journeyEnsureMap(j) {
     if (!j || !Array.isArray(maps)) return null;
     let map = journeyOwnMap(j);
@@ -5274,7 +5300,7 @@ TOURS.routes = { title: 'Routes & Journeys', mins: 3, icon: 'fa-route', steps: [
       text: "As you move, the route is drawn on the map in its colour. If the GPS jumps about, in a tunnel for example, Trekta leaves those points out." },
     { page: 'Compass', target: () => { const b = document.querySelector('div[onclick="toggleMapRouting()"]'); return b ? b.parentElement : null; },
       text: "While a route is recording, Pocket lock shows the live map and journey line, and ignores touches so nothing gets pressed in your pocket. It can come on by itself, after a ten-second countdown you can cancel." },
-    { page: 'Compass', setup: () => { routesPanelExpanded = true; }, target: () => { const b = document.querySelector('[onclick="tidyRoute(\'__tr1\')"]'); return b ? (b.closest('.border-b') || b.parentElement.parentElement) : null; },
+    { page: 'Compass', setup: () => { routesPanelExpanded = true; expandedRouteCardIds.add('r:__tr1'); }, target: () => { const b = document.querySelector('[onclick="tidyRoute(\'__tr1\')"]'); return b ? (b.closest('.border-b') || b.parentElement.parentElement) : null; },
       text: "Your routes are listed under the map. Tidy removes any jumps afterwards and shows the gaps as dashed lines. Undo tidy puts it back as it was." },
     { page: 'Compass', target: () => document.getElementById('map-layers-details'),
       text: "Map layers lets you show or hide routes, journeys, places and their labels." },
@@ -5496,7 +5522,7 @@ TOURS.routes = { title: 'Routes', mins: 3, icon: 'fa-draw-polygon', steps: [
       text: "Tap Record route when you set off. Trekta saves where you go, as a line on the map, until you tap Stop recording. GPS jumps, like in tunnels, are left out as it goes." },
     { page: 'Compass', target: () => tourVisible('#place-map-container'),
       text: "Your route is drawn on the map in its colour as you move, so you can see the way you've come." },
-    { page: 'Compass', setup: () => { routesPanelExpanded = true; }, target: () => { const b = document.querySelector('[onclick="tidyRoute(\'__tr1\')"]'); return b ? (b.closest('.border-b') || b.parentElement.parentElement) : null; },
+    { page: 'Compass', setup: () => { routesPanelExpanded = true; expandedRouteCardIds.add('r:__tr1'); }, target: () => { const b = document.querySelector('[onclick="tidyRoute(\'__tr1\')"]'); return b ? (b.closest('.border-b') || b.parentElement.parentElement) : null; },
       text: "Every route is listed under the map. Tick or untick it to show or hide it on the map." },
     { page: 'Compass', target: () => document.querySelector('[onclick="startFollowingRoute(\'__tr1\')"]'),
       text: "Tap Follow to walk the route again. It's drawn thick and orange, and Trekta tells you if you wander off it." },
@@ -14996,6 +15022,13 @@ function togglePlaceCard(placeId) {
 
 
 
+// V2.007: expand/collapse one Routes and Journeys card (Detekta find-card pattern).
+function toggleRouteCard(key) {
+    if (expandedRouteCardIds.has(key)) expandedRouteCardIds.delete(key);
+    else expandedRouteCardIds.add(key);
+    refreshCompassPanels();
+}
+
 function toggleMapPanel(panel) {
     if (panel === 'layers') {
         mapLayersExpanded = !mapLayersExpanded;
@@ -19903,8 +19936,25 @@ function renderRoutesPanel(openMap) {
                 journey || route.isRecording || route.recordedTimes === true ||
                 (isFinite(_firstTime) && isFinite(_lastTime) && _firstTime > 0 && _lastTime > _firstTime));
 
+            // V2.007: cards start collapsed (Detekta find cards); recording/following stay open.
+            const cardExpanded = expandedRouteCardIds.has('r:' + route.id) || !!route.isRecording
+                || String(followRouteId) === String(route.id);
+            const _hm = t => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            const _day = t => new Date(t).toLocaleDateString([], { day: 'numeric', month: 'short' });
+            const _compactMeta = journey ? journeyWhenText(journey)
+                : (isJourneyLine && isFinite(_firstTime) && _firstTime > 0)
+                    ? _day(_firstTime) + ' \u00b7 ' + _hm(_firstTime) + (isFinite(_lastTime) && _lastTime > _firstTime ? '\u2013' + _hm(_lastTime) : '')
+                    : route.planned && pointsCount > 1 ? plannedRouteDistanceText(route.points) + ' \u00b7 ' + pointsCount + ' points'
+                    : pointsCount + ' points' + (created ? ' \u00b7 ' + created : '');
+            const _extraMeta = [
+                journey ? journeyExtraText(journey) : '',
+                !journey && isJourneyLine && pointsCount > 1 ? plannedRouteDistanceText(route.points) : '',
+                route.type || '',
+                pointsCount + ' points'
+            ].filter(Boolean).join(' \u00b7 ');
+
             // Elevation stats and graph from route points
-            const _altPtsRaw = Array.isArray(route.points)
+            const _altPtsRaw = cardExpanded && Array.isArray(route.points)
                 ? route.points.filter(p => p && p.alt != null && isFinite(p.alt))
                 : [];
             // Filter altitude spikes (>100m from median)
@@ -20047,7 +20097,7 @@ function renderRoutesPanel(openMap) {
                     </div>
 
                 ` : `
-                    <!-- NORMAL ROW -->
+                    <!-- NORMAL ROW: collapsed summary, tap to expand (V2.007) -->
                     <div class="route-card-main py-1">
                         <div class="route-card-head select-none">
                             <input
@@ -20056,52 +20106,34 @@ function renderRoutesPanel(openMap) {
                                 data-route-id="${route.id}"
                                 ${isVisible ? 'checked' : ''}
                                 onchange="toggleRouteVisibility('${route.id}', this.checked)"
+                                aria-label="Show on map"
                             >
                             <span class="route-colour-dot" style="background:${route.color || 'rgba(59,130,246,0.9)'}" aria-hidden="true"></span>
-                            <div class="route-card-text">
+                            <div class="route-card-text route-card-toggle" onclick="toggleRouteCard('r:${route.id}')"
+                                 role="button" aria-expanded="${cardExpanded}" title="${cardExpanded ? 'Collapse' : 'Expand'}">
                                 <span class="route-card-title text-gray-700">
-                                    ${escapeHtml(route.name || 'Route')}
+                                    <span>${escapeHtml(route.name || 'Route')}</span>
                                     ${isJourneyLine
-                                        ? `<span class="ml-1 text-[10px] font-bold journey-badge px-1.5 py-0.5 rounded">Journey</span>`
-                                        : `<span class="ml-1 text-[10px] font-bold text-green-800 bg-green-100 px-1.5 py-0.5 rounded">Route</span>`}
-                                    ${route.type ? `<span class="ml-1 text-[10px] font-normal text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded">${escapeHtml(route.type)}</span>` : ''}
+                                        ? `<span class="route-kind-badge journey-badge">Journey</span>`
+                                        : `<span class="route-kind-badge route-badge">Route</span>`}
+                                    ${activeBadge}
                                 </span>
-                                <span class="route-card-meta text-gray-500">
-                                    ${journey ? escapeHtml(journeyDetailsText(journey)) + ' · ' : ''}${pointsCount} points${route.planned && pointsCount > 1 ? ` · ${plannedRouteDistanceText(route.points)}` : ''}${!journey && created ? ` · ${created}` : ''}
-                                </span>
-                                ${_elevHtml}
-                                ${desc ? `
-                                    <span class="text-[11px] text-gray-500 truncate">
-                                        ${escapeHtml(desc)}
-                                    </span>
-                                ` : ''}
+                                <span class="route-card-meta text-gray-500">${escapeHtml(_compactMeta)}</span>
                             </div>
-                        </div>
-
-                        <div class="route-card-tools">
-                            ${activeBadge}
-                            <button
-                                type="button"
-                                onclick="expandedRouteEditId='${route.id}';refreshCompassPanels()"
-                                class="px-3 py-2 rounded-lg bg-slate-700 text-white text-sm hover:bg-slate-800"
-                                title="Edit route name & colour"
-                                aria-label="Edit route"
-                            >
-                                <i class="fas fa-pen"></i>
-                            </button>
-
-                            <button
-                                type="button"
-                                onclick="openInlineRouteDelete('${route.id}')"
-                                class="px-3 py-2 rounded-lg bg-gray-100 hover:bg-red-100 text-red-600 font-bold"
-                                title="Delete route"
-                                aria-label="Delete route"
-                            >
-                                <i class="fas fa-trash"></i>
+                            <button type="button" class="route-card-chevron" onclick="toggleRouteCard('r:${route.id}')"
+                                aria-expanded="${cardExpanded}" aria-label="${cardExpanded ? 'Collapse' : 'Expand'} ${escapeHtml(route.name || 'route')}">
+                                <i class="fas ${cardExpanded ? 'fa-chevron-up' : 'fa-chevron-down'}"></i>
                             </button>
                         </div>
                     </div>
-                                <div class="route-card-actions">
+                    ${cardExpanded ? `
+                    <div class="route-card-details">
+                        <span class="route-card-meta text-gray-600">${escapeHtml(_extraMeta)}</span>
+                        ${_elevHtml ? `<div>${_elevHtml}</div>` : ''}
+                        ${_elevGraphHtml}
+                        ${desc ? `<div class="text-sm text-gray-500">${escapeHtml(desc)}</div>` : ''}
+                    </div>
+                    <div class="route-card-actions">
                                 ${pointsCount > 1 ? (String(followRouteId) === String(route.id) ? `
                                     <button type="button" onclick="stopFollowingRoute()" title="Stop following this route"
                                         class="follow-btn mt-1 self-start px-2 py-1 rounded-md bg-orange-100 text-orange-800 border border-orange-400 text-xs font-bold">
@@ -20125,6 +20157,19 @@ function renderRoutesPanel(openMap) {
                                         class="mt-1 self-start px-2 py-1 rounded-md make-journey-btn text-xs font-bold">
                                         <i class="fas fa-route mr-1"></i>${route.journeyId ? 'Journey map' : 'Make journey'}</button>` : ''}
                                 </div>
+                    <div class="route-card-editrow">
+                        <button type="button"
+                                onclick="expandedRouteEditId='${route.id}';refreshCompassPanels()"
+                                class="bg-slate-700 text-white hover:bg-slate-800"
+                                title="Edit name, type and colour">
+                            <i class="fas fa-pen mr-1"></i>Edit</button>
+                        <button type="button"
+                                onclick="openInlineRouteDelete('${route.id}')"
+                                class="bg-gray-100 hover:bg-red-100 text-red-600"
+                                title="Delete">
+                            <i class="fas fa-trash mr-1"></i>Delete</button>
+                    </div>
+                    ` : ''}
                 `}
 
                 </div>
@@ -20136,29 +20181,43 @@ function renderRoutesPanel(openMap) {
     }
 
     const otherJourneys = routesPanelExpanded ? otherMapJourneysForPanel(openMap) : [];
-    const otherListHtml = otherJourneys.length ? otherJourneys.map(({ journey, source }) => `
+    const otherListHtml = otherJourneys.length ? otherJourneys.map(({ journey, source }) => {
+        const cardExpanded = expandedRouteCardIds.has('j:' + journey.id);
+        return `
                 <div class="route-card border-b border-gray-100 last:border-b-0">
                     <div class="route-card-main py-1">
                         <div class="route-card-head select-none">
                             <input type="checkbox" class="h-4 w-4 text-primary flex-shrink-0"
                                 ${hiddenOtherJourneys.has(String(journey.id)) ? '' : 'checked'}
-                                onchange="toggleOtherJourneyVisibility('${String(journey.id).replace(/'/g, '')}', this.checked)">
+                                onchange="toggleOtherJourneyVisibility('${String(journey.id).replace(/'/g, '')}', this.checked)"
+                                aria-label="Show on map">
                             <span class="route-colour-dot" style="background:${journeyStyle(journey.mode)[0]}" aria-hidden="true"></span>
-                            <div class="route-card-text">
+                            <div class="route-card-text route-card-toggle" onclick="toggleRouteCard('j:${String(journey.id).replace(/'/g, '')}')"
+                                 role="button" aria-expanded="${cardExpanded}" title="${cardExpanded ? 'Collapse' : 'Expand'}">
                                 <span class="route-card-title text-gray-700">
-                                    ${escapeHtml(journey.name || 'Journey')}
-                                    <span class="ml-1 text-[10px] font-bold journey-badge px-1.5 py-0.5 rounded">Journey</span>
+                                    <span>${escapeHtml(journey.name || 'Journey')}</span>
+                                    <span class="route-kind-badge journey-badge">Journey</span>
                                 </span>
-                                <span class="route-card-meta text-gray-500">From ${escapeHtml(source.name || 'another map')} · ${escapeHtml(journeyDetailsText(journey))}</span>
+                                <span class="route-card-meta text-gray-500">From ${escapeHtml(source.name || 'another map')} \u00b7 ${escapeHtml(journeyWhenText(journey))}</span>
                             </div>
-                        </div>
-                        <div class="route-card-tools">
-                            <button type="button" onclick="openMap('${String(source.id).replace(/'/g, '')}')"
-                                class="px-3 py-2 rounded-lg bg-gray-100 text-gray-700 text-sm font-semibold"
-                                title="Open the map this journey belongs to">Open map</button>
+                            <button type="button" class="route-card-chevron" onclick="toggleRouteCard('j:${String(journey.id).replace(/'/g, '')}')"
+                                aria-expanded="${cardExpanded}" aria-label="${cardExpanded ? 'Collapse' : 'Expand'} ${escapeHtml(journey.name || 'journey')}">
+                                <i class="fas ${cardExpanded ? 'fa-chevron-up' : 'fa-chevron-down'}"></i>
+                            </button>
                         </div>
                     </div>
-                </div>`).join('')
+                    ${cardExpanded ? `
+                    <div class="route-card-details">
+                        <span class="route-card-meta text-gray-600">${escapeHtml(journeyExtraText(journey))}</span>
+                    </div>
+                    <div class="route-card-editrow">
+                        <button type="button" onclick="openMap('${String(source.id).replace(/'/g, '')}')"
+                            class="bg-gray-100 text-gray-700"
+                            title="Open the map this journey belongs to">Open map</button>
+                    </div>
+                    ` : ''}
+                </div>`;
+    }).join('')
         : '<p class="text-sm text-gray-500 py-2">No journeys from other maps near this map.</p>';
 
     return `
