@@ -495,7 +495,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.996
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.997
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1348,7 +1348,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '1.996';         // change whenever you publish (also the header)
+const APP_VERSION = '1.997';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-21';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -3457,11 +3457,8 @@ function addJourneyLayers(map, prefix, beforeId) {
     if (!map || map.getSource(prefix + 'journeys')) return;
     try {
         const before = beforeId && map.getLayer(beforeId) ? beforeId : undefined;
-        // Named outlines of other maps the shown journeys pass through.
+        // Named outlines only (no fill) of other maps the shown journeys pass through.
         map.addSource(prefix + 'passed-maps', { type: 'geojson', data: journeyPassedMapsGeoJson(journeyPassedMapsShown()) });
-        map.addLayer({ id: prefix + 'passed-maps-fill', type: 'fill', source: prefix + 'passed-maps',
-            filter: ['==', ['geometry-type'], 'Polygon'],
-            paint: { 'fill-color': '#7c3aed', 'fill-opacity': 0.07 } }, before);
         map.addLayer({ id: prefix + 'passed-maps-line', type: 'line', source: prefix + 'passed-maps',
             filter: ['==', ['geometry-type'], 'Polygon'],
             paint: { 'line-color': '#7c3aed', 'line-width': 2, 'line-dasharray': [3, 2], 'line-opacity': 0.85 } }, before);
@@ -3470,7 +3467,7 @@ function addJourneyLayers(map, prefix, beforeId) {
             layout: { 'text-field': ['get', 'name'], 'text-font': MAP_LABEL_FONT, 'text-size': 12,
                       'text-anchor': 'bottom', 'text-offset': [0, -0.4], 'text-allow-overlap': false, 'text-optional': true },
             paint: { 'text-color': '#5b21b6', 'text-halo-color': '#ffffff', 'text-halo-width': 2 } }, before);
-        map.on('click', prefix + 'passed-maps-fill', e => {
+        map.on('click', prefix + 'passed-maps-line', e => {
             const f = e.features && e.features[0];
             if (f && f.properties && f.properties.mapId && !plannedRouteDesign) openJourneyPassedMap(f.properties.mapId);
         });
@@ -3832,11 +3829,24 @@ function journeyDetailsText(j) {
     const mins = Math.max(0, Math.round((j.end - j.start) / 60000));
     const dur = mins >= 60 ? Math.floor(mins / 60) + ' h ' + (mins % 60) + ' min' : mins + ' min';
     const sDate = new Date(j.start), eDate = new Date(j.end);
-    const hm = x => x.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    const day = sDate.toLocaleDateString([], { day: 'numeric', month: 'short', year: sDate.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
+    const hm = x => x.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    const day = x => x.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
     const route = j.from && j.to && j.from !== j.to ? j.from + ' \u2192 ' + j.to : (j.from || j.to || '');
-    return [j.mode, day, hm(sDate) + '\u2013' + hm(eDate), j.km + ' km', dur, route,
+    return [j.mode, 'Start ' + day(sDate) + ', ' + hm(sDate), 'End ' + day(eDate) + ', ' + hm(eDate), j.km + ' km', dur, route,
         j.parts ? 'part ' + j.part + ' of ' + j.parts : ''].filter(Boolean).join(' \u00b7 ');
+}
+function journeyTrackDetailsText(route) {
+    const pts = (route && Array.isArray(route.points) ? route.points : [])
+        .filter(pt => pt && isFinite(pt.time) && pt.time > 0);
+    if (!pts.length) return 'Journey';
+    const start = Math.min.apply(null, pts.map(pt => pt.time));
+    const end = Math.max.apply(null, pts.map(pt => pt.time));
+    const fmt = ms => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+        + ', ' + new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    if (route.isRecording) return 'Recording now \u00b7 Start ' + fmt(start) + ' \u00b7 ' + pts.length + ' points';
+    const mins = Math.max(0, Math.round((end - start) / 60000));
+    const dur = mins >= 60 ? Math.floor(mins / 60) + ' h ' + (mins % 60) + ' min' : mins + ' min';
+    return 'Start ' + fmt(start) + ' \u00b7 End ' + fmt(end) + ' \u00b7 ' + dur + ' \u00b7 ' + pts.length + ' points';
 }
 function journeyEnsureMap(j) {
     if (!j || !Array.isArray(maps)) return null;
@@ -20177,8 +20187,7 @@ function renderTrackPanel(openMap, kind) {
                                 <span class="route-card-meta text-gray-500">
                                     ${isJ
                                         ? (journey ? escapeHtml(journeyDetailsText(journey))
-                                            : route.isRecording ? 'Recording now · ' + pointsCount + ' points'
-                                            : pointsCount + ' points')
+                                            : escapeHtml(journeyTrackDetailsText(route)))
                                         : pointsCount + ' points' + (pointsCount > 1 ? ' · ' + plannedRouteDistanceText(route.points) : '')}
                                 </span>
                                 ${_elevHtml}
@@ -20239,6 +20248,7 @@ function renderTrackPanel(openMap, kind) {
                                 </div>
                                 ${isJ && journey && journey.followedRouteName ? `<div class="text-xs text-orange-800 mt-1"><i class="fas fa-walking mr-1"></i>Followed the planned route <strong>${escapeHtml(journey.followedRouteName)}</strong>${journey.followedReversed ? ' in reverse' : ''}.</div>` : ''}
                                 ${isJ && journey ? journeyPassedMapsHtml(journey) : ''}
+                                ${isVisible ? buildElevationGraphHtml(openMap, route) : ''}
                 `}
 
                 </div>
@@ -20653,8 +20663,6 @@ ${(() => {
             <!-- Planned routes, then travelled journeys: separate panels -->
             ${renderRoutesPanel(openMap)}
             ${renderJourneysPanel(openMap)}
-
-            ${buildElevationGraphHtml(openMap)}
 
         </div>
     `;
@@ -24056,16 +24064,17 @@ function qlStarRowsHtml(p, panel) {
         </div>`;
 }
 
-function buildElevationGraphHtml(openMap) {
+function buildElevationGraphHtml(openMap, onlyRoute) {
     if (!openMap || !Array.isArray(openMap.tracks)) return '';
 
-    // Collect alt points across visible planned routes and journeys.
-    // Each line is labelled in the graph title so the two are never
-    // silently mixed up: a route is planned, a journey was travelled.
+    // Elevation belongs to one line and is shown inside that line's own
+    // panel (Routes for a planned route, Journeys for a travelled journey),
+    // never as a separate panel mixing lines together.
     // Filter out altitude spikes (>100m from median)
     const segments = [];
     openMap.tracks.forEach(function(route) {
         if (!route || route.isVisible === false) return;
+        if (onlyRoute && String(route.id) !== String(onlyRoute.id)) return;
         var rawPts = (Array.isArray(route.points) ? route.points : [])
             .filter(function(p) { return p && p.alt != null && isFinite(p.alt); });
         if (rawPts.length < 2) return;
@@ -24176,7 +24185,8 @@ function buildElevationGraphHtml(openMap) {
         var tStart = allTimePts[0].time;
         var tEnd   = allTimePts[allTimePts.length - 1].time;
         var fmt = function(ms) {
-            return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            return new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+                + ', ' + new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
         };
         startTimeStr = fmt(tStart);
         endTimeStr   = fmt(tEnd);
@@ -24195,8 +24205,8 @@ function buildElevationGraphHtml(openMap) {
         + '<tr><td style="color:#374151;font-weight:700;padding:3px 4px;">Lowest point</td><td style="font-weight:700;padding:3px 4px;">' + lowAlt + 'm (' + lowRel + 'm)</td></tr>'
         + '<tr><td style="color:#374151;font-weight:700;padding:3px 4px;">Total ascent</td><td style="font-weight:700;padding:3px 4px;">' + Math.round(totalAscent) + 'm</td></tr>'
         + '<tr><td style="color:#374151;font-weight:700;padding:3px 4px;">Total descent</td><td style="font-weight:700;padding:3px 4px;">' + Math.round(totalDescent) + 'm</td></tr>'
-        + (startTimeStr ? '<tr><td style="color:#374151;font-weight:700;padding:3px 4px;">Start time</td><td style="font-weight:700;padding:3px 4px;">' + startTimeStr + '</td></tr>' : '')
-        + (endTimeStr   ? '<tr><td style="color:#374151;font-weight:700;padding:3px 4px;">End time</td><td style="font-weight:700;padding:3px 4px;">' + endTimeStr + '</td></tr>' : '')
+        + (startTimeStr ? '<tr><td style="color:#374151;font-weight:700;padding:3px 4px;">Start</td><td style="font-weight:700;padding:3px 4px;">' + startTimeStr + '</td></tr>' : '')
+        + (endTimeStr   ? '<tr><td style="color:#374151;font-weight:700;padding:3px 4px;">End</td><td style="font-weight:700;padding:3px 4px;">' + endTimeStr + '</td></tr>' : '')
         + (totalTimeStr ? '<tr><td style="color:#374151;font-weight:700;padding:3px 4px;">Total time</td><td style="font-weight:700;padding:3px 4px;">' + totalTimeStr + '</td></tr>' : '')
         + '</table>';
 
@@ -24213,8 +24223,8 @@ function buildElevationGraphHtml(openMap) {
         return 'points="' + scaled + '"';
     });
 
-    return '<div class="bg-white rounded-xl shadow-sm border border-gray-200 mb-3 px-3 pt-2 pb-3">'
-        + '<div style="font-size:0.75rem;font-weight:700;color:#6b7280;text-align:center;margin-bottom:4px;">Elevation Graph</div>'
+    return '<div class="mt-2 mb-1 rounded-lg border border-gray-200 bg-gray-50 px-3 pt-2 pb-3">'
+        + '<div style="font-size:0.75rem;font-weight:700;color:#6b7280;text-align:center;margin-bottom:4px;">Elevation</div>'
         + '<svg viewBox="0 0 ' + VW + ' ' + VH + '" preserveAspectRatio="none" style="width:100%;height:48px;display:block;">'
         // y-axis
         + '<line x1="' + ML + '" y1="0" x2="' + ML + '" y2="' + VH + '" stroke="#d1d5db" stroke-width="0.8"/>'
