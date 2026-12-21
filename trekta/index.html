@@ -504,7 +504,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.009
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.010
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1357,7 +1357,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.009';         // change whenever you publish (also the header)
+const APP_VERSION = '2.010';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-21';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -1383,7 +1383,8 @@ let expandedPlaceIds  = new Set(); // place IDs whose cards are currently expand
 let placeCardOpenSections = new Set(); // V1.992: 'placeId:section' for open sections inside an expanded place card
 let expandedFavouriteIds    = new Set(); // find IDs whose cards are currently expanded
 let mapSummaryExpanded  = true;     // map summary panel on map page
-let mapRoutingExpanded = false;    // routing controls panel (collapsed by default)
+let mapRoutingExpanded = false;    // Record a journey panel (collapsed by default)
+let mapPlanRouteExpanded = false;  // V2.010: Plan a route panel, separate from Record a journey
 let mapCanvasExpanded   = true;     // map map canvas + controls
 let expandedRouteCardIds  = new Set(); // V2.007: 'r:<routeId>' / 'j:<journeyId>' cards expanded in Routes and Journeys
 let expandedRouteEditId   = null;     // route ID currently open for inline editing (null = none)
@@ -6017,7 +6018,7 @@ function renderHelpPage() {
         <hr class="border-t border-gray-100 my-3">
         <p class="text-sm font-bold text-gray-700 mb-1">Recording a route</p>
         <div class="text-sm text-gray-700 space-y-1 mb-3">
-          <div>To plan a route before you go, expand <strong>Record a journey</strong>, tap <strong>Design planned route</strong>, then tap points on the map. Straight lines join them; drag a point to move it, or drag a middle <strong>+</strong> handle to bend a line. The compact toolbar at the bottom of the screen works on the normal map and in full screen; tap its points-and-distance button to hide or show the tools. Save puts the planned route in that map. It is not a journey.</div>
+          <div>To plan a route before you go, expand <strong>Plan a route</strong>, tap <strong>Design planned route</strong>, then tap points on the map. Straight lines join them; drag a point to move it, or drag a middle <strong>+</strong> handle to bend a line. The compact toolbar at the bottom of the screen works on the normal map and in full screen; tap its points-and-distance button to hide or show the tools. Save puts the planned route in that map. It is not a journey.</div>
           <div>Expand <strong>Record a journey</strong> and tap <strong>Record journey</strong>. Set a name and type, and optionally pick a colour — if you don't, the journey is drawn in its type's colour (Settings → Route Types). To change its colour later, tap its <i class="fas fa-pen"></i> in the Routes and Journeys list.</div>
           <div>While recording, use <strong>Change Journey Type</strong> to switch type mid-walk — the current journey saves and a new one starts instantly.</div>
           <div>Tap <strong>Stop recording</strong> to finish.</div>
@@ -8379,6 +8380,18 @@ function onInlineRouteTypeChange(type) {
     const colourInput = document.getElementById('inline-route-colour');
     if (colourInput) colourInput.value = c;
     document.querySelectorAll('.inline-route-swatch').forEach(function(b) {
+        const match = b.getAttribute('data-color') === c;
+        b.style.borderColor = match ? '#15803d' : 'transparent';
+        b.style.transform   = match ? 'scale(1.2)' : 'scale(1)';
+    });
+}
+
+function onPlannedRouteTypeChange(type) {
+    const c = getRouteTypeColour(type);
+    if (!c) return;
+    const colourInput = document.getElementById('planned-route-colour');
+    if (colourInput) colourInput.value = c;
+    document.querySelectorAll('.planned-route-swatch').forEach(function(b) {
         const match = b.getAttribute('data-color') === c;
         b.style.borderColor = match ? '#15803d' : 'transparent';
         b.style.transform   = match ? 'scale(1.2)' : 'scale(1)';
@@ -14820,6 +14833,14 @@ function toggleMapRouting() {
     }
 }
 
+function toggleMapPlanRoute() {
+    mapPlanRouteExpanded = !mapPlanRouteExpanded;
+    fullRerenderCompass();
+    if (mapPlanRouteExpanded) {
+        try { requestAnimationFrame(() => { const el = document.getElementById('plan-route-panel'); if (el) el.scrollIntoView({ block: 'start' }); }); } catch (e) {}
+    }
+}
+
 /** Save an inline route edit from the route list panel. */
 function saveInlineRouteEdit(routeId) {
     const nameEl   = document.getElementById('inline-edit-route-name-' + routeId);
@@ -19446,6 +19467,11 @@ function handleStartRouteClick() {
         return;
     }
 
+    if (typeof plannedRouteDesign !== 'undefined' && plannedRouteDesign) {
+        showMessage('Finish or cancel the planned route you are designing before recording a journey.', 'warning');
+        return;
+    }
+
     // Read name/type/colour from the inline form fields
     const nameEl   = document.getElementById('inline-route-name');
     const typeEl   = document.getElementById('inline-route-type');
@@ -19608,9 +19634,9 @@ function startPlannedRouteDesign(routeId) {
         route = openMap.tracks.find(t => t && String(t.id) === String(routeId));
         if (!route || !route.planned) { showMessage('Only a planned route can be redesigned.', 'warning'); return; }
     }
-    const nameEl = document.getElementById('inline-route-name');
-    const typeEl = document.getElementById('inline-route-type');
-    const colourEl = document.getElementById('inline-route-colour');
+    const nameEl = document.getElementById('planned-route-name');
+    const typeEl = document.getElementById('planned-route-type');
+    const colourEl = document.getElementById('planned-route-colour');
     const nextIndex = openMap.tracks.length + 1;
     const type = route ? (route.type || '') : ((typeEl && typeEl.value) ? typeEl.value : '');
     const chosen = route ? route.color : ((colourEl && colourEl.value) ? colourEl.value : '');
@@ -19627,7 +19653,8 @@ function startPlannedRouteDesign(routeId) {
         wasLocked: !!mapLocked,
         toolbarCollapsed: false
     };
-    mapRoutingExpanded = false;   // V1.972: keep the page panel shut; controls are in the compact toolbar
+    mapRoutingExpanded = false;   // V1.972: keep the page panels shut; controls are in the compact toolbar
+    mapPlanRouteExpanded = false;
     mapCanvasExpanded = true;
     if (mapLocked) setMapLocked(false, true);   // you need to pan/zoom while designing
     refreshCompassPanels();
@@ -20177,7 +20204,7 @@ function renderRoutesPanel(openMap) {
         }).join('');
     } else {
         routesListHtml = buildEmptyStateHtml('fa-route', 'No routes or journeys yet',
-            "Use Record journey above to record a journey in this map, or Design planned route to tap points on the map. Automatic journeys appear in their own journey maps.");
+            "Use Record a journey above to record a journey in this map, or Plan a route to tap points on the map. Automatic journeys appear in their own journey maps.");
     }
 
     const otherJourneys = routesPanelExpanded ? otherMapJourneysForPanel(openMap) : [];
@@ -20409,7 +20436,7 @@ ${(() => {
 
     const isDesigning = !!plannedRouteDesign;
     const journeyLive = !isOn && typeof journeyLiveDet !== 'undefined' && !!journeyLiveDet.pts;
-    const statusText = isOn ? 'Recording' : (isDesigning ? 'Designing' : (journeyLive ? 'Journey recording' : 'Off'));
+    const statusText = isOn ? 'Recording' : (journeyLive ? 'Journey recording' : 'Off');
 
     const _borderCls  = mapRoutingExpanded ? 'border-b border-gray-100' : '';
     const _chevronCls = mapRoutingExpanded ? 'fa-chevron-up' : 'fa-chevron-down';
@@ -20456,8 +20483,6 @@ ${(() => {
     // Body shown when ROUTING IS OFF — name, type, colour, cancel/start
     const _bodyOff = '<div class="p-4">'        + '<p class="text-sm text-gray-600 mb-3">Record a journey in this map. Automatic journey recording is paused while you record a journey yourself.</p>'
         + (journeyLive ? '<div class="flex gap-2 mb-3"><button type="button" onclick="journeyFinishNowAndTell()" class="flex-1 min-w-0 h-12 rounded-xl font-bold text-white shadow bg-red-700 hover:bg-red-800"><i class="fas fa-flag-checkered mr-2"></i>Finish journey now</button>' + pocketLockBtnHtml('', true) + '</div>' : '')        + '<div class="mb-3">'        +   '<label class="block text-sm font-medium text-gray-700 mb-1">New Journey Name</label>'        +   '<input id="inline-route-name" type="text" value="' + _defName.replace(/"/g, '&quot;') + '" class="block w-full border border-gray-300 rounded-md shadow-sm p-2 text-sm" placeholder="e.g. Perimeter">'        + '</div>'        + '<div class="mb-3">'        +   '<label class="block text-sm font-medium text-gray-700 mb-1">New Journey Type</label>'        +   _startTypeSelect        + '</div>'        + '<div class="mb-4">'        +   '<label class="block text-sm font-medium text-gray-700 mb-2">New Journey Colour <span class="font-normal text-gray-500">(optional — otherwise the type\'s colour)</span></label>'        +   '<div class="flex gap-2 flex-wrap">' + _startSwatchHtml + '</div>'        +   '<input type="hidden" id="inline-route-colour" value="">'        + '</div>'        + '<div class="flex gap-3">'        +   '<button type="button" onclick="mapRoutingExpanded=false;fullRerenderCompass()" class="flex-1 py-2 rounded-lg bg-gray-200 text-gray-700 font-semibold text-sm hover:bg-gray-300">Cancel</button>'        +   '<button id="start-route-btn" type="button" onclick="handleStartRouteClick()" class="flex-1 py-3 rounded-xl font-bold text-white shadow bg-green-600 hover:bg-green-700">\uD83D\uDFE2 Record journey</button>'        + '</div>'
-        + '<button type="button" onclick="startPlannedRouteDesign()" class="w-full mt-3 py-3 rounded-xl font-bold text-green-800 border-2 border-green-600 bg-green-50 hover:bg-green-100"><i class="fas fa-draw-polygon mr-2"></i>Design planned route</button>'
-        + '<p class="text-xs text-gray-500 mt-2">Design by tapping points on the map below. Straight lines join them. A planned route is saved in this map; it is not a journey.</p>'
         + '</div>';
 
     // Body shown when ROUTING IS ON — status + stop
@@ -20470,14 +20495,59 @@ ${(() => {
         + '<p class="text-sm text-gray-700"><strong>Designing: ' + String(plannedRouteDesign.name || 'Planned route').replace(/</g, '&lt;') + '</strong>'
         + ' · <span class="planned-route-readout">' + plannedRouteDesignSummary() + '</span></p>'
         + '<p class="text-xs text-gray-500 mt-1">Tap the map to add points. Use the compact toolbar at the bottom of the screen to undo, remove, clear, cancel or save.</p></div>') : '';
-    const _bodyHtml = mapRoutingExpanded ? (isOn ? _bodyOn : (isDesigning ? _bodyDesign : _bodyOff)) : '';
+    const _bodyHtml = mapRoutingExpanded ? (isOn ? _bodyOn : _bodyOff) : '';
+
+    // V2.010: Plan a route is its own panel beside Record a journey, with
+    // its own name/type/colour fields (planned-route-*), in the same style.
+    const _planBorderCls  = mapPlanRouteExpanded ? 'border-b border-gray-100' : '';
+    const _planChevronCls = mapPlanRouteExpanded ? 'fa-chevron-up' : 'fa-chevron-down';
+    const _planStatusText = isDesigning ? 'Designing' : 'Off';
+    const _planStatusCls  = isDesigning ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600';
+    const _planDefName    = 'Planned route ' + _nextIndex;
+    const _planSwatchHtml = _routeTypes.map(s => {
+        return '<button type="button"'
+            + ' data-color="' + s.color + '"'
+            + ' onclick="(function(b){'
+            +   'document.querySelectorAll(\'.planned-route-swatch\').forEach(function(x){x.style.borderColor=\'transparent\';x.style.transform=\'scale(1)\'});'
+            +   'b.style.borderColor=\'#15803d\';b.style.transform=\'scale(1.2)\';'
+            +   'document.getElementById(\'planned-route-colour\').value=b.getAttribute(\'data-color\');})(this)"'
+            + ' class="planned-route-swatch w-8 h-8 rounded-full border-2"'
+            + ' style="background:' + s.color + ';border-color:transparent;transform:scale(1)' + (s.color === '#FFFF00' ? ';outline:1px solid #ccc' : '') + '"'
+            + ' title="' + s.type + '"></button>';
+    }).join('');
+    const _planTypeSelect = typePickerHtml('planned-route-type', 'route', '',
+        _routeTypes.map(rt => rt.type),
+        { placeholder: 'Choose a route type', includeEmpty: true, emptyLabel: 'No route type',
+          buttonClass: 'text-sm', onchange: 'onPlannedRouteTypeChange(this.value)' });
+    const _planBodyOff = '<div class="p-4">'
+        + '<p class="text-sm text-gray-600 mb-3">Plan a route in this map by tapping points on the map below. Straight lines join them. A planned route is saved in this map; it is not a journey.</p>'
+        + (isOn ? '<p class="text-sm font-semibold text-amber-700 mb-3">Stop recording before designing a planned route.</p>' : '')
+        + '<div class="mb-3">'
+        +   '<label class="block text-sm font-medium text-gray-700 mb-1">Planned Route Name</label>'
+        +   '<input id="planned-route-name" type="text" value="' + _planDefName.replace(/"/g, '&quot;') + '" class="block w-full border border-gray-300 rounded-md shadow-sm p-2 text-sm" placeholder="e.g. Coast walk">'
+        + '</div>'
+        + '<div class="mb-3">'
+        +   '<label class="block text-sm font-medium text-gray-700 mb-1">Planned Route Type</label>'
+        +   _planTypeSelect
+        + '</div>'
+        + '<div class="mb-4">'
+        +   '<label class="block text-sm font-medium text-gray-700 mb-2">Planned Route Colour <span class="font-normal text-gray-500">(optional — otherwise the type\'s colour)</span></label>'
+        +   '<div class="flex gap-2 flex-wrap">' + _planSwatchHtml + '</div>'
+        +   '<input type="hidden" id="planned-route-colour" value="">'
+        + '</div>'
+        + '<div class="flex gap-3">'
+        +   '<button type="button" onclick="mapPlanRouteExpanded=false;fullRerenderCompass()" class="flex-1 py-2 rounded-lg bg-gray-200 text-gray-700 font-semibold text-sm hover:bg-gray-300">Cancel</button>'
+        +   '<button type="button" onclick="startPlannedRouteDesign()" class="flex-1 py-3 rounded-xl font-bold text-green-800 border-2 border-green-600 bg-green-50 hover:bg-green-100"><i class="fas fa-draw-polygon mr-2"></i>Design planned route</button>'
+        + '</div>'
+        + '</div>';
+    const _planBodyHtml = mapPlanRouteExpanded ? (isDesigning ? _bodyDesign : _planBodyOff) : '';
 
     return `
     <div id="record-route-panel" class="bg-white rounded-xl shadow-sm border border-gray-200 mb-3 overflow-hidden">
         <div class="px-4 py-3 ${_borderCls} flex items-center justify-between cursor-pointer select-none"
              onclick="toggleMapRouting()">
             <h3 class="text-xl font-semibold text-gray-700 flex items-center">
-                <i class="fas fa-route mr-2"></i> ${isDesigning ? 'Design planned route' : 'Record a journey'}
+                <i class="fas fa-route mr-2"></i> Record a journey
             </h3>
             <div class="flex items-center gap-2 flex-shrink-0">
                 <span class="text-xs font-semibold px-2 py-0.5 rounded-full ${_statusCls}">
@@ -20487,6 +20557,21 @@ ${(() => {
             </div>
         </div>
         ${_bodyHtml}
+    </div>
+    <div id="plan-route-panel" class="bg-white rounded-xl shadow-sm border border-gray-200 mb-3 overflow-hidden">
+        <div class="px-4 py-3 ${_planBorderCls} flex items-center justify-between cursor-pointer select-none"
+             onclick="toggleMapPlanRoute()">
+            <h3 class="text-xl font-semibold text-gray-700 flex items-center">
+                <i class="fas fa-draw-polygon mr-2"></i> Plan a route
+            </h3>
+            <div class="flex items-center gap-2 flex-shrink-0">
+                <span class="text-xs font-semibold px-2 py-0.5 rounded-full ${_planStatusCls}">
+                    ${_planStatusText}
+                </span>
+                <i class="fas ${_planChevronCls} text-gray-400"></i>
+            </div>
+        </div>
+        ${_planBodyHtml}
     </div>
     `;
 })()}
