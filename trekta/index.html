@@ -465,7 +465,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.978
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.979
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -3129,7 +3129,7 @@ function offlineSheetHtml() {
 const JOURNEY_STORE = location.origin + '/__trekta/journeys.json';
 const JOURNEY_LIVE = location.origin + '/__trekta/journey-live.json';
 let journeys = [];                  // {id,name,start,end,km,mode,src,pts:[[t,lat,lon],...],straight,from,to,added,kept,folder,trip,part,parts}  folder = same folders as maps ('' = loose)
-let journeysLoaded = false, journeysPanelOpen = false, journeysShowAll = false;
+let journeysLoaded = false, journeysPanelOpen = false;
 let showJourneys = (function () { try { return localStorage.getItem('trekta_show_journeys') !== '0'; } catch (e) { return true; } })();
 function journeysAutoOn() { try { return localStorage.getItem('trekta_journeys_auto') !== '0'; } catch (e) { return true; } }
 function journeysSetAuto(on) { try { localStorage.setItem('trekta_journeys_auto', on ? '1' : '0'); } catch (e) {} if (!on) journeyLiveDet.reset(); render(); }
@@ -3867,10 +3867,9 @@ function journeyRowHtml(j) {
         </div>
     </div>`;
 }
+/** V1.979: settings/status only. Journey rows live once in the map library (folder or loose), never duplicated here. */
 function journeysCardHtml() {
     const open = maps.find(s => s.status === 'Open');
-    const list = journeysShowAll ? journeys : journeys.slice(0, 15);
-    const fmtDur = j => { const m = Math.round((j.end - j.start) / 60000); return m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m + ' min'; };
     const keep = journeyKeepSettings();
     const keepOpts = [[7, '1 week'], [30, '1 month'], [90, '3 months'], [365, '1 year'], [0, 'For ever']];
     const live = journeyLiveDet.pts ? journeyLiveStats() : null;
@@ -3882,7 +3881,7 @@ function journeysCardHtml() {
             <i class="fas ${journeysPanelOpen ? 'fa-chevron-up' : 'fa-chevron-down'} text-gray-400"></i>
         </div>
         ${journeysPanelOpen ? `<div class="p-4 space-y-3">
-            <p class="text-sm text-gray-600">Walks, runs, bike rides, car and train trips and flights, recorded by themselves while Trekta is open with your location on.</p>
+            <p class="text-sm text-gray-600">Walks, runs, bike rides, car and train trips and flights, recorded by themselves while Trekta is open with your location on. Each journey is shown once below: in its folder if it has one, otherwise with your other maps. This card is for journey settings and clearing old journeys.</p>
             ${live ? `<div class="text-sm font-semibold" style="color:${journeyStyle(live.type)[0]}"><i class="fas fa-circle text-xs mr-1"></i> Recording a journey now: ${escapeHtml(live.type)}, ${(live.metres / 1000).toFixed(1)} km</div>
             <button type="button" onclick="journeyFinishNowAndTell()" class="w-full py-3 rounded-xl font-bold text-white shadow bg-red-700 hover:bg-red-800"><i class="fas fa-flag-checkered mr-2"></i>Finish journey now</button>` : ''}
             <details class="rounded-lg border border-gray-200 bg-gray-50">
@@ -3904,9 +3903,7 @@ function journeysCardHtml() {
                     <p class="text-xs text-gray-600">Counted from when the journey was recorded or imported. Pinned journeys (<i class="fas fa-thumbtack"></i>) are always kept.</p>
                 </div>
             </details>
-            ${journeys.length ? `<div class="divide-y divide-gray-100">${list.map(j => journeyRowHtml(j)).join('')}</div>
-            ${journeys.length > 15 ? `<button type="button" onclick="journeysShowAll=!journeysShowAll;render()" class="w-full py-2 text-sm font-semibold text-gray-700">${journeysShowAll ? 'Show fewer' : 'Show all ' + journeys.length}</button>` : ''}
-            <div class="flex items-center gap-2 text-sm pt-2 border-t border-gray-100">
+            ${journeys.length ? `<div class="flex items-center gap-2 text-sm pt-2 border-t border-gray-100">
                 <span class="text-gray-700">Clear journeys older than</span>
                 <select id="journeys-clear-sel" class="border border-gray-300 rounded-md px-2 py-1 text-sm"><option value="30">1 month</option><option value="90">3 months</option><option value="365" selected>1 year</option></select>
                 <button type="button" onclick="journeysClearOlder(document.getElementById('journeys-clear-sel').value)" class="px-2 py-1 rounded-md border border-red-600 text-red-700 text-xs font-bold">Clear</button>
@@ -5219,7 +5216,7 @@ TOURS.navigate = { title: 'Navigate & Google Maps', mins: 3, icon: 'fa-location-
 TOURS.journeys = { title: 'Journeys', mins: 3, icon: 'fa-route', steps: [
     { text: "Journeys are saved by themselves, without you pressing anything, whenever you travel with Trekta open and your location on: walks, runs, bike rides, car and train trips, and flights. It's like a diary of where you've been." },
     { page: 'Home', setup: () => { journeysPanelOpen = true; }, target: () => { const h = [...document.querySelectorAll('h3')].find(x => /Journeys/.test(x.textContent)); return h ? h.closest('.rounded-xl') : null; },
-      text: "They're kept in the Journeys card on My Maps, separate from your maps, so they never clutter them. Tap the card to open or close it." },
+      text: "Each journey is shown once on My Maps: in its folder if it has one, otherwise with your other maps. The Journeys card holds the settings." },
     { page: 'Home', target: () => { const s = document.querySelector('select[onchange^="journeySetMode(\'__tj1\'"]'); return s ? s.closest('.py-2') : null; },
       text: "Each journey has a name with its type, date, times and the towns at each end, plus its distance and how long it took. Trekta works out the type from your speed." },
     { page: 'Home', target: () => document.querySelector('select[onchange^="journeySetMode(\'__tj2\'"]'),
@@ -15801,7 +15798,7 @@ function renderMapLibraryHtml(activeMaps, archivedMaps, openMap) {
     const toolbar = `
     <div class="mb-3" style="display:flex;flex-direction:column;gap:12px;">
         <div class="relative"><i class="fas fa-search" style="position:absolute;left:16px;top:50%;transform:translateY(-50%);color:#6b7280;font-size:18px;"></i>
-            <input id="map-lib-search" type="search" value="${escapeHtml(mapLibQuery)}" oninput="mapLibSearchInput(this)" placeholder="Search maps"
+            <input id="map-lib-search" type="search" value="${escapeHtml(mapLibQuery)}" oninput="mapLibSearchInput(this)" placeholder="Search maps and journeys"
                    class="w-full bg-white" style="padding:0 16px 0 46px;height:58px;border:2px solid #111;border-radius:14px;font-size:18px;"></div>
         <select onchange="mapLibSetSort(this.value)" class="w-full bg-white" style="height:58px;padding:0 16px;border:2px solid #111;border-radius:14px;font-size:18px;" title="Sort">
             <option value="used" ${mapLibSort === 'used' ? 'selected' : ''}>Sort by: last used</option>
