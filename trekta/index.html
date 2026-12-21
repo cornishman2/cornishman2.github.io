@@ -465,7 +465,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.977
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.978
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -3335,6 +3335,37 @@ function journeyFinishLive() {
     if (!journeyLiveDet.pts) journeyClearLiveStore();
     return n;
 }
+/** V1.978: "Finish journey now" - end the live journey at once instead of waiting for
+ *  5 minutes without moving. Every recorded point is kept (the usual trim to 30 seconds
+ *  after the last movement would cut off the end of a journey finished while still
+ *  moving); stationary points are never recorded, so nothing false is added. The saved
+ *  live copy is cleared, so a refresh cannot resurrect it, and the finished journey is
+ *  written to storage at once, not after the usual short delay. A journey too short to
+ *  keep (see journeyLegOk) is still discarded, and the caller says so. */
+function journeyFinishNow() {
+    if (!journeyLiveDet.pts || !journeyLiveDet.pts.length) return { saved: 0, already: false };
+    const start = journeyLiveDet.pts[0][0];
+    const last = journeyLiveDet.pts[journeyLiveDet.pts.length - 1];
+    journeyLiveDet.lastMoveT = Math.max(journeyLiveDet.lastMoveT || 0, last[0]);
+    const saved = journeyFinishLive();
+    if (saved) { try { journeyStorePut(JOURNEY_STORE, journeys.filter(j => !String(j.id).startsWith('__tj'))); } catch (e) {} }
+    const already = !saved && journeys.some(j => Math.abs(j.start - start) < 90000);
+    return { saved, already };
+}
+/** Finish journey now from an unlocked screen (Journeys card, Record a route panel),
+ *  or just after the pocket-lock hold has unlocked the screen. */
+function journeyFinishNowAndTell() {
+    const r = journeyFinishNow();
+    try {
+        if (typeof currentPage !== 'undefined' && currentPage === 'Compass' && typeof fullRerenderCompass === 'function') fullRerenderCompass();
+        else if (typeof render === 'function') render();
+    } catch (e) {}
+    if (r.saved) showMessage('Journey finished and saved.', 'success');
+    else if (r.already) showMessage('That journey was already saved.', 'info');
+    else showMessage('Journey finished. It was too short to keep, so nothing was saved.', 'warning');
+    try { if (navigator.vibrate) navigator.vibrate(120); } catch (e) {}
+    return r;
+}
 try {
     window.addEventListener('pagehide', () => { try { journeySaveLiveNow(); } catch (e) {} });
     document.addEventListener('visibilitychange', () => { if (document.hidden) { try { journeySaveLiveNow(); } catch (e) {} } });
@@ -3852,7 +3883,8 @@ function journeysCardHtml() {
         </div>
         ${journeysPanelOpen ? `<div class="p-4 space-y-3">
             <p class="text-sm text-gray-600">Walks, runs, bike rides, car and train trips and flights, recorded by themselves while Trekta is open with your location on.</p>
-            ${live ? `<div class="text-sm font-semibold" style="color:${journeyStyle(live.type)[0]}"><i class="fas fa-circle text-xs mr-1"></i> Recording a journey now: ${escapeHtml(live.type)}, ${(live.metres / 1000).toFixed(1)} km</div>` : ''}
+            ${live ? `<div class="text-sm font-semibold" style="color:${journeyStyle(live.type)[0]}"><i class="fas fa-circle text-xs mr-1"></i> Recording a journey now: ${escapeHtml(live.type)}, ${(live.metres / 1000).toFixed(1)} km</div>
+            <button type="button" onclick="journeyFinishNowAndTell()" class="w-full py-3 rounded-xl font-bold text-white shadow bg-red-700 hover:bg-red-800"><i class="fas fa-flag-checkered mr-2"></i>Finish journey now</button>` : ''}
             <details class="rounded-lg border border-gray-200 bg-gray-50">
                 <summary class="px-3 py-2 text-sm font-semibold text-gray-800 cursor-pointer"><i class="fas fa-cog mr-1 text-gray-500"></i> Journey settings</summary>
                 <div class="px-3 pb-3 space-y-2 text-sm text-gray-800">
@@ -5710,8 +5742,8 @@ function renderHelpPage() {
           <div>Expand <strong>Record a route</strong> and tap <strong>Record route</strong>. Set a name and type, and optionally pick a colour — if you don't, the route is drawn in its type's colour (Settings → Route Types). To change a route's colour later, tap its <i class="fas fa-pen"></i> in the route list.</div>
           <div>While recording, use <strong>Change Route Type</strong> to switch type mid-walk — the current route saves and a new one starts instantly.</div>
           <div>Tap <strong>Stop recording</strong> to finish.</div>
-          <div>Journeys are recorded automatically while you travel with Trekta open and no route is recording. If you refresh Trekta while a journey is recording and you are still moving, the same journey carries on. Starting a route finishes the journey first, so the two never merge.</div>
-          <div><i class="fas fa-lock"></i> <strong>Pocket lock</strong> (under Stop recording, and beside STOP RECORDING in full screen) shows a live map with the route or journey being drawn, and makes the screen ignore every touch while recording continues — handy in a pocket, on a lanyard or on a bike mount. It shows the time, the route's time and distance. To unlock, <strong>hold the padlock for 3 seconds</strong>, touching nothing else (any other touch starts the count again). In Settings you can make it lock itself after 30 seconds without a touch.</div>
+          <div>Journeys are recorded automatically while you travel with Trekta open and no route is recording. If you refresh Trekta while a journey is recording and you are still moving, the same journey carries on. Starting a route finishes the journey first, so the two never merge. To end a journey yourself, tap <strong>Finish journey now</strong> in the Journeys card or in Record a route, or hold the Finish journey button on the pocket lock for 3 seconds. Otherwise it ends by itself after about 5 minutes without moving.</div>
+          <div><i class="fas fa-lock"></i> <strong>Pocket lock</strong> (under Stop recording, and beside STOP RECORDING in full screen) shows a live map with the route or journey being drawn, and makes the screen ignore every touch while recording continues — handy in a pocket, on a lanyard or on a bike mount. It shows the time, the route's time and distance. To unlock, <strong>hold the padlock for 3 seconds</strong>, touching nothing else (any other touch starts the count again). While a journey is recording there is also a <strong>Finish journey</strong> button: hold it for 3 seconds to finish and save the journey and unlock the screen. In Settings you can make it lock itself after 30 seconds without a touch.</div>
           <div class="text-xs text-gray-500 mt-1">If the phone screen locks during recording, the route is automatically split at the gap point to avoid a straight line across the map.</div>
         </div>
 
@@ -7688,6 +7720,8 @@ function pocketUpdateText() {
     const dateLine = nowD.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     const camBtn = document.getElementById('pocket-camera');
     if (camBtn) camBtn.style.display = (typeof journeyLiveDet !== 'undefined' && journeyLiveDet.pts) ? 'flex' : 'none';
+    const finBtn = document.getElementById('pocket-finish');
+    if (finBtn) finBtn.style.display = (typeof journeyLiveDet !== 'undefined' && journeyLiveDet.pts) ? 'block' : 'none';
     pocketUpdateMap(false);
     if (!s) {
         let j = null; try { j = journeyLiveStats(); } catch (e) {}
@@ -7722,11 +7756,13 @@ let pocketPhotoPending = null;
 function pocketBlock(e) {
     if (!pocketLocked) return;
     const onPad = e.target && e.target.closest && e.target.closest('#pocket-unlock');
+    const onFinish = e.target && e.target.closest && e.target.closest('#pocket-finish');
     const onCam = e.target && e.target.closest && e.target.closest('#pocket-camera');
     if (e.target && e.target.id === 'pocket-photo-input') return;   // let the camera picker open
     if (onCam) {
         if (e.cancelable) e.preventDefault();
         e.stopPropagation();
+        if (pocketHold) { pocketCancelHold('Only touch one button — start again'); return; }
         if (e.type === 'pointerup') pocketTakePhoto();
         return;
     }
@@ -7734,16 +7770,18 @@ function pocketBlock(e) {
     e.stopPropagation();
     if (e.type === 'pointerdown') {
         pocketTouches.add(e.pointerId);
-        // the count only runs while the padlock is the only thing touching the screen
-        if (pocketHold && e.pointerId !== pocketHold.id) pocketCancelHold('Only touch the padlock — start again');
-        else if (onPad && !pocketHold && pocketTouches.size === 1) pocketStartHold(e.pointerId);
-        else if (onPad && pocketTouches.size > 1) pocketCancelHold('Only touch the padlock — start again');
+        // the count only runs while one button is the only thing touching the screen:
+        // the padlock to unlock, or Finish journey to end the journey (V1.978)
+        if (pocketHold && e.pointerId !== pocketHold.id) pocketCancelHold('Only touch one button — start again');
+        else if ((onPad || onFinish) && !pocketHold && pocketTouches.size === 1) pocketStartHold(e.pointerId, onFinish ? 'finish' : 'unlock');
+        else if ((onPad || onFinish) && pocketTouches.size > 1) pocketCancelHold('Only touch one button — start again');
     }
     if (e.type === 'pointerup' || e.type === 'pointercancel') {
         pocketTouches.delete(e.pointerId);
         if (pocketHold && e.pointerId === pocketHold.id) pocketCancelHold();
     }
-    if (e.type === 'pointermove' && pocketHold && e.pointerId === pocketHold.id && !onPad) pocketCancelHold();
+    if (e.type === 'pointermove' && pocketHold && e.pointerId === pocketHold.id
+        && !(pocketHold.kind === 'finish' ? onFinish : onPad)) pocketCancelHold();
 }
 
 /** V1.968: camera button on the pocket lock. The photo becomes a Place on the journey map. */
@@ -7799,16 +7837,31 @@ async function handlePocketJourneyPhoto(event) {
         say('Photo could not be saved');
     }
 }
-function pocketStartHold(id) {
+function pocketStartHold(id, kind) {
     const ring = document.getElementById('pocket-ring');
-    pocketHold = { id, t0: performance.now(), raf: 0 };
+    const bar = document.getElementById('pocket-finish-progress');
+    const label = document.getElementById('pocket-finish-label');
+    pocketHold = { id, kind: kind || 'unlock', t0: performance.now(), raf: 0 };
     const step = () => {
         if (!pocketHold) return;
         const f = Math.min(1, (performance.now() - pocketHold.t0) / POCKET_UNLOCK_MS);
-        if (ring) ring.style.strokeDashoffset = String(283 * (1 - f));
-        const hint = document.getElementById('pocket-hint');
-        if (hint) hint.textContent = f < 1 ? `Keep holding… ${Math.ceil((1 - f) * POCKET_UNLOCK_MS / 1000)}` : 'Unlocked';
-        if (f >= 1) { pocketHold = null; pocketLock(false); return; }
+        const left = Math.ceil((1 - f) * POCKET_UNLOCK_MS / 1000);
+        if (pocketHold.kind === 'finish') {
+            if (bar) bar.style.width = (f * 100).toFixed(1) + '%';
+            if (label) label.textContent = f < 1 ? `Keep holding to finish… ${left}` : 'Finishing journey…';
+        } else {
+            if (ring) ring.style.strokeDashoffset = String(283 * (1 - f));
+            const hint = document.getElementById('pocket-hint');
+            if (hint) hint.textContent = f < 1 ? `Keep holding… ${left}` : 'Unlocked';
+        }
+        if (f >= 1) {
+            const doneKind = pocketHold.kind;
+            pocketHold = null;
+            pocketLock(false);
+            // V1.978: finishing the journey also unlocks, so the saved journey can be seen
+            if (doneKind === 'finish' && typeof journeyFinishNowAndTell === 'function') journeyFinishNowAndTell();
+            return;
+        }
         pocketHold.raf = requestAnimationFrame(step);
     };
     pocketHold.raf = requestAnimationFrame(step);
@@ -7817,6 +7870,8 @@ function pocketCancelHold(msg) {
     if (pocketHold && pocketHold.raf) cancelAnimationFrame(pocketHold.raf);
     pocketHold = null;
     const ring = document.getElementById('pocket-ring'); if (ring) ring.style.strokeDashoffset = '283';
+    const bar = document.getElementById('pocket-finish-progress'); if (bar) bar.style.width = '0%';
+    const label = document.getElementById('pocket-finish-label'); if (label) label.textContent = 'Hold 3 seconds to finish journey';
     const hint = document.getElementById('pocket-hint');
     if (hint) {
         hint.textContent = msg || 'Hold the padlock for 3 seconds to unlock';
@@ -7847,6 +7902,13 @@ function pocketLock(on, manual) {
                 <div id="pocket-lock-info" style="width:min(100%,520px);box-sizing:border-box;padding:16px 18px 18px;border-radius:24px;background:rgba(17,24,39,.44);border:1px solid rgba(255,255,255,.45);box-shadow:0 8px 28px rgba(0,0,0,.28);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);text-shadow:0 1px 6px rgba(0,0,0,.75),0 0 2px rgba(0,0,0,.65);"></div>
                 <div id="pocket-lock-controls" style="width:min(100%,520px);box-sizing:border-box;padding:14px 16px 16px;border-radius:24px;background:rgba(17,24,39,.42);border:1px solid rgba(255,255,255,.45);box-shadow:0 8px 28px rgba(0,0,0,.28);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);text-shadow:0 1px 6px rgba(0,0,0,.75),0 0 2px rgba(0,0,0,.65);">
                     <div id="pocket-photo-msg" style="min-height:22px;margin-bottom:8px;font-size:15px;font-weight:700;color:#bbf7d0;text-shadow:0 1px 5px rgba(0,0,0,.6);"></div>
+                    <button type="button" id="pocket-finish" aria-label="Hold for 3 seconds to finish this journey"
+                        style="display:none;position:relative;overflow:hidden;width:100%;height:64px;margin-bottom:14px;border-radius:18px;border:3px solid #fca5a5;background:rgba(127,29,29,.94);color:#fff;font-family:Arial,sans-serif;font-size:19px;font-weight:800;touch-action:none;box-shadow:0 8px 24px rgba(0,0,0,.35);">
+                        <span id="pocket-finish-progress" style="position:absolute;left:0;top:0;bottom:0;width:0%;background:rgba(239,68,68,.9);"></span>
+                        <span style="position:relative;display:flex;align-items:center;justify-content:center;gap:10px;height:100%;">
+                            <i class="fas fa-flag-checkered"></i><span id="pocket-finish-label">Hold 3 seconds to finish journey</span>
+                        </span>
+                    </button>
                     <div style="display:flex;align-items:center;justify-content:center;gap:30px;">
                         <button type="button" id="pocket-camera" aria-label="Take a photo for this journey"
                             style="display:none;width:104px;height:104px;flex:none;border-radius:50%;border:3px solid #4ade80;background:rgba(20,83,45,.94);color:#fff;align-items:center;justify-content:center;flex-direction:column;gap:2px;font-family:Arial,sans-serif;touch-action:none;box-shadow:0 8px 24px rgba(0,0,0,.35);">
@@ -20041,11 +20103,12 @@ ${(() => {
         : null;
 
     const isDesigning = !!plannedRouteDesign;
-    const statusText = isOn ? 'Recording' : (isDesigning ? 'Designing' : 'Off');
+    const journeyLive = !isOn && typeof journeyLiveDet !== 'undefined' && !!journeyLiveDet.pts;
+    const statusText = isOn ? 'Recording' : (isDesigning ? 'Designing' : (journeyLive ? 'Journey recording' : 'Off'));
 
     const _borderCls  = mapRoutingExpanded ? 'border-b border-gray-100' : '';
     const _chevronCls = mapRoutingExpanded ? 'fa-chevron-up' : 'fa-chevron-down';
-    const _statusCls  = isOn ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600';
+    const _statusCls  = (isOn || journeyLive) ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600';
 
     // Compute defaults for the "ready to start" form
     const _nextIndex  = (openMap && Array.isArray(openMap.tracks)) ? openMap.tracks.length + 1 : 1;
@@ -20088,7 +20151,8 @@ ${(() => {
         + '</select>';
 
     // Body shown when ROUTING IS OFF — name, type, colour, cancel/start
-    const _bodyOff = '<div class="p-4">'        + '<p class="text-sm text-gray-600 mb-3">Record a route in this map. Journeys are recorded automatically when you travel with Trekta open and no route is recording.</p>'        + '<div class="mb-3">'        +   '<label class="block text-sm font-medium text-gray-700 mb-1">New Route Name</label>'        +   '<input id="inline-route-name" type="text" value="' + _defName.replace(/"/g, '&quot;') + '" class="block w-full border border-gray-300 rounded-md shadow-sm p-2 text-sm" placeholder="e.g. Perimeter">'        + '</div>'        + '<div class="mb-3">'        +   '<label class="block text-sm font-medium text-gray-700 mb-1">New Route Type</label>'        +   _startTypeSelect        + '</div>'        + '<div class="mb-4">'        +   '<label class="block text-sm font-medium text-gray-700 mb-2">New Route Colour <span class="font-normal text-gray-500">(optional — otherwise the type\'s colour)</span></label>'        +   '<div class="flex gap-2 flex-wrap">' + _startSwatchHtml + '</div>'        +   '<input type="hidden" id="inline-route-colour" value="">'        + '</div>'        + '<div class="flex gap-3">'        +   '<button type="button" onclick="mapRoutingExpanded=false;fullRerenderCompass()" class="flex-1 py-2 rounded-lg bg-gray-200 text-gray-700 font-semibold text-sm hover:bg-gray-300">Cancel</button>'        +   '<button id="start-route-btn" type="button" onclick="handleStartRouteClick()" class="flex-1 py-3 rounded-xl font-bold text-white shadow bg-green-600 hover:bg-green-700">\uD83D\uDFE2 Record route</button>'        + '</div>'
+    const _bodyOff = '<div class="p-4">'        + '<p class="text-sm text-gray-600 mb-3">Record a route in this map. Journeys are recorded automatically when you travel with Trekta open and no route is recording.</p>'
+        + (journeyLive ? '<button type="button" onclick="journeyFinishNowAndTell()" class="w-full py-3 mb-3 rounded-xl font-bold text-white shadow bg-red-700 hover:bg-red-800"><i class="fas fa-flag-checkered mr-2"></i>Finish journey now</button>' : '')        + '<div class="mb-3">'        +   '<label class="block text-sm font-medium text-gray-700 mb-1">New Route Name</label>'        +   '<input id="inline-route-name" type="text" value="' + _defName.replace(/"/g, '&quot;') + '" class="block w-full border border-gray-300 rounded-md shadow-sm p-2 text-sm" placeholder="e.g. Perimeter">'        + '</div>'        + '<div class="mb-3">'        +   '<label class="block text-sm font-medium text-gray-700 mb-1">New Route Type</label>'        +   _startTypeSelect        + '</div>'        + '<div class="mb-4">'        +   '<label class="block text-sm font-medium text-gray-700 mb-2">New Route Colour <span class="font-normal text-gray-500">(optional — otherwise the type\'s colour)</span></label>'        +   '<div class="flex gap-2 flex-wrap">' + _startSwatchHtml + '</div>'        +   '<input type="hidden" id="inline-route-colour" value="">'        + '</div>'        + '<div class="flex gap-3">'        +   '<button type="button" onclick="mapRoutingExpanded=false;fullRerenderCompass()" class="flex-1 py-2 rounded-lg bg-gray-200 text-gray-700 font-semibold text-sm hover:bg-gray-300">Cancel</button>'        +   '<button id="start-route-btn" type="button" onclick="handleStartRouteClick()" class="flex-1 py-3 rounded-xl font-bold text-white shadow bg-green-600 hover:bg-green-700">\uD83D\uDFE2 Record route</button>'        + '</div>'
         + '<button type="button" onclick="startPlannedRouteDesign()" class="w-full mt-3 py-3 rounded-xl font-bold text-green-800 border-2 border-green-600 bg-green-50 hover:bg-green-100"><i class="fas fa-draw-polygon mr-2"></i>Design planned route</button>'
         + '<p class="text-xs text-gray-500 mt-2">Design by tapping points on the map below. Straight lines join them. A planned route is saved in this map; it is not a journey.</p>'
         + '</div>';
@@ -20403,7 +20467,7 @@ return `
             <!-- Pocket lock -->
 <div class="bg-white p-4 rounded-xl shadow-lg mb-6 border-l-4 border-gray-800">
   <h3 class="text-lg font-semibold text-gray-700 mb-2"><i class="fas fa-lock mr-1"></i> Pocket lock</h3>
-  <p class="text-sm text-gray-600 mb-3">While recording a route, <strong>Pocket lock</strong> (under Stop recording) shows a live map with the route or journey being drawn, and makes the screen ignore every touch, so a phone in a pocket, on a lanyard or on a bike mount can't press anything. The route keeps recording and the screen shows the time, date, distance, how long it has been recording and the journey map. While a journey is recording, the big Photo button still works: the photo becomes a Place on the journey map. To unlock, hold the padlock for 3 seconds, touching nothing else.</p>
+  <p class="text-sm text-gray-600 mb-3">While recording a route, <strong>Pocket lock</strong> (under Stop recording) shows a live map with the route or journey being drawn, and makes the screen ignore every touch, so a phone in a pocket, on a lanyard or on a bike mount can't press anything. The route keeps recording and the screen shows the time, date, distance, how long it has been recording and the journey map. While a journey is recording, the big Photo button still works: the photo becomes a Place on the journey map. To unlock, hold the padlock for 3 seconds, touching nothing else. While a journey is recording, hold <strong>Finish journey</strong> for 3 seconds to finish and save the journey and unlock the screen.</p>
   <label class="flex items-start gap-3 cursor-pointer">
     <input type="checkbox" class="mt-1 h-5 w-5" ${isPocketAutoLockEnabled() ? 'checked' : ''} onchange="setPocketAutoLockEnabled(this.checked)">
     <span><span class="font-semibold text-gray-800">Lock automatically after 30 seconds without a touch</span>
