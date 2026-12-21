@@ -504,7 +504,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.011
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.012
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1352,7 +1352,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.011';         // change whenever you publish (also the header)
+const APP_VERSION = '2.012';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-21';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -1381,7 +1381,7 @@ let mapSummaryExpanded  = true;     // map summary panel on map page
 let mapRoutingExpanded = false;    // Record a journey panel (collapsed by default)
 let mapPlanRouteExpanded = false;  // V2.010: Plan a route panel, separate from Record a journey
 let mapCanvasExpanded   = true;     // map map canvas + controls
-let expandedRouteCardIds  = new Set(); // V2.007: 'r:<routeId>' / 'j:<journeyId>' cards expanded in Routes and Journeys
+let expandedRouteCardIds  = new Set(); // V2.007: 'r:<routeId>' / 'j:<journeyId>' cards expanded in the Routes/Journeys panels
 let expandedRouteEditId   = null;     // route ID currently open for inline editing (null = none)
 let expandedRouteDeleteId = null;     // route ID currently open for inline delete confirm (null = none)
 let newMapPanelOpen     = false;    // whether the inline new-map form is expanded on the home page
@@ -1506,6 +1506,7 @@ let showMapRouteLabels  = true;
 // Map layers panel (Compass/Map page) expand/collapse state
 let mapLayersExpanded = true;
 let routesPanelExpanded = true;
+let journeysPanelExpanded = true; // V2.012: Journeys is its own panel, with Record a journey inside it
 let gpsInfoExpanded   = true;
 
 let showUserPosition = true; // default: show user location on the map
@@ -5288,13 +5289,13 @@ TOURS.places = { title: 'Places in depth', mins: 4, icon: 'fa-map-marker-alt', s
 ] };
 TOURS.routes = { title: 'Routes & Journeys', mins: 3, icon: 'fa-route', steps: [
     { text: "This tour covers routes you record yourself, and journeys that Trekta records for you." },
-    { page: 'Compass', setup: () => { mapRoutingExpanded = true; }, target: () => document.querySelector('[onclick="handleStartRouteClick()"]') || document.querySelector('div[onclick="toggleMapRouting()"]'),
+    { page: 'Compass', setup: () => { journeysPanelExpanded = true; mapRoutingExpanded = true; }, target: () => document.querySelector('[onclick="handleStartRouteClick()"]') || document.querySelector('div[onclick="toggleMapRouting()"]'),
       text: "To record a journey, open Record a journey and tap Record journey. You can give it a name and a type first, like Footpath or Cycleway." },
     { page: 'Compass', target: () => tourVisible('#place-map-container'),
       text: "As you move, the route is drawn on the map in its colour. If the GPS jumps about, in a tunnel for example, Trekta leaves those points out." },
     { page: 'Compass', target: () => { const b = document.querySelector('div[onclick="toggleMapRouting()"]'); return b ? b.parentElement : null; },
       text: "While a journey is recording, Pocket lock shows the live map and journey line, and ignores touches so nothing gets pressed in your pocket. It can come on by itself, after a ten-second countdown you can cancel." },
-    { page: 'Compass', setup: () => { routesPanelExpanded = true; expandedRouteCardIds.add('r:__tr1'); }, target: () => { const b = document.querySelector('[onclick="tidyRoute(\'__tr1\')"]'); return b ? (b.closest('.border-b') || b.parentElement.parentElement) : null; },
+    { page: 'Compass', setup: () => { journeysPanelExpanded = true; expandedRouteCardIds.add('r:__tr1'); }, target: () => { const b = document.querySelector('[onclick="tidyRoute(\'__tr1\')"]'); return b ? (b.closest('.border-b') || b.parentElement.parentElement) : null; },
       text: "Your routes are listed under the map. Tidy removes any jumps afterwards and shows the gaps as dashed lines. Undo tidy puts it back as it was." },
     { page: 'Compass', target: () => document.getElementById('map-layers-details'),
       text: "Map layers lets you show or hide routes, journeys, places and their labels." },
@@ -5508,13 +5509,13 @@ TOURS.journeys = { title: 'Journeys', mins: 3, icon: 'fa-route', steps: [
 ] };
 TOURS.routes = { title: 'Routes', mins: 3, icon: 'fa-draw-polygon', steps: [
     { text: "A route is a path you choose to save yourself, such as a walk you want to keep with a map, or a path to follow again. Unlike journeys, you start and stop routes yourself." },
-    { page: 'Compass', setup: () => { mapRoutingExpanded = true; }, target: () => document.getElementById('inline-route-name'),
+    { page: 'Compass', setup: () => { journeysPanelExpanded = true; mapRoutingExpanded = true; }, target: () => document.getElementById('inline-route-name'),
       text: "Open Record a journey on the Map tab. Type a name for the journey, such as Coast walk, and choose its colour, so it's easy to find later." },
     { page: 'Compass', target: () => document.getElementById('start-route-btn'),
       text: "Tap Record journey when you set off. Trekta saves where you go, as a line on the map, until you tap Stop recording. GPS jumps, like in tunnels, are left out as it goes." },
     { page: 'Compass', target: () => tourVisible('#place-map-container'),
       text: "Your route is drawn on the map in its colour as you move, so you can see the way you've come." },
-    { page: 'Compass', setup: () => { routesPanelExpanded = true; expandedRouteCardIds.add('r:__tr1'); }, target: () => { const b = document.querySelector('[onclick="tidyRoute(\'__tr1\')"]'); return b ? (b.closest('.border-b') || b.parentElement.parentElement) : null; },
+    { page: 'Compass', setup: () => { journeysPanelExpanded = true; expandedRouteCardIds.add('r:__tr1'); }, target: () => { const b = document.querySelector('[onclick="tidyRoute(\'__tr1\')"]'); return b ? (b.closest('.border-b') || b.parentElement.parentElement) : null; },
       text: "Every route is listed under the map. Tick or untick it to show or hide it on the map." },
     { page: 'Compass', target: () => document.querySelector('[onclick="startFollowingRoute(\'__tr1\')"]'),
       text: "Tap Follow to walk the route again. It's drawn thick and orange, and Trekta tells you if you wander off it." },
@@ -5619,7 +5620,7 @@ function tourStart(id, auto, queue) {
     maps.push(tourMakePracticeMap());
     tourAddPracticeJourneys();
     tourState = { id, i: 0, auto: !!auto, queue: queue || [], prevOpenId: prevOpen ? prevOpen.id : null, timer: 0, prevPage: currentPage, prevExpanded: new Set(expandedMapIds),
-        ui: { mapRoutingExpanded, routesPanelExpanded, quickLogMin, placesFilterExpanded, expandedPlaceIds: new Set(expandedPlaceIds) } };
+        ui: { mapRoutingExpanded, mapPlanRouteExpanded, routesPanelExpanded, journeysPanelExpanded, quickLogMin, placesFilterExpanded, expandedPlaceIds: new Set(expandedPlaceIds) } };
     offlineSheetOpen = false;
     expandedMapIds.delete('__tour'); expandedMapIds.add('__seen___tour');
     render();
@@ -5635,7 +5636,7 @@ function tourEnd(finished) {
     tourCleanUp(st);
     if (st.prevOpenId) { const m = maps.find(x => x.id === st.prevOpenId); if (m) m.status = 'Open'; }
     expandedMapIds = st.prevExpanded || expandedMapIds;
-    if (st.ui) { mapRoutingExpanded = st.ui.mapRoutingExpanded; routesPanelExpanded = st.ui.routesPanelExpanded; quickLogMin = st.ui.quickLogMin; placesFilterExpanded = st.ui.placesFilterExpanded; expandedPlaceIds = st.ui.expandedPlaceIds; }
+    if (st.ui) { mapRoutingExpanded = st.ui.mapRoutingExpanded; mapPlanRouteExpanded = st.ui.mapPlanRouteExpanded; routesPanelExpanded = st.ui.routesPanelExpanded; journeysPanelExpanded = st.ui.journeysPanelExpanded; quickLogMin = st.ui.quickLogMin; placesFilterExpanded = st.ui.placesFilterExpanded; expandedPlaceIds = st.ui.expandedPlaceIds; }
     offlineSheetOpen = false;
     const el = document.getElementById('tour-layer'); if (el) el.remove();
     window.removeEventListener('resize', tourPlace); window.removeEventListener('scroll', tourPlace, true);
@@ -6009,10 +6010,10 @@ function renderHelpPage() {
         <hr class="border-t border-gray-100 my-3">
         <p class="text-sm font-bold text-gray-700 mb-1">Recording a route</p>
         <div class="text-sm text-gray-700 space-y-1 mb-3">
-          <div>To plan a route before you go, expand <strong>Plan a route</strong>, tap <strong>Design planned route</strong>, then tap points on the map. Straight lines join them; drag a point to move it, or drag a middle <strong>+</strong> handle to bend a line. The compact toolbar at the bottom of the screen works on the normal map and in full screen; tap its points-and-distance button to hide or show the tools. Save puts the planned route in that map. It is not a journey.</div>
-          <div>Expand <strong>Record a journey</strong> and tap <strong>Record journey</strong>. Set a name and optionally pick a colour. To change its colour later, tap its <i class="fas fa-pen"></i> in the Routes and Journeys list.</div>
+          <div>To plan a route before you go, open <strong>Routes</strong>, expand <strong>Plan a route</strong>, tap <strong>Design planned route</strong>, then tap points on the map. Straight lines join them; drag a point to move it, or drag a middle <strong>+</strong> handle to bend a line. The compact toolbar at the bottom of the screen works on the normal map and in full screen; tap its points-and-distance button to hide or show the tools. Save puts the planned route in that map. It is not a journey.</div>
+          <div>Open <strong>Journeys</strong>, expand <strong>Record a journey</strong> and tap <strong>Record journey</strong>. Set a name and optionally pick a colour. To change its colour later, tap its <i class="fas fa-pen"></i> in the Journeys list.</div>
           <div>Tap <strong>Stop recording</strong> to finish.</div>
-          <div>Journeys are also recorded automatically while you travel with Trekta open, unless you are recording a journey yourself. If you refresh Trekta while an automatic journey is recording and you are still moving, the same journey carries on. Starting to record a journey yourself finishes the automatic journey first, so the two never merge. To end an automatic journey yourself, tap <strong>Finish journey now</strong> in More → Settings → Journeys or in Record a journey, or hold the Finish journey button on the pocket lock for 3 seconds. Otherwise it ends by itself after about 5 minutes without moving. Each finished journey appears in a map's Routes and Journeys panel. It goes into the open map when it starts near that map, otherwise into a recent nearby journey map from the same outing, otherwise into a new map named for the place and date.</div>
+          <div>Journeys are also recorded automatically while you travel with Trekta open, unless you are recording a journey yourself. If you refresh Trekta while an automatic journey is recording and you are still moving, the same journey carries on. Starting to record a journey yourself finishes the automatic journey first, so the two never merge. To end an automatic journey yourself, tap <strong>Finish journey now</strong> in More → Settings → Journeys or in Record a journey, or hold the Finish journey button on the pocket lock for 3 seconds. Otherwise it ends by itself after about 5 minutes without moving. Each finished journey appears in a map's Journeys panel. It goes into the open map when it starts near that map, otherwise into a recent nearby journey map from the same outing, otherwise into a new map named for the place and date.</div>
           <div><i class="fas fa-lock"></i> <strong>Pocket lock</strong> (the black Pocket button next to Stop or Finish journey while recording, or the Pocket lock choice from the map padlock, as in Detekta) shows a live map with the journey being drawn, and makes the screen ignore every touch while recording continues — handy in a pocket, on a lanyard or on a bike mount. It shows the time, the journey's time and distance. To unlock, <strong>hold the padlock for 3 seconds</strong>, touching nothing else (any other touch starts the count again). While a journey is recording there is also a <strong>Finish journey</strong> button: hold it for 3 seconds to finish and save the journey and unlock the screen. In Settings you can make it lock itself after 30 seconds without a touch.</div>
           <div class="text-xs text-gray-500 mt-1">If the phone screen locks during recording, the route is automatically split at the gap point to avoid a straight line across the map.</div>
         </div>
@@ -15051,6 +15052,7 @@ function toggleMapPanel(panel) {
         return;
     }
     if (panel === 'routes')   { routesPanelExpanded = !routesPanelExpanded; }
+    if (panel === 'journeys') { journeysPanelExpanded = !journeysPanelExpanded; }
     fullRerenderCompass();
 }
 
@@ -19907,16 +19909,157 @@ function syncPlannedRouteDesignOverlay() {
 }
 
 
+// V2.012: creation controls live with their lists — Plan a route inside
+// Routes, Record a journey inside Journeys. Built only when a panel is open.
+function renderCreatePanels(openMap) {
+    const isOn = !!isAnyRouteRecording();
+
+    const activeRoute = (openMap && Array.isArray(openMap.tracks))
+        ? openMap.tracks.find(t => t && t.isRecording)
+        : null;
+
+    const isDesigning = !!plannedRouteDesign;
+    const journeyLive = !isOn && typeof journeyLiveDet !== 'undefined' && !!journeyLiveDet.pts;
+    const statusText = isOn ? 'Recording' : (journeyLive ? 'Journey recording' : 'Off');
+
+    const _borderCls  = mapRoutingExpanded ? 'border-b border-gray-100' : '';
+    const _chevronCls = mapRoutingExpanded ? 'fa-chevron-up' : 'fa-chevron-down';
+    const _statusCls  = (isOn || journeyLive) ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600';
+
+    // Compute defaults for the "ready to start" form
+    const _nextIndex  = (openMap && Array.isArray(openMap.tracks)) ? openMap.tracks.length + 1 : 1;
+    const _defName    = _nextIndex === 1 ? 'Journey 1' : `Journey ${_nextIndex}`;
+
+    // V2.011: colour swatches only; there are no route types to choose.
+    const _routeColours = Object.values(ROUTE_TYPE_COLOURS);
+    const _defColor = '';
+
+    const _startSwatchHtml = _routeColours.map(color => {
+        const sel = color === _defColor;
+        return '<button type="button"'
+            + ' data-color="' + color + '"'
+            + ' onclick="(function(b){'
+            +   'document.querySelectorAll(\'.inline-route-swatch\').forEach(function(x){x.style.borderColor=\'transparent\';x.style.transform=\'scale(1)\'});'
+            +   'b.style.borderColor=\'#15803d\';b.style.transform=\'scale(1.2)\';'
+            +   'document.getElementById(\'inline-route-colour\').value=b.getAttribute(\'data-color\');})(this)"'
+            + ' class="inline-route-swatch w-8 h-8 rounded-full border-2"'
+            + ' style="background:' + color + ';border-color:' + (sel ? '#15803d' : 'transparent') + ';transform:' + (sel ? 'scale(1.2)' : 'scale(1)') + (color === '#FFFF00' ? ';outline:1px solid #ccc' : '') + '"'
+            + ' title="Colour ' + color + '"></button>';
+    }).join('');
+
+    // Body shown when ROUTING IS OFF — name, type, colour, cancel/start
+    const _bodyOff = '<div class="p-4">'        + '<p class="text-sm text-gray-600 mb-3">Record a journey in this map. Automatic journey recording is paused while you record a journey yourself.</p>'
+        + (journeyLive ? '<div class="flex gap-2 mb-3"><button type="button" onclick="journeyFinishNowAndTell()" class="flex-1 min-w-0 h-12 rounded-xl font-bold text-white shadow bg-red-700 hover:bg-red-800"><i class="fas fa-flag-checkered mr-2"></i>Finish journey now</button>' + pocketLockBtnHtml('', true) + '</div>' : '')        + '<div class="mb-3">'        +   '<label class="block text-sm font-medium text-gray-700 mb-1">New Journey Name</label>'        +   '<input id="inline-route-name" type="text" value="' + _defName.replace(/"/g, '&quot;') + '" class="block w-full border border-gray-300 rounded-md shadow-sm p-2 text-sm" placeholder="e.g. Perimeter">'        + '</div>'       + '<div class="mb-4">'        +   '<label class="block text-sm font-medium text-gray-700 mb-2">New Journey Colour <span class="font-normal text-gray-500">(optional)</span></label>'        +   '<div class="flex gap-2 flex-wrap">' + _startSwatchHtml + '</div>'        +   '<input type="hidden" id="inline-route-colour" value="">'        + '</div>'        + '<div class="flex gap-3">'        +   '<button type="button" onclick="mapRoutingExpanded=false;fullRerenderCompass()" class="flex-1 py-2 rounded-lg bg-gray-200 text-gray-700 font-semibold text-sm hover:bg-gray-300">Cancel</button>'        +   '<button id="start-route-btn" type="button" onclick="handleStartRouteClick()" class="flex-1 py-3 rounded-xl font-bold text-white shadow bg-green-600 hover:bg-green-700">\uD83D\uDFE2 Record journey</button>'        + '</div>'
+        + '</div>';
+
+    // Body shown when ROUTING IS ON — status + stop
+    const _bodyOn = '<div class="p-4">'        + '<p class="text-sm text-gray-600 mb-3">Recording a journey in this map. Automatic journey recording is paused until you stop.</p>'        + '<p class="text-sm font-semibold text-green-700 mb-3 flex items-center gap-2">'        +   '<i class="fas fa-circle text-green-500"></i>'        +   (activeRoute ? ('<span class="text-gray-800">' + (activeRoute.name || 'Route') + '</span>') : 'Recording…')        + '</p>'        + '<div class="flex gap-2">'        +   '<button type="button" onclick="mapRoutingExpanded=false;fullRerenderCompass()" class="flex-1 min-w-0 h-12 rounded-xl bg-gray-200 text-gray-700 font-semibold text-sm hover:bg-gray-300">Cancel</button>'        +   '<button id="stop-route-btn" type="button" onclick="handleStopRouteClick()" class="flex-1 min-w-0 h-12 rounded-xl font-bold text-white shadow bg-red-600 hover:bg-red-700">🔴 Stop recording</button>'        + pocketLockBtnHtml('', true)        + '</div>'        + '</div>';
+
+    const _bodyDesign = plannedRouteDesign ? ('<div class="px-4 py-3">'
+        + '<p class="text-sm text-gray-700"><strong>Designing: ' + String(plannedRouteDesign.name || 'Planned route').replace(/</g, '&lt;') + '</strong>'
+        + ' · <span class="planned-route-readout">' + plannedRouteDesignSummary() + '</span></p>'
+        + '<p class="text-xs text-gray-500 mt-1">Tap the map to add points. Use the compact toolbar at the bottom of the screen to undo, remove, clear, cancel or save.</p></div>') : '';
+    const _bodyHtml = mapRoutingExpanded ? (isOn ? _bodyOn : _bodyOff) : '';
+
+    // V2.010: Plan a route is its own panel beside Record a journey, with
+    // its own name/colour fields (planned-route-*), in the same style.
+    const _planBorderCls  = mapPlanRouteExpanded ? 'border-b border-gray-100' : '';
+    const _planChevronCls = mapPlanRouteExpanded ? 'fa-chevron-up' : 'fa-chevron-down';
+    const _planStatusText = isDesigning ? 'Designing' : 'Off';
+    const _planStatusCls  = isDesigning ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600';
+    const _planDefName    = 'Planned route ' + _nextIndex;
+    const _planSwatchHtml = _routeColours.map(color => {
+        return '<button type="button"'
+            + ' data-color="' + color + '"'
+            + ' onclick="(function(b){'
+            +   'document.querySelectorAll(\'.planned-route-swatch\').forEach(function(x){x.style.borderColor=\'transparent\';x.style.transform=\'scale(1)\'});'
+            +   'b.style.borderColor=\'#15803d\';b.style.transform=\'scale(1.2)\';'
+            +   'document.getElementById(\'planned-route-colour\').value=b.getAttribute(\'data-color\');})(this)"'
+            + ' class="planned-route-swatch w-8 h-8 rounded-full border-2"'
+            + ' style="background:' + color + ';border-color:transparent;transform:scale(1)' + (color === '#FFFF00' ? ';outline:1px solid #ccc' : '') + '"'
+            + ' title="Colour ' + color + '"></button>';
+    }).join('');
+    const _planBodyOff = '<div class="p-4">'
+        + '<p class="text-sm text-gray-600 mb-3">Plan a route in this map by tapping points on the map below. Straight lines join them. A planned route is saved in this map; it is not a journey.</p>'
+        + (isOn ? '<p class="text-sm font-semibold text-amber-700 mb-3">Stop recording before designing a planned route.</p>' : '')
+        + '<div class="mb-3">'
+        +   '<label class="block text-sm font-medium text-gray-700 mb-1">Planned Route Name</label>'
+        +   '<input id="planned-route-name" type="text" value="' + _planDefName.replace(/"/g, '&quot;') + '" class="block w-full border border-gray-300 rounded-md shadow-sm p-2 text-sm" placeholder="e.g. Coast walk">'
+        + '</div>'
+        + '<div class="mb-4">'
+        +   '<label class="block text-sm font-medium text-gray-700 mb-2">Planned Route Colour <span class="font-normal text-gray-500">(optional)</span></label>'
+        +   '<div class="flex gap-2 flex-wrap">' + _planSwatchHtml + '</div>'
+        +   '<input type="hidden" id="planned-route-colour" value="">'
+        + '</div>'
+        + '<div class="flex gap-3">'
+        +   '<button type="button" onclick="mapPlanRouteExpanded=false;fullRerenderCompass()" class="flex-1 py-2 rounded-lg bg-gray-200 text-gray-700 font-semibold text-sm hover:bg-gray-300">Cancel</button>'
+        +   '<button type="button" onclick="startPlannedRouteDesign()" class="flex-1 py-3 rounded-xl font-bold text-green-800 border-2 border-green-600 bg-green-50 hover:bg-green-100"><i class="fas fa-draw-polygon mr-2"></i>Design planned route</button>'
+        + '</div>'
+        + '</div>';
+    const _planBodyHtml = mapPlanRouteExpanded ? (isDesigning ? _bodyDesign : _planBodyOff) : '';
+
+    const recordHtml = `
+    <div id="record-route-panel" class="bg-white rounded-xl shadow-sm border border-gray-200 mb-3 overflow-hidden">
+        <div class="px-4 py-3 ${_borderCls} flex items-center justify-between cursor-pointer select-none"
+             onclick="toggleMapRouting()">
+            <h3 class="text-lg font-semibold text-gray-700 flex items-center">
+                <i class="fas fa-route mr-2"></i> Record a journey
+            </h3>
+            <div class="flex items-center gap-2 flex-shrink-0">
+                <span class="text-xs font-semibold px-2 py-0.5 rounded-full ${_statusCls}">
+                    ${statusText}
+                </span>
+                <i class="fas ${_chevronCls} text-gray-400"></i>
+            </div>
+        </div>
+        ${_bodyHtml}
+    </div>
+    `;
+    const planHtml = `
+    <div id="plan-route-panel" class="bg-white rounded-xl shadow-sm border border-gray-200 mb-3 overflow-hidden">
+        <div class="px-4 py-3 ${_planBorderCls} flex items-center justify-between cursor-pointer select-none"
+             onclick="toggleMapPlanRoute()">
+            <h3 class="text-lg font-semibold text-gray-700 flex items-center">
+                <i class="fas fa-draw-polygon mr-2"></i> Plan a route
+            </h3>
+            <div class="flex items-center gap-2 flex-shrink-0">
+                <span class="text-xs font-semibold px-2 py-0.5 rounded-full ${_planStatusCls}">
+                    ${_planStatusText}
+                </span>
+                <i class="fas ${_planChevronCls} text-gray-400"></i>
+            </div>
+        </div>
+        ${_planBodyHtml}
+    </div>
+    `;
+    return { recordHtml, planHtml };
+}
+
 function renderRoutesPanel(openMap) {
     if (!openMap) return '';
 
     const routes = Array.isArray(openMap.tracks) ? openMap.tracks : [];
-    const hasRoutes = routes.length > 0;
 
-    let routesListHtml = '';
+    // V2.012: split into Routes (planned/untimed) and Journeys
+    // (travelled/timed) using flags and first/last point times only —
+    // no point scans. Journey lookup is one Map, not a find per card.
+    const journeyById = routes.some(r => r && r.journeyId)
+        ? new Map((Array.isArray(journeys) ? journeys : []).map(x => [String(x.id), x]))
+        : null;
+    const routeEntries = routes.map(route => {
+        const journey = (route.journeyId && journeyById) ? (journeyById.get(String(route.journeyId)) || null) : null;
+        const pts = Array.isArray(route.points) ? route.points : [];
+        const firstTime = pts.length ? Number(pts[0].time) : NaN;
+        const lastTime = pts.length ? Number(pts[pts.length - 1].time) : NaN;
+        const isJourneyLine = !route.planned && route.recordedTimes !== false && !!(
+            journey || route.isRecording || route.recordedTimes === true ||
+            (isFinite(firstTime) && isFinite(lastTime) && firstTime > 0 && lastTime > firstTime));
+        return { route, journey, isJourneyLine };
+    });
+    const thisRoutes = routeEntries.filter(e => !e.isJourneyLine);
+    const thisJourneys = routeEntries.filter(e => e.isJourneyLine);
 
-    if (hasRoutes) {
-        routesListHtml = routes.map(route => {
+    const renderRouteCard = ({ route, journey, isJourneyLine }) => {
             const isVisible = route.isVisible !== false;
             const pointsCount = Array.isArray(route.points) ? route.points.length : 0;
             const created = route.createdAt
@@ -19924,18 +20067,11 @@ function renderRoutesPanel(openMap) {
                 : '';
 
             const desc = String(route.description || '').trim();
-            const journey = route.journeyId ? journeys.find(x => String(x.id) === String(route.journeyId)) : null;
             const isJourneyRoute = !!(journey && route.journeyRoute && String(journey.mapId || '') === String(openMap.id));
-            // V2.006: label by what the line is, using flags and first/last
-            // point times only (no scan): travelled/timed = Journey,
-            // planned/untimed = Route.
             const _firstPt = pointsCount ? route.points[0] : null;
             const _lastPt = pointsCount ? route.points[pointsCount - 1] : null;
             const _firstTime = _firstPt ? Number(_firstPt.time) : NaN;
             const _lastTime = _lastPt ? Number(_lastPt.time) : NaN;
-            const isJourneyLine = !route.planned && route.recordedTimes !== false && !!(
-                journey || route.isRecording || route.recordedTimes === true ||
-                (isFinite(_firstTime) && isFinite(_lastTime) && _firstTime > 0 && _lastTime > _firstTime));
 
             // V2.008: auto journey title is Journey near place; a name the
             // user gave the route/journey is preserved exactly.
@@ -20110,10 +20246,6 @@ function renderRoutesPanel(openMap) {
                                  role="button" aria-expanded="${cardExpanded}" title="${cardExpanded ? 'Collapse' : 'Expand'}">
                                 <span class="route-card-title text-gray-700">
                                     <span>${escapeHtml(_cardTitle)}</span>
-                                    ${_autoJourneyTitle ? ''
-                                        : isJourneyLine
-                                        ? `<span class="route-kind-badge journey-badge">Journey</span>`
-                                        : `<span class="route-kind-badge route-badge">Route</span>`}
                                     ${activeBadge}
                                 </span>
                                 <span class="route-card-meta text-gray-500">${escapeHtml(_compactMeta)}</span>
@@ -20168,13 +20300,20 @@ function renderRoutesPanel(openMap) {
 
                 </div>
             `;
-        }).join('');
-    } else {
-        routesListHtml = buildEmptyStateHtml('fa-route', 'No routes or journeys yet',
-            "Use Record a journey above to record a journey in this map, or Plan a route to tap points on the map. Automatic journeys appear in their own journey maps.");
-    }
+    };
 
-    const otherJourneys = routesPanelExpanded ? otherMapJourneysForPanel(openMap) : [];
+    // Cards are built only for a panel that is open (collapsed cards,
+    // elevation only for an expanded card — as V2.007).
+    const routesListHtml = !routesPanelExpanded ? ''
+        : thisRoutes.length ? thisRoutes.map(renderRouteCard).join('')
+        : buildEmptyStateHtml('fa-draw-polygon', 'No routes yet',
+            "Use Plan a route above to tap points on the map and save a planned route in this map.");
+    const journeysListHtml = !journeysPanelExpanded ? ''
+        : thisJourneys.length ? thisJourneys.map(renderRouteCard).join('')
+        : buildEmptyStateHtml('fa-route', 'No journeys in this map yet',
+            "Use Record a journey above to record a journey in this map. Automatic journeys appear in their own journey maps.");
+
+    const otherJourneys = journeysPanelExpanded ? otherMapJourneysForPanel(openMap) : [];
     const otherListHtml = otherJourneys.length ? otherJourneys.map(({ journey, source }) => {
         const cardExpanded = expandedRouteCardIds.has('j:' + journey.id);
         return `
@@ -20189,7 +20328,7 @@ function renderRoutesPanel(openMap) {
                             <div class="route-card-text route-card-toggle" onclick="toggleRouteCard('j:${String(journey.id).replace(/'/g, '')}')"
                                  role="button" aria-expanded="${cardExpanded}" title="${cardExpanded ? 'Collapse' : 'Expand'}">
                                 <span class="route-card-title text-gray-700">
-                                    <span>${escapeHtml(journeyName(journey))}</span>${journey.customName ? ' <span class="route-kind-badge journey-badge">Journey</span>' : ''}
+                                    <span>${escapeHtml(journeyName(journey))}</span>
                                 </span>
                                 <span class="route-card-meta text-gray-500">From ${escapeHtml(source.name || 'another map')} \u00b7 ${escapeHtml(journeyWhenText(journey))}</span>
                             </div>
@@ -20213,19 +20352,50 @@ function renderRoutesPanel(openMap) {
     }).join('')
         : '<p class="text-sm text-gray-500 py-2">No journeys from other maps near this map.</p>';
 
+    const createPanels = (routesPanelExpanded || journeysPanelExpanded)
+        ? renderCreatePanels(openMap) : { recordHtml: '', planHtml: '' };
+    const designingBadge = plannedRouteDesign
+        ? '<span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-green-100 text-green-700">Designing</span>' : '';
+    const recordingBadge = isAnyRouteRecording()
+        ? '<span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-green-100 text-green-700">Recording</span>' : '';
+
     return `
         <div id="routes-panel-details" class="bg-white rounded-xl shadow-sm border border-gray-200 mb-3 overflow-hidden">
   <div class="px-4 py-3 ${routesPanelExpanded ? 'border-b border-gray-100' : ''} flex items-center justify-between cursor-pointer select-none"
        onclick="toggleMapPanel('routes')">
     <h3 class="text-xl font-semibold text-gray-700 flex items-center">
-      <i class="fas fa-route mr-2"></i> Routes and Journeys
+      <i class="fas fa-draw-polygon mr-2"></i> Routes
     </h3>
-    <i class="fas ${routesPanelExpanded ? 'fa-chevron-up' : 'fa-chevron-down'} text-gray-400"></i>
+    <div class="flex items-center gap-2 flex-shrink-0">
+      ${designingBadge}
+      <span class="text-xs font-semibold text-gray-500">${thisRoutes.length}</span>
+      <i class="fas ${routesPanelExpanded ? 'fa-chevron-up' : 'fa-chevron-down'} text-gray-400"></i>
+    </div>
   </div>
   ${routesPanelExpanded ? `
   <div class="px-4 py-3 space-y-1">
-    <div class="text-xs font-bold text-gray-500 uppercase tracking-wide pt-1">This Map (${routes.length})</div>
+    ${createPanels.planHtml}
+    <div class="text-xs font-bold text-gray-500 uppercase tracking-wide pt-1">This Map (${thisRoutes.length})</div>
     ${routesListHtml}
+  </div>` : ''}
+        </div>
+        <div id="journeys-panel-details" class="bg-white rounded-xl shadow-sm border border-gray-200 mb-3 overflow-hidden">
+  <div class="px-4 py-3 ${journeysPanelExpanded ? 'border-b border-gray-100' : ''} flex items-center justify-between cursor-pointer select-none"
+       onclick="toggleMapPanel('journeys')">
+    <h3 class="text-xl font-semibold text-gray-700 flex items-center">
+      <i class="fas fa-route mr-2"></i> Journeys
+    </h3>
+    <div class="flex items-center gap-2 flex-shrink-0">
+      ${recordingBadge}
+      <span class="text-xs font-semibold text-gray-500">${thisJourneys.length}</span>
+      <i class="fas ${journeysPanelExpanded ? 'fa-chevron-up' : 'fa-chevron-down'} text-gray-400"></i>
+    </div>
+  </div>
+  ${journeysPanelExpanded ? `
+  <div class="px-4 py-3 space-y-1">
+    ${createPanels.recordHtml}
+    <div class="text-xs font-bold text-gray-500 uppercase tracking-wide pt-1">This Map (${thisJourneys.length})</div>
+    ${journeysListHtml}
     <div class="text-xs font-bold text-gray-500 uppercase tracking-wide pt-3">Other Maps (${otherJourneys.length})</div>
     ${showJourneys ? '' : '<p class="text-xs text-gray-500">Show Journeys is off in Map Layers, so these lines are hidden.</p>'}
     ${otherListHtml}
@@ -20394,126 +20564,7 @@ if (!openMap) {
             </div>`;
             })()}
 
-${(() => {
-    const isOn = !!isAnyRouteRecording();
 
-    const activeRoute = (openMap && Array.isArray(openMap.tracks))
-        ? openMap.tracks.find(t => t && t.isRecording)
-        : null;
-
-    const isDesigning = !!plannedRouteDesign;
-    const journeyLive = !isOn && typeof journeyLiveDet !== 'undefined' && !!journeyLiveDet.pts;
-    const statusText = isOn ? 'Recording' : (journeyLive ? 'Journey recording' : 'Off');
-
-    const _borderCls  = mapRoutingExpanded ? 'border-b border-gray-100' : '';
-    const _chevronCls = mapRoutingExpanded ? 'fa-chevron-up' : 'fa-chevron-down';
-    const _statusCls  = (isOn || journeyLive) ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600';
-
-    // Compute defaults for the "ready to start" form
-    const _nextIndex  = (openMap && Array.isArray(openMap.tracks)) ? openMap.tracks.length + 1 : 1;
-    const _defName    = _nextIndex === 1 ? 'Journey 1' : `Journey ${_nextIndex}`;
-
-    // V2.011: colour swatches only; there are no route types to choose.
-    const _routeColours = Object.values(ROUTE_TYPE_COLOURS);
-    const _defColor = '';
-
-    const _startSwatchHtml = _routeColours.map(color => {
-        const sel = color === _defColor;
-        return '<button type="button"'
-            + ' data-color="' + color + '"'
-            + ' onclick="(function(b){'
-            +   'document.querySelectorAll(\'.inline-route-swatch\').forEach(function(x){x.style.borderColor=\'transparent\';x.style.transform=\'scale(1)\'});'
-            +   'b.style.borderColor=\'#15803d\';b.style.transform=\'scale(1.2)\';'
-            +   'document.getElementById(\'inline-route-colour\').value=b.getAttribute(\'data-color\');})(this)"'
-            + ' class="inline-route-swatch w-8 h-8 rounded-full border-2"'
-            + ' style="background:' + color + ';border-color:' + (sel ? '#15803d' : 'transparent') + ';transform:' + (sel ? 'scale(1.2)' : 'scale(1)') + (color === '#FFFF00' ? ';outline:1px solid #ccc' : '') + '"'
-            + ' title="Colour ' + color + '"></button>';
-    }).join('');
-
-    // Body shown when ROUTING IS OFF — name, type, colour, cancel/start
-    const _bodyOff = '<div class="p-4">'        + '<p class="text-sm text-gray-600 mb-3">Record a journey in this map. Automatic journey recording is paused while you record a journey yourself.</p>'
-        + (journeyLive ? '<div class="flex gap-2 mb-3"><button type="button" onclick="journeyFinishNowAndTell()" class="flex-1 min-w-0 h-12 rounded-xl font-bold text-white shadow bg-red-700 hover:bg-red-800"><i class="fas fa-flag-checkered mr-2"></i>Finish journey now</button>' + pocketLockBtnHtml('', true) + '</div>' : '')        + '<div class="mb-3">'        +   '<label class="block text-sm font-medium text-gray-700 mb-1">New Journey Name</label>'        +   '<input id="inline-route-name" type="text" value="' + _defName.replace(/"/g, '&quot;') + '" class="block w-full border border-gray-300 rounded-md shadow-sm p-2 text-sm" placeholder="e.g. Perimeter">'        + '</div>'       + '<div class="mb-4">'        +   '<label class="block text-sm font-medium text-gray-700 mb-2">New Journey Colour <span class="font-normal text-gray-500">(optional)</span></label>'        +   '<div class="flex gap-2 flex-wrap">' + _startSwatchHtml + '</div>'        +   '<input type="hidden" id="inline-route-colour" value="">'        + '</div>'        + '<div class="flex gap-3">'        +   '<button type="button" onclick="mapRoutingExpanded=false;fullRerenderCompass()" class="flex-1 py-2 rounded-lg bg-gray-200 text-gray-700 font-semibold text-sm hover:bg-gray-300">Cancel</button>'        +   '<button id="start-route-btn" type="button" onclick="handleStartRouteClick()" class="flex-1 py-3 rounded-xl font-bold text-white shadow bg-green-600 hover:bg-green-700">\uD83D\uDFE2 Record journey</button>'        + '</div>'
-        + '</div>';
-
-    // Body shown when ROUTING IS ON — status + stop
-    const _bodyOn = '<div class="p-4">'        + '<p class="text-sm text-gray-600 mb-3">Recording a journey in this map. Automatic journey recording is paused until you stop.</p>'        + '<p class="text-sm font-semibold text-green-700 mb-3 flex items-center gap-2">'        +   '<i class="fas fa-circle text-green-500"></i>'        +   (activeRoute ? ('<span class="text-gray-800">' + (activeRoute.name || 'Route') + '</span>') : 'Recording…')        + '</p>'        + '<div class="flex gap-2">'        +   '<button type="button" onclick="mapRoutingExpanded=false;fullRerenderCompass()" class="flex-1 min-w-0 h-12 rounded-xl bg-gray-200 text-gray-700 font-semibold text-sm hover:bg-gray-300">Cancel</button>'        +   '<button id="stop-route-btn" type="button" onclick="handleStopRouteClick()" class="flex-1 min-w-0 h-12 rounded-xl font-bold text-white shadow bg-red-600 hover:bg-red-700">🔴 Stop recording</button>'        + pocketLockBtnHtml('', true)        + '</div>'        + '</div>';
-
-    const _bodyDesign = plannedRouteDesign ? ('<div class="px-4 py-3">'
-        + '<p class="text-sm text-gray-700"><strong>Designing: ' + String(plannedRouteDesign.name || 'Planned route').replace(/</g, '&lt;') + '</strong>'
-        + ' · <span class="planned-route-readout">' + plannedRouteDesignSummary() + '</span></p>'
-        + '<p class="text-xs text-gray-500 mt-1">Tap the map to add points. Use the compact toolbar at the bottom of the screen to undo, remove, clear, cancel or save.</p></div>') : '';
-    const _bodyHtml = mapRoutingExpanded ? (isOn ? _bodyOn : _bodyOff) : '';
-
-    // V2.010: Plan a route is its own panel beside Record a journey, with
-    // its own name/colour fields (planned-route-*), in the same style.
-    const _planBorderCls  = mapPlanRouteExpanded ? 'border-b border-gray-100' : '';
-    const _planChevronCls = mapPlanRouteExpanded ? 'fa-chevron-up' : 'fa-chevron-down';
-    const _planStatusText = isDesigning ? 'Designing' : 'Off';
-    const _planStatusCls  = isDesigning ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600';
-    const _planDefName    = 'Planned route ' + _nextIndex;
-    const _planSwatchHtml = _routeColours.map(color => {
-        return '<button type="button"'
-            + ' data-color="' + color + '"'
-            + ' onclick="(function(b){'
-            +   'document.querySelectorAll(\'.planned-route-swatch\').forEach(function(x){x.style.borderColor=\'transparent\';x.style.transform=\'scale(1)\'});'
-            +   'b.style.borderColor=\'#15803d\';b.style.transform=\'scale(1.2)\';'
-            +   'document.getElementById(\'planned-route-colour\').value=b.getAttribute(\'data-color\');})(this)"'
-            + ' class="planned-route-swatch w-8 h-8 rounded-full border-2"'
-            + ' style="background:' + color + ';border-color:transparent;transform:scale(1)' + (color === '#FFFF00' ? ';outline:1px solid #ccc' : '') + '"'
-            + ' title="Colour ' + color + '"></button>';
-    }).join('');
-    const _planBodyOff = '<div class="p-4">'
-        + '<p class="text-sm text-gray-600 mb-3">Plan a route in this map by tapping points on the map below. Straight lines join them. A planned route is saved in this map; it is not a journey.</p>'
-        + (isOn ? '<p class="text-sm font-semibold text-amber-700 mb-3">Stop recording before designing a planned route.</p>' : '')
-        + '<div class="mb-3">'
-        +   '<label class="block text-sm font-medium text-gray-700 mb-1">Planned Route Name</label>'
-        +   '<input id="planned-route-name" type="text" value="' + _planDefName.replace(/"/g, '&quot;') + '" class="block w-full border border-gray-300 rounded-md shadow-sm p-2 text-sm" placeholder="e.g. Coast walk">'
-        + '</div>'
-        + '<div class="mb-4">'
-        +   '<label class="block text-sm font-medium text-gray-700 mb-2">Planned Route Colour <span class="font-normal text-gray-500">(optional)</span></label>'
-        +   '<div class="flex gap-2 flex-wrap">' + _planSwatchHtml + '</div>'
-        +   '<input type="hidden" id="planned-route-colour" value="">'
-        + '</div>'
-        + '<div class="flex gap-3">'
-        +   '<button type="button" onclick="mapPlanRouteExpanded=false;fullRerenderCompass()" class="flex-1 py-2 rounded-lg bg-gray-200 text-gray-700 font-semibold text-sm hover:bg-gray-300">Cancel</button>'
-        +   '<button type="button" onclick="startPlannedRouteDesign()" class="flex-1 py-3 rounded-xl font-bold text-green-800 border-2 border-green-600 bg-green-50 hover:bg-green-100"><i class="fas fa-draw-polygon mr-2"></i>Design planned route</button>'
-        + '</div>'
-        + '</div>';
-    const _planBodyHtml = mapPlanRouteExpanded ? (isDesigning ? _bodyDesign : _planBodyOff) : '';
-
-    return `
-    <div id="record-route-panel" class="bg-white rounded-xl shadow-sm border border-gray-200 mb-3 overflow-hidden">
-        <div class="px-4 py-3 ${_borderCls} flex items-center justify-between cursor-pointer select-none"
-             onclick="toggleMapRouting()">
-            <h3 class="text-xl font-semibold text-gray-700 flex items-center">
-                <i class="fas fa-route mr-2"></i> Record a journey
-            </h3>
-            <div class="flex items-center gap-2 flex-shrink-0">
-                <span class="text-xs font-semibold px-2 py-0.5 rounded-full ${_statusCls}">
-                    ${statusText}
-                </span>
-                <i class="fas ${_chevronCls} text-gray-400"></i>
-            </div>
-        </div>
-        ${_bodyHtml}
-    </div>
-    <div id="plan-route-panel" class="bg-white rounded-xl shadow-sm border border-gray-200 mb-3 overflow-hidden">
-        <div class="px-4 py-3 ${_planBorderCls} flex items-center justify-between cursor-pointer select-none"
-             onclick="toggleMapPlanRoute()">
-            <h3 class="text-xl font-semibold text-gray-700 flex items-center">
-                <i class="fas fa-draw-polygon mr-2"></i> Plan a route
-            </h3>
-            <div class="flex items-center gap-2 flex-shrink-0">
-                <span class="text-xs font-semibold px-2 py-0.5 rounded-full ${_planStatusCls}">
-                    ${_planStatusText}
-                </span>
-                <i class="fas ${_planChevronCls} text-gray-400"></i>
-            </div>
-        </div>
-        ${_planBodyHtml}
-    </div>
-    `;
-})()}
 
             <!-- Map -->
             <div class="bg-white rounded-xl shadow-sm border border-gray-200 mb-3 overflow-hidden">
@@ -20644,7 +20695,7 @@ ${(() => {
 </div>
 
 
-            <!-- Routes list stays where it is -->
+            <!-- Routes and Journeys panels (V2.012: separate, creation control in each) -->
             ${renderRoutesPanel(openMap)}
 
             ${buildElevationGraphHtml(openMap)}
