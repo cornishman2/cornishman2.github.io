@@ -377,6 +377,37 @@ return maplibregl$1;
   html.hc .fs-ctl-on { background: #000 !important; color: #fff !important; }
   html.hc .copy-chip { background: #fff !important; border: 2px solid #000 !important; color: #000 !important; }
 
+  /* Planned-route design toolbar (V1.972): one compact row, fixed above the
+     bottom navigation in normal view and in the same place in full screen,
+     so the map itself stays visible and tappable. */
+  #planned-route-toolbar { position: fixed; left: 6px; right: 6px; max-width: 640px; margin-inline: auto; z-index: 44;
+      display: flex; align-items: stretch; gap: 4px; padding: 5px;
+      background: rgba(255,255,255,0.97); border: 2px solid #15803d; border-radius: 14px;
+      box-shadow: 0 3px 14px rgba(0,0,0,0.28); }
+  body.trekta-fs #planned-route-toolbar { z-index: 48; }
+  #planned-route-toolbar .prt-status { flex: 0 0 54px; min-height: 46px; padding: 2px 1px;
+      border-radius: 9px; background: #f0fdf4; color: #14532d; line-height: 1.05; }
+  #planned-route-toolbar .prt-status strong { display: block; font-size: 12px; white-space: nowrap; }
+  #planned-route-toolbar .prt-status span { display: block; font-size: 11px; font-weight: 700; white-space: nowrap; }
+  #planned-route-toolbar .prt-tools { flex: 1 1 auto; min-width: 0; display: flex; gap: 4px;
+      overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  #planned-route-toolbar .prt-tools::-webkit-scrollbar { display: none; }
+  #planned-route-toolbar .prt-tool { flex: 1 0 40px; min-height: 46px; padding: 3px 1px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+      border: 1px solid #d1d5db; border-radius: 9px; background: #fff; color: #1f2937;
+      font-size: 10px; font-weight: 800; line-height: 1; white-space: nowrap; }
+  #planned-route-toolbar .prt-tool i { font-size: 15px; }
+  #planned-route-toolbar .prt-save { flex: 0 0 52px; min-height: 46px; padding: 3px 2px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+      border-radius: 9px; background: #16a34a; color: #fff;
+      font-size: 11px; font-weight: 900; line-height: 1; }
+  #planned-route-toolbar .prt-save:disabled { opacity: 0.4; }
+  #planned-route-toolbar.prt-collapsed { right: auto; }
+  html.hc #planned-route-toolbar { background: #fff; border-color: #000; box-shadow: none; }
+  html.hc #planned-route-toolbar .prt-status { background: #fff; color: #000; border: 2px solid #000; }
+  html.hc #planned-route-toolbar .prt-tool { border: 2px solid #000; }
+  html.hc #planned-route-toolbar .prt-save { background: #000; color: #fff; border: 2px solid #000; }
+
   /* The Sunlight button itself */
   #hc-toggle-btn { white-space: nowrap; }
   html.hc #hc-toggle-btn { background: #000 !important; color: #fff !important; border-color: #000 !important; }
@@ -409,7 +440,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.971
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.972
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1570,7 +1601,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '1.971';         // change whenever you publish (also the header)
+const APP_VERSION = '1.972';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-21';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -2708,6 +2739,7 @@ function enterMapFullscreen() {
     fsArmBack();   // Back leaves full screen
     document.body.classList.add('trekta-fs');
     renderFsControls();
+    try { syncPlannedRouteDesignToolbar(); } catch (e) {}
     if (!document.getElementById('place-map-container')) { try { fullRerenderCompass(); } catch (e) { render(); } }
     setTimeout(() => { try { if (_mlMap) _mlMap.resize(); } catch (e) {} }, 60);
     setTimeout(() => { try { if (_mlMap) _mlMap.resize(); } catch (e) {} }, 400);
@@ -2719,6 +2751,7 @@ function exitMapFullscreen(scroll = true) {
     setMapAttribVisible(false);
     document.body.classList.remove('trekta-fs');
     const c = document.getElementById('fs-controls'); if (c) c.remove();
+    try { syncPlannedRouteDesignToolbar(); } catch (e) {}
     try {
         if (fsUsingBrowserFullscreen && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
     } catch (e) {}
@@ -2757,6 +2790,7 @@ function renderFsControls() {
     let el = document.getElementById('fs-controls');
     if (!el) { el = document.createElement('div'); el.id = 'fs-controls'; document.body.appendChild(el); }
     const rec = (typeof isAnyRouteRecording === 'function') && isAnyRouteRecording();
+    const designing = (typeof plannedRouteDesign !== 'undefined') && !!plannedRouteDesign;
     const btn = (onclick, inner, title, extra = '') => `<button type="button" onclick="${onclick}" title="${title}" ${extra}
         class="fs-ctl w-12 h-12 rounded-xl font-bold text-lg flex items-center justify-center">${inner}</button>`;
     el.innerHTML = `
@@ -2771,11 +2805,12 @@ function renderFsControls() {
             ${mapLockBtnHtml('', true)}
         </div>
         ${qlPanelOpen === 'fs-' ? `<div class="ql-sheet-wrap" style="z-index:60;">${qlPanelHtml('fs-')}</div>` : ''}
-        <div style="position:fixed;left:8px;right:8px;bottom:calc(66px + env(safe-area-inset-bottom));z-index:47;${qlPanelOpen === 'fs-' ? 'display:none;' : ''}" class="flex gap-2">
+        <div style="position:fixed;left:8px;right:8px;bottom:calc(66px + env(safe-area-inset-bottom));z-index:47;${(qlPanelOpen === 'fs-' || designing) ? 'display:none;' : ''}" class="flex gap-2">
             <button type="button" onclick="openQlPanel('fs-')" class="fs-ctl flex-1 h-12 rounded-xl font-extrabold text-sm"><i class="fas fa-map-pin mr-1"></i> QUICK LOG A PLACE HERE</button>
             ${rec ? `<button type="button" onclick="handleStopRouteClick();setTimeout(renderFsControls,300)" class="fs-ctl h-12 px-4 rounded-xl font-extrabold text-sm" style="color:#b91c1c;"><i class="fas fa-stop mr-1"></i> STOP RECORDING</button>
                      <button type="button" onclick="pocketLock(true, true)" title="Pocket lock" class="pocket-btn h-12 px-3 rounded-xl font-extrabold text-sm text-white" style="background:#111827;">${POCKET_ICO}</button>` : ''}
         </div>`;
+    try { syncPlannedRouteDesignToolbar(); } catch (e) {}
 }
 
 
@@ -5558,7 +5593,7 @@ function renderHelpPage() {
         <hr class="border-t border-gray-100 my-3">
         <p class="text-sm font-bold text-gray-700 mb-1">Recording a route</p>
         <div class="text-sm text-gray-700 space-y-1 mb-3">
-          <div>To plan a route before you go, expand <strong>Record a route</strong>, tap <strong>Design planned route</strong>, then tap points on the map. Straight lines join them; drag a point to move it, or drag a middle <strong>+</strong> handle to bend a line. Save puts the planned route in that map. It is not a journey.</div>
+          <div>To plan a route before you go, expand <strong>Record a route</strong>, tap <strong>Design planned route</strong>, then tap points on the map. Straight lines join them; drag a point to move it, or drag a middle <strong>+</strong> handle to bend a line. The compact toolbar at the bottom of the screen works on the normal map and in full screen; tap its points-and-distance button to hide or show the tools. Save puts the planned route in that map. It is not a journey.</div>
           <div>Expand <strong>Record a route</strong> and tap <strong>Record route</strong>. Set a name and type, and optionally pick a colour — if you don't, the route is drawn in its type's colour (Settings → Route Types). To change a route's colour later, tap its <i class="fas fa-pen"></i> in the route list.</div>
           <div>While recording, use <strong>Change Route Type</strong> to switch type mid-walk — the current route saves and a new one starts instantly.</div>
           <div>Tap <strong>Stop recording</strong> to finish.</div>
@@ -10670,6 +10705,7 @@ switch (currentPage) {
                 renderPlacePlot(allPlaces, userCoord);
                 attachPageEventListeners();
                 updateActiveNavButtons();
+                try { syncPlannedRouteDesignToolbar(); } catch (e) {}
                 return; // skip full re-render entirely
             }
         }
@@ -10725,6 +10761,7 @@ switch (currentPage) {
             // Update Home storage figures after DOM is in place
             if (currentPage === 'Home' || currentPage === 'Settings') { setTimeout(() => { updateHomeStorageStats(); }, 0); }
             updateActiveNavButtons();
+            try { syncPlannedRouteDesignToolbar(); } catch (e) {}
 
        
 }
@@ -14366,6 +14403,7 @@ function fullRerenderCompass() {
             setTimeout(() => { if (_mlMap) { _mlMap.resize(); syncMapLibreLayerVisibility(); } }, 50);
         }
     }
+    try { syncPlannedRouteDesignToolbar(); } catch (e) {}
 }
 
 function toggleMapCanvas() {
@@ -18958,10 +18996,13 @@ function toggleRouteVisibility(routeId, isVisible) {
 // Straight lines between tapped points. A planned route is saved in the open
 // map as an ordinary route with planned:true and recordedTimes:false, so it
 // can never be promoted to a journey: it has not been travelled.
-let plannedRouteDesign = null;   // { mapId, routeId, name, type, color, colorChosen, points:[{lat,lon}], selected, undo:[], wasLocked }
+// V1.972: controls live in one compact fixed toolbar (normal + full screen),
+// not in a panel over the map.
+let plannedRouteDesign = null;   // { mapId, routeId, name, type, color, colorChosen, points:[{lat,lon}], selected, undo:[], wasLocked, toolbarCollapsed }
 let _plannedDesignMarkers = [];
 let _plannedDesignSuppressClickUntil = 0;
 let _plannedDesignDragging = false;
+window.addEventListener('resize', () => { try { syncPlannedRouteDesignToolbar(); } catch (e) {} });
 
 function plannedRouteDistanceMeters(points) {
     let total = 0;
@@ -19006,12 +19047,14 @@ function startPlannedRouteDesign(routeId) {
         points: route ? (route.points || []).filter(p => p && isFinite(p.lat) && isFinite(p.lon)).map(p => ({ lat: Number(p.lat), lon: Number(p.lon) })) : [],
         selected: -1,
         undo: [],
-        wasLocked: !!mapLocked
+        wasLocked: !!mapLocked,
+        toolbarCollapsed: false
     };
-    mapRoutingExpanded = true;
+    mapRoutingExpanded = false;   // V1.972: keep the page panel shut; controls are in the compact toolbar
     mapCanvasExpanded = true;
     if (mapLocked) setMapLocked(false, true);   // you need to pan/zoom while designing
     refreshCompassPanels();
+    syncPlannedRouteDesignToolbar();
     setTimeout(() => {
         try { attachPlannedRouteDesignHandlers(_mlMap); syncPlannedRouteDesignOverlay(); } catch (e) {}
         const box = document.getElementById('place-map-container');
@@ -19022,6 +19065,7 @@ function startPlannedRouteDesign(routeId) {
 function endPlannedRouteDesign() {
     const wasLocked = plannedRouteDesign && plannedRouteDesign.wasLocked;
     plannedRouteDesign = null;
+    syncPlannedRouteDesignToolbar();
     _plannedDesignMarkers.forEach(m => { try { m.remove(); } catch (e) {} });
     _plannedDesignMarkers = [];
     try { syncPlannedRouteDesignOverlay(); } catch (e) {}
@@ -19071,6 +19115,7 @@ function savePlannedRouteDesign() {
 }
 function plannedRouteDesignChanged() {
     try { syncPlannedRouteDesignOverlay(); } catch (e) {}
+    syncPlannedRouteDesignToolbar();
     updatePlannedRouteDesignReadout();
 }
 function addPlannedRoutePoint(lat, lon) {
@@ -19117,32 +19162,76 @@ function plannedRouteDesignSummary() {
 function updatePlannedRouteDesignReadout() {
     const text = plannedRouteDesignSummary();
     document.querySelectorAll('.planned-route-readout').forEach(el => { el.textContent = text; });
-    const saveBtn = document.getElementById('planned-route-save-btn');
-    if (saveBtn) saveBtn.disabled = !plannedRouteDesign || plannedRouteDesign.points.length < 2;
-    const overlaySave = document.getElementById('planned-route-overlay-save');
-    if (overlaySave) overlaySave.disabled = !plannedRouteDesign || plannedRouteDesign.points.length < 2;
+    if (plannedRouteDesign) {
+        const n = plannedRouteDesign.points.length;
+        document.querySelectorAll('.planned-route-points').forEach(el => { el.textContent = n + (n === 1 ? ' point' : ' points'); });
+        document.querySelectorAll('.planned-route-distance').forEach(el => { el.textContent = plannedRouteDistanceText(plannedRouteDesign.points); });
+    }
+    document.querySelectorAll('.planned-route-save-btn').forEach(btn => {
+        btn.disabled = !plannedRouteDesign || plannedRouteDesign.points.length < 2;
+    });
 }
 function plannedRouteDesignControlsHtml(compact) {
     if (!plannedRouteDesign) return '';
-    const btn = compact
-        ? 'px-2 py-2 rounded-lg text-xs font-bold border border-gray-300 bg-white text-gray-800'
-        : 'px-2 py-2 rounded-lg text-sm font-bold border border-gray-300 bg-white text-gray-800';
+    if (compact) {
+        const tool = (onclick, icon, label, title) =>
+            '<button type="button" onclick="' + onclick + '" class="prt-tool" title="' + title + '" aria-label="' + title + '">'
+            + '<i class="fas ' + icon + '" aria-hidden="true"></i><span>' + label + '</span></button>';
+        return tool('undoPlannedRouteDesign()', 'fa-undo', 'Undo', 'Undo last change')
+            + tool('removeLastPlannedRoutePoint()', 'fa-backspace', 'Last', 'Remove last point')
+            + tool('removeSelectedPlannedRoutePoint()', 'fa-map-pin', 'Point', 'Remove selected point')
+            + tool('clearPlannedRouteDesign()', 'fa-trash-alt', 'Clear', 'Clear all points')
+            + tool('cancelPlannedRouteDesign()', 'fa-times', 'Cancel', 'Cancel designing');
+    }
+    const btn = 'px-2 py-2 rounded-lg text-sm font-bold border border-gray-300 bg-white text-gray-800';
     return '<div class="flex flex-wrap gap-2">'
         + '<button type="button" onclick="undoPlannedRouteDesign()" class="' + btn + '"><i class="fas fa-undo mr-1"></i>Undo</button>'
         + '<button type="button" onclick="removeLastPlannedRoutePoint()" class="' + btn + '">Remove last</button>'
         + '<button type="button" onclick="removeSelectedPlannedRoutePoint()" class="' + btn + '">Remove point</button>'
         + '<button type="button" onclick="clearPlannedRouteDesign()" class="' + btn + '">Clear</button>'
         + '<button type="button" onclick="cancelPlannedRouteDesign()" class="' + btn + '">Cancel</button>'
-        + '<button type="button" id="' + (compact ? 'planned-route-overlay-save' : 'planned-route-save-btn') + '" onclick="savePlannedRouteDesign()" class="'
-        + (compact ? 'px-3 py-2 rounded-lg text-xs font-extrabold text-white bg-green-600 disabled:opacity-40' : 'px-3 py-2 rounded-lg text-sm font-extrabold text-white bg-green-600 disabled:opacity-40')
-        + '">Save planned route</button></div>';
+        + '<button type="button" onclick="savePlannedRouteDesign()" class="planned-route-save-btn px-3 py-2 rounded-lg text-sm font-extrabold text-white bg-green-600 disabled:opacity-40">Save planned route</button></div>';
+}
+function togglePlannedRouteDesignToolbar() {
+    if (!plannedRouteDesign) return;
+    plannedRouteDesign.toolbarCollapsed = !plannedRouteDesign.toolbarCollapsed;
+    syncPlannedRouteDesignToolbar();
+}
+/** V1.972: the design controls are one compact fixed toolbar, outside the map
+ *  element, so they work the same on the normal map and in full screen and
+ *  cover only a single row at the bottom of the screen. */
+function syncPlannedRouteDesignToolbar() {
+    let el = document.getElementById('planned-route-toolbar');
+    const show = !!plannedRouteDesign
+        && (typeof currentPage === 'undefined' || currentPage === 'Compass')
+        && !(typeof qlPanelOpen !== 'undefined' && qlPanelOpen);
+    if (!show) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'planned-route-toolbar'; document.body.appendChild(el); }
+    const collapsed = !!plannedRouteDesign.toolbarCollapsed;
+    el.className = collapsed ? 'prt-collapsed' : '';
+    el.setAttribute('role', 'toolbar');
+    el.setAttribute('aria-label', 'Planned route design controls');
+    if (typeof isMapFullscreen !== 'undefined' && isMapFullscreen) {
+        el.style.bottom = 'calc(66px + env(safe-area-inset-bottom))';
+    } else {
+        const nav = document.querySelector('nav.fixed.bottom-0');
+        const navH = nav ? nav.offsetHeight : 0;
+        el.style.bottom = (navH ? navH + 6 : 6) + 'px';
+    }
+    const n = plannedRouteDesign.points.length;
+    el.innerHTML =
+        '<button type="button" class="prt-status" onclick="togglePlannedRouteDesignToolbar()" '
+        + 'title="' + (collapsed ? 'Show route controls' : 'Hide route controls') + '" '
+        + 'aria-label="' + (collapsed ? 'Show route controls' : 'Hide route controls') + '" aria-expanded="' + (!collapsed) + '">'
+        + '<strong class="planned-route-points">' + n + (n === 1 ? ' point' : ' points') + '</strong>'
+        + '<span class="planned-route-distance">' + plannedRouteDistanceText(plannedRouteDesign.points) + '</span></button>'
+        + (collapsed ? '' : '<div class="prt-tools">' + plannedRouteDesignControlsHtml(true) + '</div>')
+        + '<button type="button" onclick="savePlannedRouteDesign()" class="prt-save planned-route-save-btn" '
+        + 'title="Save planned route" aria-label="Save planned route"' + (n < 2 ? ' disabled' : '') + '>'
+        + '<i class="fas fa-save" aria-hidden="true"></i><span>Save</span></button>';
 }
 function plannedRouteDesignOverlayHtml() {
-    if (!plannedRouteDesign) return '';
-    return '<div id="planned-route-overlay" style="position:absolute;left:8px;right:64px;bottom:8px;z-index:4;background:rgba(255,255,255,.96);border:2px solid #15803d;border-radius:14px;padding:8px;box-shadow:0 2px 10px rgba(0,0,0,.25)">'
-        + '<div class="text-xs font-bold text-gray-800 mb-1">Designing planned route · <span class="planned-route-readout">' + plannedRouteDesignSummary() + '</span></div>'
-        + '<div class="text-[11px] text-gray-600 mb-2">Tap map to add a point. Drag points, or drag a middle handle to bend a line.</div>'
-        + plannedRouteDesignControlsHtml(true) + '</div>';
+    return '';   // V1.972: no panel over the map; see syncPlannedRouteDesignToolbar()
 }
 function attachPlannedRouteDesignHandlers(map) {
     if (!map || map.__trektaPlannedDesignHooked) return;
@@ -19727,12 +19816,10 @@ ${(() => {
     const _bodyOn = '<div class="p-4">'        + '<p class="text-sm text-gray-600 mb-3">Recording a route in this map. Automatic journey recording is paused until you stop.</p>'        + '<p class="text-sm font-semibold text-green-700 mb-3 flex items-center gap-2">'        +   '<i class="fas fa-circle text-green-500"></i>'        +   (activeRoute ? ('<span class="text-gray-800">' + (activeRoute.name || 'Route') + '</span>') : 'Recording…')        + '</p>'        + '<div class="mb-4">'        +   '<label class="block text-sm font-medium text-gray-700 mb-1">Change Route Type</label>'        +   '<select id="switch-route-type" class="block w-full border border-gray-300 rounded-md shadow-sm p-2 text-sm" onchange="switchRouteType(this.value);this.value=\'\'">'        +   '<option value="">— change route type —</option>'        + getFilteredRouteTypes(openMap ? openMap.mapType : 'General').map(function(t){ return '<option value="' + t + '">' + t + '</option>'; }).join('')        +   '</select>'        + '</div>'        + '<div class="flex gap-3">'        +   '<button type="button" onclick="mapRoutingExpanded=false;fullRerenderCompass()" class="flex-1 py-2 rounded-lg bg-gray-200 text-gray-700 font-semibold text-sm hover:bg-gray-300">Cancel</button>'        +   '<button id="stop-route-btn" type="button" onclick="handleStopRouteClick()" class="flex-1 py-3 rounded-xl font-bold text-white shadow bg-red-600 hover:bg-red-700">🔴 Stop recording</button>'        + '</div>'
         + '<button type="button" onclick="pocketLock(true, true)" title="Lock the screen (hold the padlock 3 seconds to unlock)" class="pocket-btn w-full mt-3 py-3 rounded-xl font-bold text-white shadow bg-gray-900 hover:bg-black">' + POCKET_ICO + '&nbsp; Pocket lock</button>'        + '</div>';
 
-    const _bodyDesign = plannedRouteDesign ? ('<div class="p-4">'
-        + '<p class="text-sm text-gray-700 mb-2"><strong>Designing: ' + String(plannedRouteDesign.name || 'Planned route').replace(/</g, '&lt;') + '</strong></p>'
-        + '<p class="text-sm text-gray-600 mb-2">Tap the map to add points. Straight lines join them. Drag a numbered point to move it. Drag a small <strong>+</strong> handle in the middle of a line to break that line into two pieces and bend it.</p>'
-        + '<p class="text-base font-bold text-green-800 mb-3 planned-route-readout">' + plannedRouteDesignSummary() + '</p>'
-        + plannedRouteDesignControlsHtml(false)
-        + '<p class="text-xs text-gray-500 mt-2">Saving puts this planned route in this map. It has not been travelled, so it is not a journey.</p></div>') : '';
+    const _bodyDesign = plannedRouteDesign ? ('<div class="px-4 py-3">'
+        + '<p class="text-sm text-gray-700"><strong>Designing: ' + String(plannedRouteDesign.name || 'Planned route').replace(/</g, '&lt;') + '</strong>'
+        + ' · <span class="planned-route-readout">' + plannedRouteDesignSummary() + '</span></p>'
+        + '<p class="text-xs text-gray-500 mt-1">Tap the map to add points. Use the compact toolbar at the bottom of the screen to undo, remove, clear, cancel or save.</p></div>') : '';
     const _bodyHtml = mapRoutingExpanded ? (isOn ? _bodyOn : (isDesigning ? _bodyDesign : _bodyOff)) : '';
 
     return `
