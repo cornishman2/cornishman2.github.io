@@ -465,7 +465,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.987
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.988
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1626,7 +1626,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '1.987';         // change whenever you publish (also the header)
+const APP_VERSION = '1.988';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-21';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -3148,7 +3148,7 @@ function offlineSheetHtml() {
 const JOURNEY_STORE = location.origin + '/__trekta/journeys.json';
 const JOURNEY_LIVE = location.origin + '/__trekta/journey-live.json';
 let journeys = [];                  // {id,name,start,end,km,mode,src,pts:[[t,lat,lon],...],straight,from,to,added,kept,folder,trip,part,parts}  folder = same folders as maps ('' = loose)
-let journeysLoaded = false, journeysPanelOpen = false;
+let journeysLoaded = false;
 let showJourneys = (function () { try { return localStorage.getItem('trekta_show_journeys') !== '0'; } catch (e) { return true; } })();
 function journeysAutoOn() { try { return localStorage.getItem('trekta_journeys_auto') !== '0'; } catch (e) { return true; } }
 function journeysSetAuto(on) { try { localStorage.setItem('trekta_journeys_auto', on ? '1' : '0'); } catch (e) {} if (!on) journeyLiveDet.reset(); render(); }
@@ -3375,7 +3375,7 @@ function journeyFinishNow() {
     const already = !saved && journeys.some(j => Math.abs(j.start - start) < 90000);
     return { saved, already };
 }
-/** Finish journey now from an unlocked screen (Journeys card, Record a route panel),
+/** Finish journey now from an unlocked screen (Settings, Record a route panel),
  *  or just after the pocket-lock hold has unlocked the screen. */
 function journeyFinishNowAndTell() {
     const r = journeyFinishNow();
@@ -3566,7 +3566,7 @@ function refreshJourneyLayers() {
     try { _mlMap && _mlMap.getSource('trekta-journeys') && _mlMap.getSource('trekta-journeys').setData(data); } catch (e) {}
 }
 
-// --- the Journeys card on My Maps ---
+// --- journey maps ---
 function journeyBbox(j) { let w = 180, s = 90, e = -180, n = -90; j.pts.forEach(p => { w = Math.min(w, p[2]); e = Math.max(e, p[2]); s = Math.min(s, p[1]); n = Math.max(n, p[1]); }); return [w, s, e, n]; }
 // --- V1.967/V1.985: every finished journey belongs to its own journey map,
 // linked by id (nothing copied). My Maps shows that map; there are no loose journeys. ---
@@ -3905,33 +3905,29 @@ function journeysClearOlder(days) {
     showMessage(`${before - journeys.length} journey${before - journeys.length === 1 ? '' : 's'} removed.`, 'info'); render();
 }
 
-/** Settings/status only. Journeys themselves are routes in their journey maps. */
-function journeysCardHtml() {
-    const open = maps.find(s => s.status === 'Open');
+/** V1.988: journey settings/status live in More -> Settings, as Detekta
+ * keeps tracking settings there. My Maps shows only maps; journeys themselves
+ * are routes in their journey maps. */
+function journeySettingsHtml() {
     const keep = journeyKeepSettings();
     const keepOpts = [[7, '1 week'], [30, '1 month'], [90, '3 months'], [365, '1 year'], [0, 'For ever']];
     const live = journeyLiveDet.pts ? journeyLiveStats() : null;
     return `
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 mb-6 overflow-hidden" style="border-left:4px solid ${JOURNEY_COLOUR};">
-        <div class="px-4 py-3 ${journeysPanelOpen ? 'border-b border-gray-100' : ''} flex items-center justify-between cursor-pointer select-none" onclick="journeysPanelOpen=!journeysPanelOpen;render()">
-            <h3 class="text-xl font-semibold text-gray-700 flex items-center"><i class="fas fa-route mr-2" style="color:${JOURNEY_COLOUR}"></i> Journeys
-                <span class="ml-2 text-sm font-normal text-gray-500">${journeys.length ? journeys.length : ''}</span></h3>
-            <i class="fas ${journeysPanelOpen ? 'fa-chevron-up' : 'fa-chevron-down'} text-gray-400"></i>
-        </div>
-        ${journeysPanelOpen ? `<div class="p-4 space-y-3">
-            <p class="text-sm text-gray-600">Walks, runs, bike rides, car and train trips and flights, recorded by themselves while Trekta is open with your location on. Every journey belongs to its own journey map below, in its folder if it has one, and is simply a route in that map: open the map and look in Routes on the Map screen. My Maps shows only maps. This card is for journey settings and clearing old journeys.</p>
-            ${live ? `<div class="text-sm font-semibold" style="color:${journeyStyle(live.type)[0]}"><i class="fas fa-circle text-xs mr-1"></i> Recording a journey now: ${escapeHtml(live.type)}, ${(live.metres / 1000).toFixed(1)} km</div>
-            <button type="button" onclick="journeyFinishNowAndTell()" class="w-full py-3 rounded-xl font-bold text-white shadow bg-red-700 hover:bg-red-800"><i class="fas fa-flag-checkered mr-2"></i>Finish journey now</button>` : ''}
-            <details class="rounded-lg border border-gray-200 bg-gray-50">
-                <summary class="px-3 py-2 text-sm font-semibold text-gray-800 cursor-pointer"><i class="fas fa-cog mr-1 text-gray-500"></i> Journey settings</summary>
-                <div class="px-3 pb-3 space-y-2 text-sm text-gray-800">
-                    <label class="flex items-start gap-2"><input type="checkbox" class="mt-1 h-4 w-4" ${journeysAutoOn() ? 'checked' : ''} onchange="journeysSetAuto(this.checked)">
-                        <span>Record journeys automatically</span></label>
-                    <label class="flex items-start gap-2"><input type="checkbox" class="journeys-show-cb mt-1 h-4 w-4" ${showJourneys ? 'checked' : ''} onchange="journeysSetShow(this.checked)">
-                        <span>Show journeys on the maps</span></label>
-                    <label class="flex items-start gap-2"><input type="checkbox" class="mt-1 h-4 w-4" ${journeyLockOn() ? 'checked' : ''} onchange="journeySetLock('trekta_journey_lock', this.checked)">
-                        <span>Pocket lock during journeys, after 30 seconds without a touch and a 10-second countdown you can cancel. It keeps the screen awake so the journey isn't interrupted.</span></label>
-                    <label class="flex items-start gap-2 ml-6"><input type="checkbox" class="mt-1 h-4 w-4" ${journeyLockSlowOn() ? 'checked' : ''} ${journeyLockOn() ? '' : 'disabled'} onchange="journeySetLock('trekta_journey_lock_slow', this.checked)">
+            <!-- Journeys -->
+            <div class="bg-white p-4 rounded-xl shadow-lg mb-6 border-l-4" style="border-left-color:${JOURNEY_COLOUR};">
+              <h3 class="text-lg font-semibold text-gray-700 mb-2"><i class="fas fa-route mr-1" style="color:${JOURNEY_COLOUR}"></i> Journeys</h3>
+              <p class="text-sm text-gray-600 mb-3">Walks, runs, bike rides, car and train trips and flights, recorded by themselves while Trekta is open with your location on. Every journey belongs to its own journey map, in its folder if it has one, and is simply a route in that map: open the map and look in Routes on the Map screen.</p>
+              ${live ? `<div class="text-sm font-semibold mb-3" style="color:${journeyStyle(live.type)[0]}"><i class="fas fa-circle text-xs mr-1"></i> Recording a journey now: ${escapeHtml(live.type)}, ${(live.metres / 1000).toFixed(1)} km</div>
+              <button type="button" onclick="journeyFinishNowAndTell()" class="w-full py-3 rounded-xl font-bold text-white shadow bg-red-700 hover:bg-red-800 mb-4"><i class="fas fa-flag-checkered mr-2"></i>Finish journey now</button>` : ''}
+              <div class="space-y-2 text-sm text-gray-800">
+                    <label class="flex items-start gap-3 cursor-pointer"><input type="checkbox" class="mt-1 h-5 w-5" ${journeysAutoOn() ? 'checked' : ''} onchange="journeysSetAuto(this.checked)">
+                        <span><span class="font-semibold text-gray-800">Record journeys automatically</span></span></label>
+                    <label class="flex items-start gap-3 cursor-pointer"><input type="checkbox" class="journeys-show-cb mt-1 h-5 w-5" ${showJourneys ? 'checked' : ''} onchange="journeysSetShow(this.checked)">
+                        <span><span class="font-semibold text-gray-800">Show journeys on the maps</span></span></label>
+                    <label class="flex items-start gap-3 cursor-pointer"><input type="checkbox" class="mt-1 h-5 w-5" ${journeyLockOn() ? 'checked' : ''} onchange="journeySetLock('trekta_journey_lock', this.checked)">
+                        <span><span class="font-semibold text-gray-800">Pocket lock during journeys</span>
+                        <span class="block text-sm text-gray-600">After 30 seconds without a touch and a 10-second countdown you can cancel. It keeps the screen awake so the journey isn't interrupted.</span></span></label>
+                    <label class="flex items-start gap-3 cursor-pointer ml-8"><input type="checkbox" class="mt-1 h-5 w-5" ${journeyLockSlowOn() ? 'checked' : ''} ${journeyLockOn() ? '' : 'disabled'} onchange="journeySetLock('trekta_journey_lock_slow', this.checked)">
                         <span>…on walks, runs and bike rides too (uses more battery on long days out)</span></label>
                     <div class="pt-2 font-semibold text-gray-700">Keep journeys for</div>
                     ${JOURNEY_KEEP_GROUPS.map(([k, lbl]) => `<div class="flex items-center gap-2">
@@ -3939,15 +3935,13 @@ function journeysCardHtml() {
                         <select class="border border-gray-300 rounded-md px-2 py-1 text-sm bg-white" onchange="journeySetKeep('${k}', this.value)">
                             ${keepOpts.map(([d, t]) => `<option value="${d}" ${keep[k] === d ? 'selected' : ''}>${t}</option>`).join('')}</select></div>`).join('')}
                     <p class="text-xs text-gray-600">Counted from when the journey was recorded or imported. A journey you edit, or move into a folder, is kept for ever; so is one with a photo place on it.</p>
-                </div>
-            </details>
-            ${journeys.length ? `<div class="flex items-center gap-2 text-sm pt-2 border-t border-gray-100">
+              </div>
+              ${journeys.length ? `<div class="flex items-center gap-2 text-sm pt-3 mt-3 border-t border-gray-100">
                 <span class="text-gray-700">Clear journeys older than</span>
                 <select id="journeys-clear-sel" class="border border-gray-300 rounded-md px-2 py-1 text-sm"><option value="30">1 month</option><option value="90">3 months</option><option value="365" selected>1 year</option></select>
                 <button type="button" onclick="journeysClearOlder(document.getElementById('journeys-clear-sel').value)" class="px-2 py-1 rounded-md border border-red-600 text-red-700 text-xs font-bold">Clear</button>
-            </div>` : `<p class="text-sm text-gray-600">No journeys yet. Open Trekta with your location on when you set off.</p>`}
-        </div>` : ''}
-    </div>`;
+              </div>` : `<p class="text-sm text-gray-600 pt-3 mt-3 border-t border-gray-100">No journeys yet. Open Trekta with your location on when you set off.</p>`}
+            </div>`;
 }
 
 // --- Google Timeline import (all the export formats Google has used) ---
@@ -4016,7 +4010,7 @@ function journeysImportFile(input) {
         const found = timelineToJourneys(js);
         if (!found) { showMessage('That file is not a Google Timeline export.', 'error'); return; }
         let added = 0; found.forEach(r => { if (journeyAddFinished(r, 'timeline')) added++; });
-        journeysSave(); refreshJourneyLayers(); journeysPanelOpen = true; render();
+        journeysSave(); refreshJourneyLayers(); render();
         showMessage(added ? `${added} journey${added === 1 ? '' : 's'} imported from Google Timeline.` : 'No new journeys found in that file.', added ? 'success' : 'info');
     };
     fr.onerror = () => showMessage('Could not read that file.', 'error');
@@ -5061,10 +5055,10 @@ TOURS.routes = { title: 'Routes & Journeys', mins: 3, icon: 'fa-route', steps: [
       text: "Your routes are listed under the map. Tidy removes any jumps afterwards and shows the gaps as dashed lines. Undo tidy puts it back as it was." },
     { page: 'Compass', target: () => document.getElementById('map-layers-details'),
       text: "Map layers lets you show or hide routes, journeys, places and their labels." },
-    { page: 'Home', setup: () => { journeysPanelOpen = true; }, target: () => { const h = [...document.querySelectorAll('h3')].find(x => /Journeys/.test(x.textContent)); return h ? h.closest('.rounded-xl') : null; },
-      text: "Journeys are recorded by themselves whenever you travel with Trekta open: walks, runs, bike rides, car and train trips, and flights. Each kind has its own colour." },
-    { page: 'Home', target: () => { const s = [...document.querySelectorAll('summary')].find(x => /Journey settings/.test(x.textContent)); return s ? s.parentElement : null; },
-      text: "In Journey settings, choose how long each kind of journey is kept, and whether the pocket lock comes on during journeys." },
+    { page: 'Settings', target: () => TOUR_H('h3', /^\s*Journeys\s*$/),
+      text: "Journeys are recorded by themselves whenever you travel with Trekta open: walks, runs, bike rides, car and train trips, and flights. Each kind has its own colour. Their settings are here in More, then Settings, as in Detekta." },
+    { page: 'Settings', target: () => TOUR_H('h3', /^\s*Journeys\s*$/),
+      text: "In the Journeys settings, choose how long each kind of journey is kept, and whether the pocket lock comes on during journeys." },
     { page: 'Home', target: () => tourVisible('nav .nav-btn[data-page="Compass"]'),
       text: "That's routes and journeys. Happy travels!" }
 ] };
@@ -5261,15 +5255,15 @@ TOURS.navigate = { title: 'Navigate & Google Maps', mins: 3, icon: 'fa-location-
 ] };
 TOURS.journeys = { title: 'Journeys', mins: 3, icon: 'fa-route', steps: [
     { text: "Journeys are saved by themselves, without you pressing anything, whenever you travel with Trekta open and your location on: walks, runs, bike rides, car and train trips, and flights. It's like a diary of where you've been." },
-    { page: 'Home', setup: () => { journeysPanelOpen = true; }, target: () => { const h = [...document.querySelectorAll('h3')].find(x => /Journeys/.test(x.textContent)); return h ? h.closest('.rounded-xl') : null; },
-      text: "My Maps shows only maps. Every journey belongs to its own journey map below, in its folder if it has one. The Journeys card holds the settings." },
+    { page: 'Home', target: () => { const b = document.querySelector('[onclick="toggleMapCard(\'__tjm1\')"]'); return b ? b.closest('.rounded-xl') : null; },
+      text: "My Maps shows only maps. Every journey belongs to its own journey map, in its folder if it has one. Journey settings are in More, then Settings." },
     { page: 'Home', target: () => { const b = document.querySelector('[onclick="toggleMapCard(\'__tjm1\')"]'); return b ? b.closest('.rounded-xl') : null; },
       text: "Each journey map is named with its type, date, times and the towns at each end. Trekta works out the type from your speed." },
     { page: 'Home', target: () => { const b = document.querySelector('[onclick="toggleMapCard(\'__tjm1\')"]'); return b ? b.closest('.rounded-xl') : null; },
       text: "Open a journey map like any other map. On the Map screen, the journey is simply a route in the Routes panel, with its distance and time, and the usual route controls: tick to show or hide it, Follow, Tidy, the pencil to rename it, and the bin to delete it." },
     { text: "A trip like walk, then train, is split into parts, shown as part 1 of 2, part 2 of 2, so each part has the right type. A journey you edit, or move into a folder, is kept for ever; the rest are tidied away after a while, so the list doesn't grow too long." },
-    { page: 'Home', target: () => { const s = [...document.querySelectorAll('summary')].find(x => /Journey settings/.test(x.textContent)); if (s && s.parentElement) s.parentElement.open = true; return s ? s.parentElement : null; },
-      text: "Journey settings let you switch automatic journeys on or off, and choose how long each kind is kept: for example walks for a month, and flights for ever. That's journeys." }
+    { page: 'Settings', target: () => TOUR_H('h3', /^\s*Journeys\s*$/),
+      text: "The Journeys settings, in More then Settings, let you switch automatic journeys on or off, and choose how long each kind is kept: for example walks for a month, and flights for ever. That's journeys." }
 ] };
 TOURS.routes = { title: 'Routes', mins: 3, icon: 'fa-draw-polygon', steps: [
     { text: "A route is a path you choose to save yourself, such as a walk you want to keep with a map, or a path to follow again. Unlike journeys, you start and stop routes yourself." },
@@ -5299,7 +5293,7 @@ TOURS.pocket = { title: 'Pocket lock', mins: 2, icon: 'fa-lock', steps: [
     { page: 'Settings', setup: () => { try { pocketLock(false); } catch (e) {} }, target: () => TOUR_H('h3', /Pocket lock/),
       text: "In Settings you can have the pocket lock come on by itself, after thirty seconds without a touch. First a countdown appears for ten seconds, with Not now and Not this route buttons, in case you're still looking at the screen." },
     { page: 'Settings', target: () => { const c = document.querySelector('input[onchange="setPocketBuzzOn(this.checked)"]'); return c ? c.closest('label') : null; },
-      text: "Tick Buzz when the countdown starts, and the phone gives one short buzz, so you notice even when you're not looking. Journeys use the pocket lock too, set in Journey settings. That's the pocket lock." }
+      text: "Tick Buzz when the countdown starts, and the phone gives one short buzz, so you notice even when you're not looking. Journeys use the pocket lock too, set in the Journeys settings. That's the pocket lock." }
 ] };
 TOURS.explore = { title: 'Explore & Offline', mins: 3, icon: 'fa-binoculars', steps: [
     { text: "Explore lets you look anywhere in the world, add places from the map, and save areas so the map works with no internet connection." },
@@ -5386,7 +5380,7 @@ function tourStart(id, auto, queue) {
     maps.push(tourMakePracticeMap());
     tourAddPracticeJourneys();
     tourState = { id, i: 0, auto: !!auto, queue: queue || [], prevOpenId: prevOpen ? prevOpen.id : null, timer: 0, prevPage: currentPage, prevExpanded: new Set(expandedMapIds),
-        ui: { mapRoutingExpanded, routesPanelExpanded, journeysPanelOpen, quickLogMin, placesFilterExpanded, expandedPlaceIds: new Set(expandedPlaceIds) } };
+        ui: { mapRoutingExpanded, routesPanelExpanded, quickLogMin, placesFilterExpanded, expandedPlaceIds: new Set(expandedPlaceIds) } };
     offlineSheetOpen = false;
     expandedMapIds.delete('__tour'); expandedMapIds.add('__seen___tour');
     render();
@@ -5402,7 +5396,7 @@ function tourEnd(finished) {
     tourCleanUp(st);
     if (st.prevOpenId) { const m = maps.find(x => x.id === st.prevOpenId); if (m) m.status = 'Open'; }
     expandedMapIds = st.prevExpanded || expandedMapIds;
-    if (st.ui) { mapRoutingExpanded = st.ui.mapRoutingExpanded; routesPanelExpanded = st.ui.routesPanelExpanded; journeysPanelOpen = st.ui.journeysPanelOpen; quickLogMin = st.ui.quickLogMin; placesFilterExpanded = st.ui.placesFilterExpanded; expandedPlaceIds = st.ui.expandedPlaceIds; }
+    if (st.ui) { mapRoutingExpanded = st.ui.mapRoutingExpanded; routesPanelExpanded = st.ui.routesPanelExpanded; quickLogMin = st.ui.quickLogMin; placesFilterExpanded = st.ui.placesFilterExpanded; expandedPlaceIds = st.ui.expandedPlaceIds; }
     offlineSheetOpen = false;
     const el = document.getElementById('tour-layer'); if (el) el.remove();
     window.removeEventListener('resize', tourPlace); window.removeEventListener('scroll', tourPlace, true);
@@ -5634,7 +5628,7 @@ function renderMorePage() {
     <div class="p-4 space-y-3">
         <h2 class="text-3xl font-bold text-primary mb-2">More</h2>
         ${item('Tours', 'fa-play-circle', 'Guided tours', 'Spoken tours of Trekta, step by step', 'bg-green-700')}
-        ${item('Settings', 'fa-cog', 'Settings', 'Colours, profile, quick buttons, photos, route colours, about', 'bg-slate-600')}
+        ${item('Settings', 'fa-cog', 'Settings', 'Colours, profile, journeys, quick buttons, photos, route colours, about', 'bg-slate-600')}
         ${item('Export', 'fa-file-export', 'Export &amp; Import', 'Backups, sharing, GPX, reports', 'bg-emerald-600')}
         ${item('Help', 'fa-question-circle', 'Help', 'How to use Trekta', 'bg-sky-600')}
         <!-- V1.946: the other apps in the family -->
@@ -5780,7 +5774,7 @@ function renderHelpPage() {
           <div>Expand <strong>Record a route</strong> and tap <strong>Record route</strong>. Set a name and type, and optionally pick a colour — if you don't, the route is drawn in its type's colour (Settings → Route Types). To change a route's colour later, tap its <i class="fas fa-pen"></i> in the route list.</div>
           <div>While recording, use <strong>Change Route Type</strong> to switch type mid-walk — the current route saves and a new one starts instantly.</div>
           <div>Tap <strong>Stop recording</strong> to finish.</div>
-          <div>Journeys are recorded automatically while you travel with Trekta open and no route is recording. If you refresh Trekta while a journey is recording and you are still moving, the same journey carries on. Starting a route finishes the journey first, so the two never merge. To end a journey yourself, tap <strong>Finish journey now</strong> in the Journeys card or in Record a route, or hold the Finish journey button on the pocket lock for 3 seconds. Otherwise it ends by itself after about 5 minutes without moving. Each finished journey belongs to its own journey map and is simply a route in that map's Routes panel, with the usual route controls.</div>
+          <div>Journeys are recorded automatically while you travel with Trekta open and no route is recording. If you refresh Trekta while a journey is recording and you are still moving, the same journey carries on. Starting a route finishes the journey first, so the two never merge. To end a journey yourself, tap <strong>Finish journey now</strong> in More → Settings → Journeys or in Record a route, or hold the Finish journey button on the pocket lock for 3 seconds. Otherwise it ends by itself after about 5 minutes without moving. Each finished journey belongs to its own journey map and is simply a route in that map's Routes panel, with the usual route controls.</div>
           <div><i class="fas fa-lock"></i> <strong>Pocket lock</strong> (the black Pocket button next to Stop or Finish journey while recording, or the Pocket lock choice from the map padlock, as in Detekta) shows a live map with the route or journey being drawn, and makes the screen ignore every touch while recording continues — handy in a pocket, on a lanyard or on a bike mount. It shows the time, the route's time and distance. To unlock, <strong>hold the padlock for 3 seconds</strong>, touching nothing else (any other touch starts the count again). While a journey is recording there is also a <strong>Finish journey</strong> button: hold it for 3 seconds to finish and save the journey and unlock the screen. In Settings you can make it lock itself after 30 seconds without a touch.</div>
           <div class="text-xs text-gray-500 mt-1">If the phone screen locks during recording, the route is automatically split at the gap point to avoid a straight line across the map.</div>
         </div>
@@ -16084,7 +16078,6 @@ function renderHomePage() {
         ` : ''}
     </div>
 
-    ${journeysCardHtml()}
 
     <!-- V1.964: Other Maps, as Detekta says Other Digs - folders, archive, Recently deleted -->
     <h3 class="text-2xl font-bold text-gray-700 mb-3">
@@ -20563,6 +20556,8 @@ return `
                 </div>
             </div>
 
+
+            ${journeySettingsHtml()}
 
             <!-- Pocket lock -->
 <div class="bg-white p-4 rounded-xl shadow-lg mb-6 border-l-4 border-gray-800">
