@@ -409,7 +409,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.964
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.965
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1570,7 +1570,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '1.964';         // change whenever you publish (also the header)
+const APP_VERSION = '1.965';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-21';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -14990,15 +14990,15 @@ function renderMapLibraryHtml(activeMaps, archivedMaps, openMap) {
     const q = mapLibQuery.trim();
     setTimeout(() => mapSizeCompute(maps.filter(m => m && m.status !== 'Open').concat(openMap ? [openMap] : [])), 50);
     const toolbar = `
-    <div class="flex gap-2 mb-3">
-        <div class="flex-1 relative"><i class="fas fa-search" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:#9ca3af;"></i>
+    <div class="mb-3" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="relative"><i class="fas fa-search" style="position:absolute;left:16px;top:50%;transform:translateY(-50%);color:#6b7280;font-size:18px;"></i>
             <input id="map-lib-search" type="search" value="${escapeHtml(mapLibQuery)}" oninput="mapLibSearchInput(this)" placeholder="Search maps"
-                   class="w-full border border-gray-300 rounded-lg p-2 text-sm" style="padding-left:32px;height:42px;"></div>
-        <select onchange="mapLibSetSort(this.value)" class="border border-gray-300 rounded-lg p-2 text-sm bg-white" style="height:42px;" title="Sort">
-            <option value="used" ${mapLibSort === 'used' ? 'selected' : ''}>Last used</option>
-            <option value="name" ${mapLibSort === 'name' ? 'selected' : ''}>Name</option>
-            <option value="new" ${mapLibSort === 'new' ? 'selected' : ''}>Newest</option></select>
-        <button type="button" onclick="mapLibNewFolderOpen=!mapLibNewFolderOpen;render()" title="New folder" class="rounded-lg text-white font-bold" style="height:42px;padding:0 12px;background:#b45309;"><i class="fas fa-folder-plus"></i></button>
+                   class="w-full bg-white" style="padding:0 16px 0 46px;height:58px;border:2px solid #111;border-radius:14px;font-size:18px;"></div>
+        <select onchange="mapLibSetSort(this.value)" class="w-full bg-white" style="height:58px;padding:0 16px;border:2px solid #111;border-radius:14px;font-size:18px;" title="Sort">
+            <option value="used" ${mapLibSort === 'used' ? 'selected' : ''}>Sort by: last used</option>
+            <option value="name" ${mapLibSort === 'name' ? 'selected' : ''}>Sort by: name</option>
+            <option value="new" ${mapLibSort === 'new' ? 'selected' : ''}>Sort by: newest</option></select>
+        <button type="button" onclick="mapLibNewFolderOpen=!mapLibNewFolderOpen;render()" class="w-full font-bold" style="height:58px;border:2px solid #111;border-radius:14px;background:#fffbeb;color:#b45309;font-size:18px;"><i class="fas fa-folder-plus" style="margin-right:8px;"></i>Create new folder</button>
     </div>
     ${mapLibNewFolderOpen ? `<div class="flex gap-2 mb-3"><input id="map-lib-new-folder" type="text" placeholder="Folder name, e.g. Cornwall 2026" class="flex-1 border border-gray-300 rounded-lg p-2 text-sm">
         <button type="button" onclick="mapFolderCreate()" class="rounded-lg text-white font-bold px-4" style="background:#b45309;">Make</button></div>` : ''}`;
@@ -15008,16 +15008,16 @@ function renderMapLibraryHtml(activeMaps, archivedMaps, openMap) {
     }
     const folders = mapFolderNames();
     const loose = mapLibSorted(activeMaps.filter(m => !m.folder || !folders.includes(m.folder)));
-    let html = toolbar + `<div class="space-y-4 mb-4">${loose.length ? loose.map(card).join('') : (folders.length ? '' : buildEmptyStateHtml('fa-map', 'No maps here', 'Create a map above.'))}</div>`;
+    let html = toolbar;
     folders.forEach(f => {
         const inF = mapLibSorted(activeMaps.filter(m => m.folder === f)), open = mapFolderIsOpen(f), key = mapFolderKey(f);
         const editing = mapMenuOpenId === 'folder:' + f;
-        html += `<div class="mb-3 rounded-xl border border-amber-200" style="background:#fffbeb;">
-            <div class="flex items-center gap-2 px-3 py-3 cursor-pointer select-none" onclick="mapFolderToggle(${JSON.stringify(f).replace(/"/g, '&quot;')})">
+        html += `<div class="mb-3" style="background:#fffbeb;border:2px solid #111;border-radius:16px;overflow:hidden;">
+            <div class="flex items-center gap-3 px-4 cursor-pointer select-none" style="min-height:72px;" onclick="mapFolderToggle(${JSON.stringify(f).replace(/"/g, '&quot;')})">
                 <i class="fas ${open ? 'fa-folder-open' : 'fa-folder'}" style="color:#b45309;font-size:20px;"></i>
-                <span class="flex-1 font-bold text-gray-800">${escapeHtml(f)}</span>
-                <span class="text-sm text-gray-600">${inF.length}</span>
-                <button type="button" onclick="event.stopPropagation();mapMenuOpenId=${editing ? 'null' : `'folder:'+${JSON.stringify(f).replace(/"/g, '&quot;')}`};render()" class="w-9 h-9 rounded-lg text-gray-700" title="Folder options"><i class="fas fa-ellipsis-h"></i></button>
+                <span class="flex-1 font-bold text-gray-900" style="font-size:20px;">${escapeHtml(f)}</span>
+                <span class="text-gray-700" style="font-size:18px;">${inF.length}</span>
+                <button type="button" onclick="event.stopPropagation();mapMenuOpenId=${editing ? 'null' : `'folder:'+${JSON.stringify(f).replace(/"/g, '&quot;')}`};render()" class="text-gray-900 bg-white" style="width:52px;height:52px;border:2px solid #111;border-radius:12px;font-size:20px;" title="Folder options"><i class="fas fa-ellipsis-h"></i></button>
                 <i class="fas ${open ? 'fa-chevron-up' : 'fa-chevron-down'} text-gray-400"></i></div>
             ${editing ? `<div class="px-3 pb-3 flex flex-wrap gap-2" onclick="event.stopPropagation()">
                 <input id="map-folder-rename-${key}" type="text" value="${escapeHtml(f)}" class="flex-1 border border-gray-300 rounded-md p-2 text-sm" style="min-width:140px;">
@@ -15027,6 +15027,7 @@ function renderMapLibraryHtml(activeMaps, archivedMaps, openMap) {
             ${open ? `<div class="space-y-4 px-2 pb-3">${inF.map(card).join('') || '<p class="text-sm text-gray-600 px-2">Empty. Open a map card and tap Move to folder.</p>'}</div>` : ''}
         </div>`;
     });
+    html += `<div class="space-y-4 mb-4">${loose.length ? loose.map(card).join('') : (folders.length ? '' : buildEmptyStateHtml('fa-map', 'No maps here', 'Create a map above.'))}</div>`;
     if (archivedMaps.length) {
         const open = mapFolderIsOpen('__archived');
         html += `<div class="mb-3 rounded-xl border border-gray-300" style="background:#f3f4f6;">
