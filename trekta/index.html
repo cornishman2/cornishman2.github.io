@@ -409,7 +409,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.966
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.967
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1570,7 +1570,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '1.966';         // change whenever you publish (also the header)
+const APP_VERSION = '1.967';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-21';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -3106,7 +3106,7 @@ function journeySetKeep(group, days) { const s = journeyKeepSettings(); s[group]
 /** Remove journeys past their keep-for time (counted from when Trekta got them). Pinned ones stay. */
 function journeysPurge() {
     const keep = journeyKeepSettings(), now = Date.now(), before = journeys.length;
-    journeys = journeys.filter(j => { if (j.kept) return true; const d = keep[journeyKeepGroup(j.mode)]; return !d || (j.added || j.end) >= now - d * 86400000; });
+    journeys = journeys.filter(j => { if (j.kept || j.mapId) return true; const d = keep[journeyKeepGroup(j.mode)]; return !d || (j.added || j.end) >= now - d * 86400000; });
     if (journeys.length !== before) { journeysSave(); refreshJourneyLayers(); }
     return before - journeys.length;
 }
@@ -3279,14 +3279,15 @@ function journeyAddFinished(r, src) {
 }
 function journeySetMode(id, mode) {
     const j = journeys.find(x => x.id === id); if (!j || !JOURNEY_TYPES.includes(mode)) return;
-    j.mode = mode; j.kept = true; j.name = journeyName(j);      // you cared about this one, so it's kept
+    const oldName = j.name; j.mode = mode; j.kept = true; j.name = journeyName(j);      // you cared about this one, so it's kept
+    const own = journeyOwnMap(j); if (own && own.name === oldName) { own.name = j.name; own.dateLastChanged = Date.now(); saveMapsToLocalStorage(); }
     journeysSave(); refreshJourneyLayers(); render();
     showMessage(`Changed to ${mode}, and pinned so it's kept.`, 'success');
 }
 function journeyToggleKeep(id) {
     const j = journeys.find(x => x.id === id); if (!j) return;
-    j.kept = !j.kept; journeysSave(); render();
-    showMessage(j.kept ? 'Pinned: this journey is kept for ever.' : 'Unpinned: this journey follows the keep-for time.', 'info');
+    j.kept = !j.kept; if (j.kept) journeyEnsureMap(j); journeysSave(); render();
+    showMessage(j.kept ? 'Pinned: this journey is kept for ever and has its own map.' : 'Unpinned: its map is kept, so the journey stays with it.', 'info');
 }
 async function journeyTown(lat, lon) {
     const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&lat=${lat}&lon=${lon}`, { headers: { 'Accept': 'application/json' } });
@@ -3350,6 +3351,19 @@ function addJourneyLayers(map, prefix, beforeId) {
     if (!map || map.getSource(prefix + 'journeys')) return;
     try {
         const before = beforeId && map.getLayer(beforeId) ? beforeId : undefined;
+        map.addSource(prefix + 'journey-linked-maps', { type: 'geojson', data: journeyLinkedMapsGeoJson() });
+        map.addLayer({ id: prefix + 'journey-linked-maps-fill', type: 'fill', source: prefix + 'journey-linked-maps',
+            paint: { 'fill-color': '#7c3aed', 'fill-opacity': 0.10 } }, before);
+        map.addLayer({ id: prefix + 'journey-linked-maps-line', type: 'line', source: prefix + 'journey-linked-maps',
+            paint: { 'line-color': '#7c3aed', 'line-width': 2, 'line-dasharray': [2, 1.5], 'line-opacity': 0.85 } }, before);
+        map.addLayer({ id: prefix + 'journey-linked-maps-label', type: 'symbol', source: prefix + 'journey-linked-maps',
+            layout: { 'text-field': ['get', 'name'], 'text-font': MAP_LABEL_FONT, 'text-size': 13, 'text-anchor': 'center', 'text-allow-overlap': false, 'text-optional': true },
+            paint: { 'text-color': '#5b21b6', 'text-halo-color': '#ffffff', 'text-halo-width': 2 } }, before);
+        if (!map.__trektaLinkedMapClick) { map.__trektaLinkedMapClick = true;
+            map.on('click', prefix + 'journey-linked-maps-fill', e => { const f = e.features && e.features[0]; if (f && f.properties && f.properties.id) journeyOpenLinkedMap(f.properties.id); });
+            map.on('mouseenter', prefix + 'journey-linked-maps-fill', () => { try { map.getCanvas().style.cursor = 'pointer'; } catch (err) {} });
+            map.on('mouseleave', prefix + 'journey-linked-maps-fill', () => { try { map.getCanvas().style.cursor = ''; } catch (err) {} });
+        }
         map.addSource(prefix + 'journeys', { type: 'geojson', data: journeysGeoJson() });
         map.addLayer({ id: prefix + 'journeys', type: 'line', source: prefix + 'journeys', filter: ['!=', ['get', 'gap'], true], layout: { 'line-join': 'round', 'line-cap': 'round' },
             paint: { 'line-color': ['coalesce', ['get', 'col'], JOURNEY_COLOUR], 'line-width': 3, 'line-opacity': 0.75 } }, before);
@@ -3358,25 +3372,134 @@ function addJourneyLayers(map, prefix, beforeId) {
     } catch (e) {}
 }
 function refreshJourneyLayers() {
-    const data = journeysGeoJson();
+    const data = journeysGeoJson(), linked = journeyLinkedMapsGeoJson();
+    try { exploreMap && exploreMap.getSource('ex-journey-linked-maps') && exploreMap.getSource('ex-journey-linked-maps').setData(linked); } catch (e) {}
+    try { _mlMap && _mlMap.getSource('trekta-journey-linked-maps') && _mlMap.getSource('trekta-journey-linked-maps').setData(linked); } catch (e) {}
     try { exploreMap && exploreMap.getSource('ex-journeys') && exploreMap.getSource('ex-journeys').setData(data); } catch (e) {}
     try { _mlMap && _mlMap.getSource('trekta-journeys') && _mlMap.getSource('trekta-journeys').setData(data); } catch (e) {}
 }
 
 // --- the Journeys card on My Maps ---
 function journeyBbox(j) { let w = 180, s = 90, e = -180, n = -90; j.pts.forEach(p => { w = Math.min(w, p[2]); e = Math.max(e, p[2]); s = Math.min(s, p[1]); n = Math.max(n, p[1]); }); return [w, s, e, n]; }
-function journeyShow(id) {
+// --- V1.967: a kept/opened journey gets its own map, linked by id (nothing copied) ---
+function journeyOwnMap(j) {
+    if (!j || !Array.isArray(maps)) return null;
+    return maps.find(m => m && (m.journeyId === j.id || (j.mapId && m.id === j.mapId))) || null;
+}
+function journeyEnsureMap(j) {
+    if (!j) return null;
+    let map = journeyOwnMap(j);
+    if (!map) {
+        const now = Date.now();
+        map = { id: generateId(), name: j.name || 'Journey', description: 'Journey map. The route and the maps it passes are linked, not copied.',
+            status: 'Active', mapType: 'Journey', creationDate: now, dateLastChanged: now,
+            targets: [], finds: [], tracks: [], photos: [], mapPhotoRef: '', mapPhotoData: '',
+            folder: j.folder || '', journeyId: j.id };
+        maps.unshift(map);
+    }
+    map.journeyId = j.id;
+    if ((j.folder || '') !== (map.folder || '')) map.folder = j.folder || '';
+    j.mapId = map.id; j.kept = true;
+    saveMapsToLocalStorage(); journeysSave();
+    return map;
+}
+const journeyMapBoundsCache = {};
+function journeyMapBounds(map) {
+    if (!map) return null;
+    const key = map.id + '|' + (map.dateLastChanged || 0) + '|' + ((map.targets || []).length) + '|' + ((map.tracks || []).length);
+    if (journeyMapBoundsCache[key] !== undefined) return journeyMapBoundsCache[key];
+    let w = 180, s = 90, e = -180, n = -90, found = false;
+    const add = (lat, lon) => { lat = Number(lat); lon = Number(lon); if (!isFinite(lat) || !isFinite(lon)) return; found = true; w = Math.min(w, lon); e = Math.max(e, lon); s = Math.min(s, lat); n = Math.max(n, lat); };
+    (map.targets || []).forEach(t => { if (t && !t.deleted) { const c = parseLatLonStr(t.coordinates); if (c) add(c.lat, c.lon); } });
+    (map.tracks || []).forEach(r => { if (r && !r.deleted) (r.points || []).forEach(q => { if (q) add(q.lat, q.lon); }); });
+    let out = null;
+    if (found) {
+        const padLat = Math.max(0.012, (n - s) * 0.12), padLon = Math.max(0.018, (e - w) * 0.12);
+        out = [w - padLon, s - padLat, e + padLon, n + padLat];
+    }
+    journeyMapBoundsCache[key] = out;
+    return out;
+}
+function journeyPointInBounds(lat, lon, b) { return !!b && lon >= b[0] && lat >= b[1] && lon <= b[2] && lat <= b[3]; }
+function journeySegmentHitsBounds(a, b, bb) {
+    // a,b are journey points [t,lat,lon]; Liang-Barsky against the map's area
+    let x1 = a[2], y1 = a[1], x2 = b[2], y2 = b[1], t0 = 0, t1 = 1;
+    const dx = x2 - x1, dy = y2 - y1;
+    const clip = (p, q) => { if (p === 0) return q >= 0; const r = q / p; if (p < 0) { if (r > t1) return false; if (r > t0) t0 = r; } else { if (r < t0) return false; if (r < t1) t1 = r; } return true; };
+    return clip(-dx, x1 - bb[0]) && clip(dx, bb[2] - x1) && clip(-dy, y1 - bb[1]) && clip(dy, bb[3] - y1);
+}
+/** Existing maps this journey starts in, passes through or ends in, in route order. Links only. */
+function journeyLinkedMaps(j) {
+    if (!j || !Array.isArray(j.pts) || j.pts.length < 2 || !Array.isArray(maps)) return [];
+    const own = journeyOwnMap(j), out = [];
+    maps.forEach(map => {
+        if (!map || map.deleted || map.journeyId || (own && map.id === own.id)) return;
+        const bb = journeyMapBounds(map); if (!bb) return;
+        let first = -1;
+        for (let i = 0; i < j.pts.length; i++) {
+            if (journeyPointInBounds(j.pts[i][1], j.pts[i][2], bb) || (i && journeySegmentHitsBounds(j.pts[i - 1], j.pts[i], bb))) { first = i; break; }
+        }
+        if (first < 0) return;
+        const a = j.pts[0], z = j.pts[j.pts.length - 1];
+        const role = journeyPointInBounds(a[1], a[2], bb) && journeyPointInBounds(z[1], z[2], bb) ? 'Start and finish'
+            : journeyPointInBounds(a[1], a[2], bb) ? 'Start' : journeyPointInBounds(z[1], z[2], bb) ? 'Finish' : 'Passes through';
+        out.push({ map, bounds: bb, role, first, places: (map.targets || []).filter(t => t && !t.deleted).length });
+    });
+    return out.sort((x, y) => x.first - y.first || String(x.map.name || '').localeCompare(String(y.map.name || '')));
+}
+function journeyLinkedMapsGeoJson() {
+    const open = Array.isArray(maps) ? maps.find(m => m.status === 'Open') : null;
+    const j = open && open.journeyId ? journeys.find(x => x.id === open.journeyId) : null;
+    const feats = j ? journeyLinkedMaps(j).map(x => ({ type: 'Feature', properties: { id: x.map.id, name: x.map.name || 'Map', role: x.role },
+        geometry: { type: 'Polygon', coordinates: [[[x.bounds[0], x.bounds[1]], [x.bounds[2], x.bounds[1]], [x.bounds[2], x.bounds[3]], [x.bounds[0], x.bounds[3]], [x.bounds[0], x.bounds[1]]]] } })) : [];
+    return { type: 'FeatureCollection', features: feats };
+}
+async function journeyOpenLinkedMap(mapId) {
+    const map = maps.find(m => String(m.id) === String(mapId)); if (!map) return;
+    expandedMapIds.add(map.id);
+    await openMap(map.id);
+    currentPage = 'Home'; render();
+    try { updateActiveNavButtons(); window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) {}
+}
+function journeyLinkedMapsHtml(j) {
+    const linked = journeyLinkedMaps(j);
+    if (!linked.length) return '<p class="text-sm text-gray-600">No existing map covers the start, route or finish of this journey yet. Maps with places or routes along the way will appear here as links.</p>';
+    return '<div class="space-y-2">' + linked.map(x => `
+        <button type="button" onclick="event.stopPropagation();journeyOpenLinkedMap('${x.map.id}')" class="w-full text-left bg-white" style="border:2px solid #7c3aed;border-radius:12px;padding:10px 12px;">
+            <span class="flex items-center gap-2"><i class="fas fa-map" style="color:#7c3aed;"></i><strong class="flex-1" style="overflow-wrap:anywhere;">${escapeHtml(x.map.name || 'Unnamed map')}</strong><span class="text-xs font-bold" style="color:#7c3aed;">${x.role}</span><i class="fas fa-chevron-right text-gray-400"></i></span>
+            <span class="block text-xs text-gray-600 mt-1">${x.places} place${x.places === 1 ? '' : 's'}${x.map.folder ? ' · 📁 ' + escapeHtml(x.map.folder) : ''} · linked, not copied</span>
+        </button>`).join('') + '</div>';
+}
+function journeyMapCardHtml(map) {
+    const j = map && map.journeyId ? journeys.find(x => x.id === map.journeyId) : null;
+    if (!j) return '';
+    return `<div onclick="event.stopPropagation()" class="mt-3" style="padding:12px;border-radius:12px;background:#f5f3ff;border:1px solid #ddd6fe;">
+        <div class="font-bold" style="color:#5b21b6;"><i class="fas fa-route mr-1"></i>Journey map</div>
+        <p class="text-sm text-gray-700 mt-1">${escapeHtml(j.name)} · ${j.km} km. The journey line is linked to this map, not copied into it.</p>
+        <div class="font-bold text-sm mt-3 mb-2" style="color:#5b21b6;">Maps on this journey</div>
+        ${journeyLinkedMapsHtml(j)}
+        <div class="mt-3">${journeyRowHtml(j)}</div>
+    </div>`;
+}
+async function journeyOpenOwnMap(id, showRoute) {
     const j = journeys.find(x => x.id === id); if (!j) return;
+    const map = journeyEnsureMap(j);
+    expandedMapIds.add(map.id);
+    await openMap(map.id);
+    if (showRoute) journeyShowRoute(j); else { currentPage = 'Home'; render(); try { updateActiveNavButtons(); } catch (e) {} }
+}
+function journeyShowRoute(j) {
     if (!showJourneys) journeysSetShow(true);
     const bb = journeyBbox(j);
     openExplore('Home');
     let tries = 0;
     const go = () => {
-        if (exploreMap && exploreMap.loaded && exploreMap.loaded()) { try { exploreMap.fitBounds([[bb[0], bb[1]], [bb[2], bb[3]]], { padding: 50, maxZoom: 15, duration: 0 }); } catch (e) {} return; }
+        if (exploreMap && exploreMap.loaded && exploreMap.loaded()) { try { refreshJourneyLayers(); exploreMap.fitBounds([[bb[0], bb[1]], [bb[2], bb[3]]], { padding: 50, maxZoom: 15, duration: 0 }); } catch (e) {} return; }
         if (++tries < 40) setTimeout(go, 150);
     };
     setTimeout(go, 100);
 }
+function journeyShow(id) { journeyOpenOwnMap(id, true); }
 function journeyAddToMap(id) {
     const j = journeys.find(x => x.id === id); const openMap = maps.find(s => s.status === 'Open');
     if (!j || !openMap) { showMessage('Open a map on the My Maps tab first.', 'error'); return; }
@@ -3390,11 +3513,11 @@ function journeyAddToMap(id) {
     showMessage(`Added to ${openMap.name}.`, 'success');
     render();
 }
-function journeyDelete(id) { journeys = journeys.filter(j => j.id !== id); journeysSave(); refreshJourneyLayers(); render(); }
+function journeyDelete(id) { const j = journeys.find(x => x.id === id), own = j && journeyOwnMap(j); if (own) { delete own.journeyId; if (own.mapType === 'Journey') own.mapType = 'General'; own.dateLastChanged = Date.now(); saveMapsToLocalStorage(); } journeys = journeys.filter(x => x.id !== id); journeysSave(); refreshJourneyLayers(); render(); }
 function journeysClearOlder(days) {
     days = Number(days); if (!days) return;
     const cut = Date.now() - days * 86400000, before = journeys.length;
-    journeys = journeys.filter(j => j.kept || j.end >= cut);   // pinned journeys stay
+    journeys = journeys.filter(j => j.kept || j.mapId || j.end >= cut);   // pinned journeys and journeys with their own map stay
     journeysSave(); refreshJourneyLayers();
     showMessage(`${before - journeys.length} journey${before - journeys.length === 1 ? '' : 's'} removed.`, 'info'); render();
 }
@@ -3402,7 +3525,8 @@ function journeysClearOlder(days) {
 function journeyMoveToFolder(id, name) {
     const j = journeys.find(x => x.id === id); if (!j) return;
     j.folder = String(name || '');
-    if (j.folder) { j.kept = true; try { mapFolderSaveList(mapFolderNames().concat([j.folder])); } catch (e) {} }
+    if (j.folder) { j.kept = true; try { mapFolderSaveList(mapFolderNames().concat([j.folder])); } catch (e) {} journeyEnsureMap(j); }
+    const own = journeyOwnMap(j); if (own && (own.folder || '') !== j.folder) { own.folder = j.folder; own.dateLastChanged = Date.now(); saveMapsToLocalStorage(); }
     journeysSave(); render();
     showMessage(j.folder ? `Journey moved to '${j.folder}' and pinned so it is kept.` : 'Journey taken out of its folder.', 'success');
 }
@@ -3425,7 +3549,7 @@ function journeyRowHtml(j) {
             <select class="border rounded-md px-1 py-1 text-xs font-bold bg-white" style="border-color:#b45309;color:#92400e" title="Move journey to folder" onchange="journeyMoveToFolder('${j.id}', this.value)">
                 <option value="" ${!j.folder ? 'selected' : ''}>Not in a folder</option>
                 ${folders.map(f => `<option value="${escapeHtml(f)}" ${j.folder === f ? 'selected' : ''}>${escapeHtml(f)}</option>`).join('')}</select>
-            <button type="button" onclick="journeyShow('${j.id}')" class="px-2 py-1 rounded-md border text-xs font-bold" style="border-color:${JOURNEY_COLOUR};color:${JOURNEY_COLOUR}"><i class="fas fa-map mr-1"></i>Show</button>
+            <button type="button" onclick="journeyShow('${j.id}')" class="px-2 py-1 rounded-md border text-xs font-bold" style="border-color:${JOURNEY_COLOUR};color:${JOURNEY_COLOUR}"><i class="fas fa-map mr-1"></i>${journeyOwnMap(j) ? 'Open journey map' : 'Make journey map'}</button>
             ${open ? `<button type="button" onclick="journeyAddToMap('${j.id}')" class="px-2 py-1 rounded-md border border-emerald-700 text-emerald-800 text-xs font-bold"><i class="fas fa-plus mr-1"></i>Add to this map</button>` : ''}
             <button type="button" onclick="journeyToggleKeep('${j.id}')" class="ml-auto px-2 py-1 rounded-md border text-xs font-bold ${j.kept ? 'bg-amber-500 border-amber-500 text-white' : 'border-amber-600 text-amber-700'}" title="${j.kept ? 'Pinned: kept for ever' : 'Pin to keep for ever'}"><i class="fas fa-thumbtack"></i></button>
             <button type="button" onclick="journeyDelete('${j.id}')" class="px-2 py-1 rounded-md border border-red-600 text-red-700 text-xs font-bold" title="Delete"><i class="fas fa-trash"></i></button>
@@ -14808,7 +14932,7 @@ function mapApplyRename(map, name) {
 function mapDuplicate(id, empty) {
     const src = maps.find(m => m.id === id); if (!src) return;
     const copy = JSON.parse(JSON.stringify(src));
-    copy.id = generateId(); copy.status = 'Active'; copy.isDemo = false; delete copy.demoPending; delete copy.aka;
+    copy.id = generateId(); copy.status = 'Active'; copy.isDemo = false; delete copy.demoPending; delete copy.aka; delete copy.journeyId; if (copy.mapType === 'Journey') copy.mapType = 'General';
     copy.name = (src.name || 'Map') + (empty ? ' (empty copy)' : ' (copy)');
     copy.creationDate = Date.now(); copy.dateLastChanged = Date.now(); delete copy.lastOpenedAt; delete copy.lastExportedAt;
     if (empty) { copy.targets = []; copy.tracks = []; copy.photos = []; delete copy.mapPhotoRef; delete copy.mapPhotoData; }
@@ -14824,6 +14948,7 @@ function mapMoveToFolder(id) {
     const sel = document.getElementById('map-folder-sel-' + id), nw = document.getElementById('map-folder-new-' + id);
     const name = (nw && nw.value.trim()) || (sel ? sel.value : '');
     map.folder = name; map.dateLastChanged = Date.now();
+    if (map.journeyId) { const j = journeys.find(x => x.id === map.journeyId); if (j) { j.folder = name; if (name) j.kept = true; journeysSave(); } }
     if (name) mapFolderSaveList(mapFolderNames().concat([name]));
     saveMapsToLocalStorage(); mapMenuOpenId = null;
     showMessage(name ? `Moved to '${name}'.` : 'Taken out of its folder.', 'success'); render();
@@ -15026,15 +15151,15 @@ function renderMapLibraryHtml(activeMaps, archivedMaps, openMap) {
         <button type="button" onclick="mapFolderCreate()" class="rounded-lg text-white font-bold px-4" style="background:#b45309;">Make</button></div>` : ''}`;
     if (q) {
         const hits = mapLibSorted(activeMaps.concat(archivedMaps).filter(m => mapMatches(m, q)));
-        const jHits = journeys.filter(j => journeyMatches(j, q));
+        const jHits = journeys.filter(j => !journeyOwnMap(j) && journeyMatches(j, q));
         return toolbar + `<div class="text-sm text-gray-600 mb-2">${hits.length} map${hits.length === 1 ? '' : 's'} and ${jHits.length} journey${jHits.length === 1 ? '' : 's'} found</div><div class="space-y-4 mb-8">${hits.map(card).join('')}${jHits.map(j => journeyRowHtml(j)).join('')}${(!hits.length && !jHits.length) ? buildEmptyStateHtml('fa-search', 'Nothing found', 'Try another word.') : ''}</div>`;
     }
     const folders = mapFolderNames();
     const loose = mapLibSorted(activeMaps.filter(m => !m.folder || !folders.includes(m.folder)));
-    const looseJourneys = journeys.filter(j => !j.folder || !folders.includes(j.folder));
+    const looseJourneys = journeys.filter(j => !journeyOwnMap(j) && (!j.folder || !folders.includes(j.folder)));
     let html = toolbar;
     folders.forEach(f => {
-        const inF = mapLibSorted(activeMaps.filter(m => m.folder === f)), inFJ = journeys.filter(j => j.folder === f), open = mapFolderIsOpen(f), key = mapFolderKey(f);
+        const inF = mapLibSorted(activeMaps.filter(m => m.folder === f)), inFJ = journeys.filter(j => !journeyOwnMap(j) && j.folder === f), open = mapFolderIsOpen(f), key = mapFolderKey(f);
         const editing = mapMenuOpenId === 'folder:' + f;
         html += `<div class="mb-3" style="background:#fffbeb;border:2px solid #111;border-radius:16px;overflow:hidden;">
             <div class="flex items-center gap-3 px-4 cursor-pointer select-none" style="min-height:72px;" onclick="mapFolderToggle(${JSON.stringify(f).replace(/"/g, '&quot;')})">
@@ -15303,6 +15428,7 @@ function renderMapCard(map, isOpen = false) {
         'Water':           '⛵',
         'Coastal / Beach': '🏖️',
         'General':         '🗺️',
+        'Journey':         '🧭',
     };
     const _mapType = map.mapType || 'General';
     const _mapTypeEmojiBadge = _mapTypeEmoji[_mapType] || '🗺️';
@@ -15376,6 +15502,7 @@ function renderMapCard(map, isOpen = false) {
                             <option value="Train / Rail" ${map.mapType==='Train / Rail'?'selected':''}>🚂 Train / Rail</option>
                             <option value="Water" ${map.mapType==='Water'?'selected':''}>⛵ Water</option>
                             <option value="Coastal / Beach" ${map.mapType==='Coastal / Beach'?'selected':''}>🏖️ Coastal / Beach</option>
+                            <option value="Journey" ${map.mapType==='Journey'?'selected':''}>🧭 Journey</option>
                         </select>
                     </div>
                 </div>
@@ -15504,6 +15631,7 @@ function renderMapCard(map, isOpen = false) {
         <p class="mt-1 text-sm text-gray-600">${[
             _mapTypeEmojiBadge + ' ' + escapeHtml(_mapType),
             placesCount + (placesCount === 1 ? ' place' : ' places'),
+            map.journeyId ? (() => { const j = journeys.find(x => x.id === map.journeyId); const n = j ? journeyLinkedMaps(j).length : 0; return n + ' linked map' + (n === 1 ? '' : 's'); })() : '',
             favouritesCount + (favouritesCount === 1 ? ' favourite' : ' favourites'),
             mapSizeText(map) || '',
             map.folder && mapLibQuery.trim() ? '📁 ' + escapeHtml(map.folder) : ''
@@ -15563,6 +15691,7 @@ function renderMapCard(map, isOpen = false) {
                 </div>
 
                 ${photoHtml}
+                ${journeyMapCardHtml(map)}
 
                 ${actions}
                 ${mapMenuHtml(map)}
