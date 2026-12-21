@@ -388,8 +388,6 @@ return maplibregl$1;
 
   /* Full-screen map (V1.877): the map element itself fills the screen */
   body.trekta-fs { overflow: hidden; }
-  /* V2.002: a locked map on the Map tab must let the page scroll over every part of it */
-  #place-map-container.trekta-map-locked-scroll, #place-map-container.trekta-map-locked-scroll * { touch-action: pan-y !important; }
   body.trekta-fs #map-fs-btn, body.trekta-fs #map-explore-btn, body.trekta-fs #map-corner-more { display: none; }
   body.trekta-fs #place-map-container { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important;
       height: 100dvh !important; max-height: none !important; z-index: 45 !important; border-radius: 0 !important; margin: 0 !important; border: 0 !important; }
@@ -497,7 +495,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.002
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.003
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1350,7 +1348,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.002';         // change whenever you publish (also the header)
+const APP_VERSION = '2.003';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-21';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -2651,7 +2649,6 @@ window.addEventListener('popstate', () => {
 
 function enterMapFullscreen() {
     isMapFullscreen = true;
-    try { applyMapLock(); } catch (e) {}   // locked full-screen map must not scroll the page
     setMapAttribVisible(true);
     if (typeof mapCanvasExpanded !== 'undefined') mapCanvasExpanded = true;
     fsArmBack();   // Back leaves full screen
@@ -2665,7 +2662,6 @@ function enterMapFullscreen() {
 function exitMapFullscreen(scroll = true) {
     setTimeout(fsDisarmBack, 0);
     isMapFullscreen = false;
-    try { applyMapLock(); } catch (e) {}   // locked map back on the tab: page scrolls over it again
     if (qlPanelOpen === 'fs-') { qlPanelOpen = ''; qlP = ''; }
     setMapAttribVisible(false);
     document.body.classList.remove('trekta-fs');
@@ -2805,20 +2801,7 @@ async function offlineLoadNames() {
     } catch (e) {}
 }
 setTimeout(offlineLoadNames, 1500);
-let _offlineHarvestKey = '';
-setInterval(() => { try {
-    // V2.002: querySourceFeatures over seven layers every 6 seconds, even
-    // on other tabs and with a still map, was steady background work.
-    // Harvest at most once a minute, only on a visible map, and only
-    // when the view has actually moved or zoomed.
-    const m = (currentPage === 'Explore' && exploreMap) ? exploreMap
-        : (currentPage === 'Compass' && _mlMap && _mlMapReady) ? _mlMap : null;
-    if (!m || document.hidden) return;
-    const c = m.getCenter(), key = currentPage + '|' + c.lat.toFixed(3) + '|' + c.lng.toFixed(3) + '|' + m.getZoom().toFixed(1);
-    if (key === _offlineHarvestKey) return;
-    _offlineHarvestKey = key;
-    offlineHarvestFromMap(m);
-} catch (e) {} }, 60000);
+setInterval(() => { try { if (currentPage === 'Explore' && exploreMap) offlineHarvestFromMap(exploreMap); else if (_mlMap && _mlMapReady) offlineHarvestFromMap(_mlMap); } catch (e) {} }, 6000);
 
 /** Names saved on the phone that match what you typed, nearest to the map first. */
 function offlineSearchNames(q, near) {
@@ -3522,21 +3505,7 @@ function addJourneyLayers(map, prefix, beforeId) {
                      'line-opacity': ['case', ['==', ['get', 'passing'], true], 0.35, 0.6] } }, before);
     } catch (e) {}
 }
-let _journeyLayersSig = '';
 function refreshJourneyLayers() {
-    // V2.002: rebuilding every journey GeoJSON + passed-map scan on every
-    // call (saves, toggles, edits) re-uploaded all journey points to the
-    // map. Skip when nothing drawn has changed.
-    try {
-        const open = Array.isArray(maps) ? maps.find(m => m && m.status === 'Open') : null;
-        const sig = [showJourneys ? 1 : 0, open ? open.id : '', Array.from(hiddenPassingJourneys).sort().join(',')]
-            .join('|') + '#' + (journeys || []).map(j => [j.id, j.mapId || '', (j.pts || []).length, j.end || 0, j.mode || ''].join(':')).join('|')
-            + '#' + (maps || []).map(m => m.id + ':' + (m.dateLastChanged || 0) + ':' + (m.tracks || []).filter(t => t && t.journeyId).map(t => t.journeyId + (t.isVisible === false ? '0' : '1')).join(',')).join('|');
-        const hasSrc = (_mlMap && _mlMap.getSource && _mlMap.getSource('trekta-journeys'))
-            || (typeof exploreMap !== 'undefined' && exploreMap && exploreMap.getSource && exploreMap.getSource('ex-journeys'));
-        if (sig === _journeyLayersSig && hasSrc) return;
-        _journeyLayersSig = sig;
-    } catch (e) {}
     try { exploreMap && exploreMap.getSource('ex-journeys') && exploreMap.getSource('ex-journeys').setData(journeysGeoJson(false)); } catch (e) {}
     try { _mlMap && _mlMap.getSource('trekta-journeys') && _mlMap.getSource('trekta-journeys').setData(journeysGeoJson(true)); } catch (e) {}
     try { exploreMap && exploreMap.getSource('ex-passed-maps') && exploreMap.getSource('ex-passed-maps').setData(journeyPassedMapsGeoJson(journeyPassedMapsShown(false))); } catch (e) {}
@@ -3544,22 +3513,7 @@ function refreshJourneyLayers() {
 }
 
 // --- journey maps ---
-const _journeyBboxCache = new Map();
-function journeyBbox(j) {
-    // V2.002: cached by journey identity + point count/end, so passed-map
-    // checks can reject far journeys without scanning every segment.
-    const key = j && j.id ? String(j.id) + '|' + ((j.pts || []).length) + '|' + (j.end || 0) : '';
-    if (key && _journeyBboxCache.has(key)) return _journeyBboxCache.get(key);
-    let w = 180, s = 90, e = -180, n = -90; (j.pts || []).forEach(p => { w = Math.min(w, p[2]); e = Math.max(e, p[2]); s = Math.min(s, p[1]); n = Math.max(n, p[1]); });
-    const bb = [w, s, e, n];
-    if (key) { if (_journeyBboxCache.size > 500) _journeyBboxCache.clear(); _journeyBboxCache.set(key, bb); }
-    return bb;
-}
-function journeyBboxHits(j, bb) {
-    if (!j || !bb) return false;
-    const b = journeyBbox(j);
-    return !(b[2] < bb.minLon || b[0] > bb.maxLon || b[3] < bb.minLat || b[1] > bb.maxLat);
-}
+function journeyBbox(j) { let w = 180, s = 90, e = -180, n = -90; j.pts.forEach(p => { w = Math.min(w, p[2]); e = Math.max(e, p[2]); s = Math.min(s, p[1]); n = Math.max(n, p[1]); }); return [w, s, e, n]; }
 // --- V1.967/V1.985: every finished journey belongs to its own journey map,
 // linked by id (nothing copied). My Maps shows that map; there are no loose journeys. ---
 
@@ -4096,59 +4050,15 @@ function journeySyncFromRoute(j) {
 // --- other maps a journey passes through ---
 /** The area a map covers, from its places, planned routes and journeys
  *  (not counting the journey being asked about), with a margin. */
-// V2.001: map areas are worked out once and reused. Before, every Map
-// page redraw rescanned every journey point for every map (and again for
-// every journey), which could stall the Map tab on a phone with several
-// journey maps. The cache is rebuilt only when a cheap fingerprint of
-// the maps/journeys changes. A journey's own line never counts towards
-// another map's area: journey tracks are left out here and the journeys
-// belonging to a map are added from the journey records themselves.
-let _journeyAreaCache = { key: '', byMapId: new Map() };
-function _journeyAreaKey() {
-    let k = (Array.isArray(maps) ? maps.length : 0) + '/' + (Array.isArray(journeys) ? journeys.length : 0);
-    (Array.isArray(maps) ? maps : []).forEach(m => {
-        if (!m) return;
-        k += '|' + m.id + ':' + (m.dateLastChanged || 0) + ':' + ((m.targets || []).length) + ':' + ((m.tracks || []).length)
-            + ':' + (m.tracks || []).reduce((n, t) => n + ((t && t.points) ? t.points.length : 0), 0);
-    });
-    (Array.isArray(journeys) ? journeys : []).forEach(j => {
-        if (j) k += '|' + j.id + ':' + (j.mapId || '') + ':' + ((j.pts || []).length) + ':' + (j.end || 0);
-    });
-    return k;
-}
-function journeyMapAreaBboxes() {
-    const key = _journeyAreaKey();
-    if (_journeyAreaCache.key === key) return _journeyAreaCache.byMapId;
-    const acc = new Map();
-    const eat = (id, lat, lon) => {
-        if (!isFinite(lat) || !isFinite(lon)) return;
-        let a = acc.get(String(id));
-        if (!a) { a = { minLat: 90, maxLat: -90, minLon: 180, maxLon: -180, n: 0 }; acc.set(String(id), a); }
-        a.n++; if (lat < a.minLat) a.minLat = lat; if (lat > a.maxLat) a.maxLat = lat;
-        if (lon < a.minLon) a.minLon = lon; if (lon > a.maxLon) a.maxLon = lon;
-    };
-    (Array.isArray(maps) ? maps : []).forEach(map => {
-        if (!map) return;
-        (map.targets || []).forEach(t => { const c = t && parseLatLonStr(t.coordinates || ''); if (c) eat(map.id, c.lat, c.lon); });
-        (map.tracks || []).forEach(t => { if (t && !t.journeyId) (t.points || []).forEach(pt => eat(map.id, pt.lat, pt.lon)); });
-    });
-    (Array.isArray(journeys) ? journeys : []).forEach(j => {
-        if (j && j.mapId) (j.pts || []).forEach(pt => eat(j.mapId, pt[1], pt[2]));
-    });
-    const byMapId = new Map();
-    acc.forEach((a, id) => {
-        if (!a.n) return;
-        const latM = 1000 / 111132, lonM = 1000 / (111320 * Math.max(0.2, Math.cos((a.minLat + a.maxLat) / 2 * Math.PI / 180)));
-        byMapId.set(id, { minLat: a.minLat - latM, maxLat: a.maxLat + latM, minLon: a.minLon - lonM, maxLon: a.maxLon + lonM });
-    });
-    _journeyAreaCache = { key, byMapId };
-    return byMapId;
-}
 function journeyMapAreaBbox(map, excludeJourneyId) {
-    if (!map) return null;
-    // The cached area never includes the asked-about journey in another
-    // map (see above), so it serves both callers.
-    return journeyMapAreaBboxes().get(String(map.id)) || null;
+    let minLat = 90, maxLat = -90, minLon = 180, maxLon = -180, n = 0;
+    const eat = (lat, lon) => { if (!isFinite(lat) || !isFinite(lon)) return; n++; if (lat < minLat) minLat = lat; if (lat > maxLat) maxLat = lat; if (lon < minLon) minLon = lon; if (lon > maxLon) maxLon = lon; };
+    (map.targets || []).forEach(t => { const c = parseLatLonStr(t.coordinates || ''); if (c) eat(c.lat, c.lon); });
+    (map.tracks || []).forEach(t => { if (excludeJourneyId && t.journeyId === excludeJourneyId) return; (t.points || []).forEach(p => eat(p.lat, p.lon)); });
+    journeys.forEach(j => { if (j.mapId === map.id && j.id !== excludeJourneyId) (j.pts || []).forEach(p => eat(p[1], p[2])); });
+    if (!n) return null;
+    const latM = 1000 / 111132, lonM = 1000 / (111320 * Math.max(0.2, Math.cos((minLat + maxLat) / 2 * Math.PI / 180)));
+    return { minLat: minLat - latM, maxLat: maxLat + latM, minLon: minLon - lonM, maxLon: maxLon + lonM };
 }
 function segHitsBbox(a, b, bb) {
     const inB = p => p[0] >= bb.minLat && p[0] <= bb.maxLat && p[1] >= bb.minLon && p[1] <= bb.maxLon;
@@ -4167,7 +4077,7 @@ function journeyMapsPassedThrough(j) {
     maps.forEach(map => {
         if (map.id === j.mapId || String(map.id).startsWith('__') || map.isDemo || map.status === 'Archived') return;
         const bb = journeyMapAreaBbox(map, j.id);
-        if (!bb || !journeyBboxHits(j, bb)) return;   // V2.002: no segment scan for far maps
+        if (!bb) return;
         let first = -1;
         for (let i = 0; i < line.length - 1; i++) if (segHitsBbox(line[i], line[i + 1], bb)) { first = i; break; }
         if (first < 0) return;
@@ -4189,8 +4099,7 @@ function journeysPassingThroughMap(openMap) {
     return journeys
         .filter(j => j && String(j.mapId || '') !== String(openMap.id)
             && !String(j.id).startsWith('__tj')
-            && Array.isArray(j.pts) && j.pts.length >= 2
-            && journeyBboxHits(j, bb))   // V2.002: far journeys cost one bbox test, not a full line scan
+            && Array.isArray(j.pts) && j.pts.length >= 2)
         .map(j => {
             const line = j.pts.map(p => [p[1], p[2]]);
             let hit = false;
@@ -12477,7 +12386,7 @@ function processLiveGpsPosition(position) {
 
     // Auto-refresh interval
     if (autoRefreshIntervalId === null) {
-        autoRefreshIntervalId = setInterval(() => { updateMapWithUserLocationAndRender(); }, 4000);   // V2.002: safety net only; GPS fixes move the dot
+        autoRefreshIntervalId = setInterval(() => { updateMapWithUserLocationAndRender(); }, 1000);
         console.log('Live Map GPS Watch and auto-refresh interval started.');
     }
 
@@ -13002,7 +12911,7 @@ function startCompassAutoRefresh() {
         autoRefreshIntervalId = setInterval(() => {
             if (currentPage !== 'Compass') return;
             updateMapWithUserLocationAndRender();
-        }, 4000); // V2.002: safety net only - GPS fixes drive the dot; 800ms full refreshes stalled the tab
+        }, 800); // was 3000; 800ms feels much more responsive
         console.log("Compass auto-refresh started/resumed (safety net).");
     }
 }
@@ -13058,27 +12967,14 @@ function updateMapWithUserLocationAndRender() {
     if (_mlMap && _mlMapReady) {
         const openMap = maps.find(s => s.status === 'Open');
         if (openMap) {
-            const userCoord = showUserPosition ? (smoothedUserCoords || currentUserCoords) : null;
-            // V2.002: do nothing at all when nothing drawn has changed.
-            // Before, this ran every 800ms (and on GPS fixes), rebuilding
-            // the overlay and re-uploading nav/follow/accuracy GeoJSON,
-            // and snapping the scroll back - the tab felt frozen.
-            const recPts = (openMap.tracks || []).reduce((n, t) => n + (t && t.isRecording && t.points ? t.points.length : 0), 0);
-            const sig = [openMap.id, openMap.dateLastChanged || 0, (openMap.targets || []).length,
-                (openMap.tracks || []).length, recPts,
-                userCoord ? userCoord.lat.toFixed(5) + ',' + userCoord.lon.toFixed(5) : '',
-                Math.round(currentUserAccuracy || 0), showUserPosition ? 1 : 0,
-                showMapRoutes ? 1 : 0, showJourneys ? 1 : 0, navigationPlaceId || '', followRouteId || ''].join('|');
-            if (sig === updateMapWithUserLocationAndRender._sig) return;
-            updateMapWithUserLocationAndRender._sig = sig;
             const places = getActivePlaces(openMap).filter(
                 t => t.coordinates && t.coordinates.includes(',') && t.coordinates !== 'No GPS logged'
             );
+            const userCoord = showUserPosition ? (smoothedUserCoords || currentUserCoords) : null;
             renderPlacePlot(places, userCoord);
         }
-        // V2.001: no attachPageEventListeners() here - the DOM did not
-        // change, and re-wiring every 800ms stacked thousands of duplicate
-        // listeners on the same buttons/checkboxes, freezing the Map tab.
+        if (savedScroll > 0) requestAnimationFrame(() => window.scrollTo(0, savedScroll));
+        attachPageEventListeners();
         return;
     }
 
@@ -17470,8 +17366,7 @@ function rerenderCompassIfActive() {
             // Update GPS button text to reflect current state
             const gpsBtn = document.getElementById('toggle-gps-btn');
             if (gpsBtn) updateGpsBtnLook(gpsBtn);
-            // V2.001: light refresh, DOM unchanged - do not re-wire
-            // listeners (see updateMapWithUserLocationAndRender).
+            if (typeof attachPageEventListeners === 'function') attachPageEventListeners();
             return;
         }
 
@@ -17636,29 +17531,12 @@ function clearMapLibreOverlay() {
     if (_mlUserMarker) { _mlUserMarker.remove(); _mlUserMarker = null; }
 }
 
-let _mlOverlaySig = '';
 function updateMapLibreOverlay(parsedCoords, drawRoutes, userCoord, invZoom, pinZoomScale, routesOnly) {
     if (!_mlMap) return;
     if (!_mlMapReady) {
         _mlPendingOverlay = { parsedCoords, drawRoutes, userCoord, invZoom, pinZoomScale };
         return;
     }
-    // V2.001: the Map tab refreshes about once a second. Rebuilding every
-    // route/place feature and re-uploading it to the map each time made
-    // the tab feel unresponsive, especially with long journey lines.
-    // Skip that work when nothing drawn has changed; the blue dot,
-    // accuracy ring and navigation/follow overlays still update below.
-    const _sig = (routesOnly ? 'R' : 'F') + '|' + (drawRoutes || []).map(r => {
-        const pts = (r && r.points) || [], last = pts[pts.length - 1] || {};
-        return [r && r.id, pts.length, last.lat, last.lon, r && r.isRecording ? 1 : 0,
-                r && r.color, r && r.type, r && r.name].join(':');
-    }).join('|') + '#' + (parsedCoords || []).filter(t => !t.isUser).map(t =>
-        [t.id, t.lat, t.lon, t.type, t.status, t.favourite || t.isFavourite ? 1 : 0, t.description].join(':')
-    ).join('|') + '#' + [showMapRoutes, showJourneys, showMapPlaces, showMapPlaceLabels, showMapFavourites].join(',');
-    const _unchanged = _sig === _mlOverlaySig && !!_mlMap.getSource('trekta-routes')
-        && (routesOnly || !!_mlMap.getSource('trekta-places'));
-    if (!_unchanged) {
-    _mlOverlaySig = _sig;
     // ── Routes as GeoJSON ────────────────────────────────────────────────────
     const routeFeatures = [];
     drawRoutes.forEach(route => routeLineParts(route).forEach(part => routeFeatures.push({   // V1.918: gaps drawn dashed
@@ -17822,7 +17700,6 @@ function updateMapLibreOverlay(parsedCoords, drawRoutes, userCoord, invZoom, pin
         });
     }
 
-    } // end unchanged-overlay skip (V2.001)
     // ── User position marker ─────────────────────────────────────────────────
     if (userCoord) {
         const isRecording = isAnyRouteRecording ? isAnyRouteRecording() : false;
@@ -17857,11 +17734,9 @@ function updateMapLibreOverlay(parsedCoords, drawRoutes, userCoord, invZoom, pin
  * to the places then - so your position could arrive off-screen and stay there.
  * If you are off-screen and have not moved the map yourself, widen it to include you.
  */
-let _keepUserLastFit = 0;
 function keepUserOnMap(userCoord) {
     try {
         if (!_mlMap || !_mlMapReady || _mlUserInteracted) return;
-        if (Date.now() - _keepUserLastFit < 15000) return;   // V2.002: never refit on every refresh
         if (!userCoord || !isFinite(userCoord.lat) || !isFinite(userCoord.lon)) return;
         const b = _mlMap.getBounds();
         if (b.contains([userCoord.lon, userCoord.lat])) return;
@@ -17869,49 +17744,22 @@ function keepUserOnMap(userCoord) {
         const nb = [[Math.min(base[0][0], userCoord.lon), Math.min(base[0][1], userCoord.lat)],
                     [Math.max(base[1][0], userCoord.lon), Math.max(base[1][1], userCoord.lat)]];
         _mlLastBounds = nb;            // Reset also includes you from now on
-        _keepUserLastFit = Date.now();
-        _mlMap.fitBounds(nb, { animate: false, padding: 30, maxZoom: 17 });
+        _mlMap.fitBounds(nb, { animate: true, duration: 600, padding: 30, maxZoom: 17 });
     } catch (e) { /* never let this stop the map */ }
 }
 
 // ---- Map lock (V1.886): stops touches moving or zooming the map (taps on places still work) ----
 let mapLocked = (() => { try { return localStorage.getItem('trekta_map_locked') !== '0'; } catch (e) { return false; } })();
-// V2.000: only touch a map's handlers when the lock state actually changes
-// for that map. V1.999 re-applied the lock on every map sync (every GPS
-// redraw) and redrew the Map page on every lock change, which stalled the
-// Map tab on the phone.
-const _mapLockApplied = new WeakMap();
 function applyMapLock() {
     const how = mapLocked ? 'disable' : 'enable';
     const mapsToLock = [];
-    try { if (_mlMap) mapsToLock.push({ m: _mlMap, scrollPage: !(typeof isMapFullscreen !== 'undefined' && isMapFullscreen) }); } catch (e) {}
-    try { if (typeof exploreMap !== 'undefined' && exploreMap) mapsToLock.push({ m: exploreMap, scrollPage: false }); } catch (e) {}
-    mapsToLock.forEach(({ m, scrollPage }) => {
-        if (_mapLockApplied.get(m) !== mapLocked) {   // handlers only on a real change
-            _mapLockApplied.set(m, mapLocked);
-            ['dragPan', 'scrollZoom', 'boxZoom', 'doubleClickZoom', 'dragRotate', 'touchZoomRotate', 'touchPitch', 'keyboard'].forEach(k => {
-                try { if (m[k] && m[k][how]) m[k][how](); } catch (e) {}
-            });
-            try { if (!mapLocked) m.touchZoomRotate.disableRotation(); } catch (e) {}   // pinch zooms, never rotates
-        }
-        // As in Detekta: a locked map on the Map tab lets the page scroll
-        // up and down over it (touch-action pan-y), instead of swallowing
-        // every touch and leaving the tab feeling unresponsive. V2.001:
-        // set it on every container the touch can land on, not just the
-        // canvas - the outer boxes kept touch-action:none, so the page
-        // still would not scroll over a locked map.
-        try {
-            const pc = document.getElementById('place-map-container');
-            if (pc) pc.classList.toggle('trekta-map-locked-scroll', !!(mapLocked && scrollPage));
-        } catch (e) {}
-        try {
-            const ta = (mapLocked && scrollPage) ? 'pan-y' : 'none';
-            const els = [];
-            try { const c = m.getContainer && m.getContainer(); if (c) els.push(c, c.parentElement); } catch (e) {}
-            try { const cc = m.getCanvasContainer && m.getCanvasContainer(); if (cc) els.push(cc); } catch (e) {}
-            try { const cv = m.getCanvas && m.getCanvas(); if (cv) els.push(cv); } catch (e) {}
-            els.forEach(el => { if (el && el.style && el.style.touchAction !== ta) el.style.touchAction = ta; });
-        } catch (e) {}
+    try { if (_mlMap) mapsToLock.push(_mlMap); } catch (e) {}
+    try { if (typeof exploreMap !== 'undefined' && exploreMap) mapsToLock.push(exploreMap); } catch (e) {}
+    mapsToLock.forEach(m => {
+        ['dragPan', 'scrollZoom', 'boxZoom', 'doubleClickZoom', 'dragRotate', 'touchZoomRotate', 'keyboard'].forEach(k => {
+            try { if (m[k] && m[k][how]) m[k][how](); } catch (e) {}
+        });
+        try { if (!mapLocked) m.touchZoomRotate.disableRotation(); } catch (e) {}   // pinch zooms, never rotates
     });
 }
 function setMapLocked(on, quiet) {
@@ -17932,11 +17780,8 @@ function setMapLocked(on, quiet) {
         b.innerHTML = `<i class="fas ${mapLocked ? 'fa-lock' : 'fa-lock-open'}"></i>`;
     });
     if (!quiet) showMessage(mapLocked ? 'Map locked — touches can’t move it. Tap a place to see it.' : 'Map unlocked — drag to move, pinch to zoom.', 'info');
-    // V2.000: no page redraw here. The padlock(s) above are updated in
-    // place and the handlers are toggled on the live map, as in Detekta.
-    // Redrawing the Map page (regenerating the whole overlay and
-    // detaching/reattaching the map) on every lock change is what made
-    // the Map tab unresponsive in V1.999.
+    try { if (typeof currentPage !== 'undefined' && currentPage === 'Explore') render(); else rerenderCompassIfActive(); } catch (e) { try { render(); } catch (_) {} }
+    try { renderFsControls(); } catch (e) {}
 }
 
 // ---------------------------------------------------------------------
@@ -18076,46 +17921,18 @@ function updateGpsBtnLook(btn) {
     btn.title = (showUserPosition ? 'Hide' : 'Show') + ' my position';
     btn.classList.toggle('fs-ctl-on', !!showUserPosition);
 }
-/** V1.999: the two lock choices, shown in place. Opening them used to
- *  redraw the whole Map page (detaching and reattaching the live map),
- *  which could lose the tap that chose Lock map, so the map never locked.
- *  Detekta's choices simply appear beside the padlock; now Trekta's do too. */
-function lockPickPanelHtml() {
-    const b = 'class="rounded-lg flex flex-col items-center justify-center" style="width:78px;height:56px;font-size:11px;font-weight:700;line-height:1.15;';
-    return `<div class="lock-pick-panel fs-panel rounded-xl p-1 flex gap-1" style="position:absolute;right:calc(100% + 8px);top:50%;transform:translateY(-50%);z-index:8;">
-            <button type="button" onclick="chooseMapLock()" ${b}${mapLocked ? 'background-color: rgb(var(--color-primary));color:#fff;' : 'color:#374151;'}">
-                <i class="fas ${mapLocked ? 'fa-lock-open' : 'fa-lock'}" style="font-size:18px;margin-bottom:3px;"></i>${mapLocked ? 'Unlock map' : 'Lock map'}</button>
-            <button type="button" onclick="choosePocketLock()" ${b}background:#111827;color:#fff;">
-                <span style="font-size:18px;margin-bottom:3px;">${POCKET_ICO}</span>Pocket lock</button>
-        </div>`;
-}
-function closeLockPick() {
-    lockPick = false;
-    document.querySelectorAll('.lock-pick-panel').forEach(el => el.remove());
-    document.querySelectorAll('button.lock-ctl-btn').forEach(b => {
-        b.setAttribute('aria-expanded', 'false');
-        b.classList.toggle('fs-ctl-on', mapLocked);
-    });
-}
-function toggleLockPick(btn) {
-    if (lockPick) { closeLockPick(); return; }
-    lockPick = true;
-    document.querySelectorAll('.lock-pick-panel').forEach(el => el.remove());
-    const wrap = btn && btn.closest ? btn.closest('.lock-pick-wrap') : null;
-    if (wrap) wrap.insertAdjacentHTML('beforeend', lockPickPanelHtml());
-    document.querySelectorAll('button.lock-ctl-btn').forEach(b => {
-        b.setAttribute('aria-expanded', String(b === btn));
-        b.classList.toggle('fs-ctl-on', mapLocked || b === btn);
-    });
-}
-function chooseMapLock() { lockPick = false; setMapLocked(!mapLocked); }
-function choosePocketLock() { closeLockPick(); pocketLock(true, true); }
 /** The lock: a plain padlock. Tap for two choices: lock the map (touches can't move it), or pocket lock (the whole screen), as in Detekta. */
 function mapLockBtnHtml(extraStyle, big) {
+    const b = 'class="rounded-lg flex flex-col items-center justify-center" style="width:78px;height:56px;font-size:11px;font-weight:700;line-height:1.15;';
     return `<div class="lock-pick-wrap" style="${extraStyle ? 'position:absolute;' + extraStyle + 'z-index:8;' : 'position:relative;'}">
-        <button type="button" id="lock-ctl-btn" onclick="toggleLockPick(this)" title="${mapLocked ? 'Map locked' : 'Lock'}" aria-label="Lock" aria-expanded="${lockPick}"
+        <button type="button" id="lock-ctl-btn" onclick="lockPick=!lockPick;ctlRerender()" title="${mapLocked ? 'Map locked' : 'Lock'}" aria-label="Lock" aria-expanded="${lockPick}"
             class="fs-ctl lock-ctl-btn ${big ? 'w-12 h-12' : 'w-11 h-11'} rounded-xl flex items-center justify-center flex-none ${mapLocked || lockPick ? 'fs-ctl-on' : ''}"><i class="fas ${mapLocked ? 'fa-lock' : 'fa-lock-open'}"></i></button>
-        ${lockPick ? lockPickPanelHtml() : ''}
+        ${lockPick ? `<div class="lock-pick-panel fs-panel rounded-xl p-1 flex gap-1" style="position:absolute;right:calc(100% + 8px);top:50%;transform:translateY(-50%);z-index:8;">
+            <button type="button" onclick="lockPick=false;toggleMapLock()" ${b}${mapLocked ? 'background-color: rgb(var(--color-primary));color:#fff;' : 'color:#374151;'}">
+                <i class="fas ${mapLocked ? 'fa-lock-open' : 'fa-lock'}" style="font-size:18px;margin-bottom:3px;"></i>${mapLocked ? 'Unlock map' : 'Lock map'}</button>
+            <button type="button" onclick="lockPick=false;ctlRerender();pocketLock(true, true)" ${b}background:#111827;color:#fff;">
+                <span style="font-size:18px;margin-bottom:3px;">${POCKET_ICO}</span>Pocket lock</button>
+        </div>` : ''}
     </div>`;
 }
 
@@ -18199,7 +18016,6 @@ function initOrSyncMapLibre(centerLon, centerLat, minLon, minLat, maxLon, maxLat
 
         _mlMap.on('load', () => {
             _mlMapReady = true;
-            try { applyMapLock(); } catch (e) {}   // a fresh map starts with the lock as set
             const bounds = _mlPendingBounds || [[minLon, minLat], [maxLon, maxLat]];
             _mlLastBounds = bounds;
             _mlMap.resize();
@@ -18380,14 +18196,8 @@ function startNavigationTo(place, map) {
     setTimeout(() => { const mc = document.getElementById('place-map-container'); if (mc && !isMapFullscreen) mc.scrollIntoView({ block: 'center' }); }, 700);
 }
 /** Draw / update the line and the bar on the Map tab's map. */
-let _navOverlaySig = '';
 function updateNavOverlay() {
     if (!_mlMap || !_mlMapReady) return;
-    // V2.002: no setData/rebuild when nothing changed (was every refresh)
-    const _nsig = [navigationPlaceId || '', smoothedUserCoords ? smoothedUserCoords.lat.toFixed(5) + ',' + smoothedUserCoords.lon.toFixed(5) : '',
-        Math.round(currentUserAccuracy || 0), isMapFullscreen ? 1 : 0].join('|');
-    if (_nsig === _navOverlaySig && _mlMap.getSource('trekta-nav')) return;
-    _navOverlaySig = _nsig;
     const place = navPlaceObj();
     const pc = place && parseLatLonStr(place.coordinates);
     const u = (typeof smoothedUserCoords !== 'undefined' && smoothedUserCoords) || (typeof currentUserCoords !== 'undefined' && currentUserCoords) || null;
@@ -18639,14 +18449,8 @@ function followLocate(pts, u, offLimit) {
     }
     return { ...best, total: cum[cum.length - 1] };
 }
-let _followOverlaySig = '';
 function updateFollowOverlay() {
     if (!_mlMap || !_mlMapReady) return;
-    const _fsig = [followRouteId || '', followReversed ? 1 : 0,
-        smoothedUserCoords ? smoothedUserCoords.lat.toFixed(5) + ',' + smoothedUserCoords.lon.toFixed(5) : '',
-        Math.round(currentUserAccuracy || 0), isMapFullscreen ? 1 : 0, _followFitPending ? 1 : 0].join('|');
-    if (_fsig === _followOverlaySig && _mlMap.getSource('trekta-follow')) return;
-    _followOverlaySig = _fsig;
     const route = followRouteObj();
     const pts = followPoints(route);
     const u = (typeof smoothedUserCoords !== 'undefined' && smoothedUserCoords) || (typeof currentUserCoords !== 'undefined' && currentUserCoords) || null;
@@ -18753,14 +18557,8 @@ function accuracyCircleGeoJson(lat, lon, r) {
     for (let i = 0; i <= 48; i++) { const a = i / 48 * 2 * Math.PI; pts.push([lon + r * Math.sin(a) / mLon, lat + r * Math.cos(a) / mLat]); }
     return { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [pts] } };
 }
-let _accCircleSig = '';
 function updateAccuracyCircle() {
     if (!_mlMap || !_mlMapReady) return;
-    const _asig = [showUserPosition ? 1 : 0,
-        smoothedUserCoords ? smoothedUserCoords.lat.toFixed(5) + ',' + smoothedUserCoords.lon.toFixed(5) : '',
-        Math.round(currentUserAccuracy || 0)].join('|');
-    if (_asig === _accCircleSig && _mlMap.getSource('trekta-acc')) return;
-    _accCircleSig = _asig;
     const u = (typeof smoothedUserCoords !== 'undefined' && smoothedUserCoords) || (typeof currentUserCoords !== 'undefined' && currentUserCoords) || null;
     const acc = (typeof currentUserAccuracy === 'number' && isFinite(currentUserAccuracy)) ? currentUserAccuracy : 0;
     const show = !!(showUserPosition && u && isFinite(u.lat) && isFinite(u.lon) && acc > 0 && acc < 500);
@@ -18919,36 +18717,6 @@ function renderPlacePlot(places, userCoordsOrNull = null) {
         !isNaN(effectiveUserCoords.lat) &&
         !isNaN(effectiveUserCoords.lon);
     updateGpsWaitBadge(!hasUserGPS && showUserPosition);   // V1.955: say when the map is still waiting for a fix
-
-    // V2.001 fast path: with the live map ready, the pin/route HTML and
-    // SVG built below are thrown away (the map draws GeoJSON instead),
-    // yet they were rebuilt on every refresh - every route point, every
-    // 800ms. Go straight to the overlay update.
-    if (typeof _mlMap !== 'undefined' && _mlMap && _mlMapReady) {
-        const _om = maps.find(m => m && m.status === 'Open');
-        const _parsed = (places || []).map(t => {
-            const parts = String((t && t.coordinates) || '').split(',').map(c => parseFloat(String(c).trim()));
-            return { id: t.id, lat: parts[0], lon: parts[1], description: t.description, type: t.type,
-                     findType: t.findType, category: t.category, status: t.status, rating: t.rating,
-                     accuracy: parseFloat(t.accuracy) || 0, centerOnMap: !!t.centerOnMap,
-                     isFavourite: !!t.isFavourite || (String(t.type || '').toLowerCase() === 'find'),
-                     favourite: !!t.favourite, isUser: false };
-        }).filter(c => isFinite(c.lat) && isFinite(c.lon));
-        const _visible = (_om && Array.isArray(_om.tracks))
-            ? _om.tracks.filter(t => t && t.isVisible !== false && Array.isArray(t.points) && t.points.length > 1) : [];
-        const _draw = _visible.filter(r => isJourneyTrack(r, _om) ? showJourneys : showMapRoutes);
-        const _user = hasUserGPS ? { id: 'user', lat: effectiveUserCoords.lat, lon: effectiveUserCoords.lon,
-            description: 'You', type: 'User', category: '', status: '', accuracy: (typeof currentUserAccuracy === 'number' ? currentUserAccuracy : 0),   // V2.002: was userAccuracy, declared later - every refresh threw
-            centerOnMap: false, isFavourite: false, isUser: true } : null;
-        requestAnimationFrame(() => {
-            updateMapLibreOverlay(_parsed, _draw, _user, invZoom, pinZoomScale);
-            try { applyMapLock(); } catch (e) {}
-        });
-        const _h = isMapFullscreen ? 'calc(100vh - 140px)' : Math.min(window.innerWidth - 32, 480) + 'px';
-        const _ta = (typeof mapLocked !== 'undefined' && mapLocked && !isMapFullscreen) ? 'pan-y' : 'none';
-        return '<div class="relative w-full bg-transparent rounded-xl border border-gray-200 overflow-hidden"'
-            + ' style="height: ' + _h + ';touch-action:' + _ta + ';" id="place-map-container"></div>';
-    }
 
     const userAccuracy = (typeof currentUserAccuracy === 'number') ? currentUserAccuracy : 0;
     const diameterInMeters = userAccuracy * 2;
@@ -20318,17 +20086,15 @@ function renderTrackPanel(openMap, kind) {
                 ? route.points.filter(p => p && p.alt != null && isFinite(p.alt))
                 : [];
             // Filter altitude spikes (>100m from median)
-            const _altStep = Math.max(1, Math.floor(_altPtsRaw.length / 2000));
-            const _altSorted = _altPtsRaw.filter((p, i) => i % _altStep === 0).map(p => p.alt).sort((a,b) => a-b);   // V2.002: sampled median
+            const _altSorted = _altPtsRaw.map(p => p.alt).slice().sort((a,b) => a-b);
             const _altMedian = _altSorted[Math.floor(_altSorted.length / 2)] || 0;
             const _altPts = _altPtsRaw.filter(p => Math.abs(p.alt - _altMedian) <= 100);
             let _elevHtml = '';
             let _elevGraphHtml = '';
             if (_altPts.length >= 2) {
-                let _mn = Infinity, _mx = -Infinity;
-                _altPts.forEach(p => { if (p.alt < _mn) _mn = p.alt; if (p.alt > _mx) _mx = p.alt; });
-                const _minAlt = Math.round(_mn);
-                const _maxAlt = Math.round(_mx);
+                const _alts = _altPts.map(p => p.alt);
+                const _minAlt = Math.round(Math.min.apply(null, _alts));
+                const _maxAlt = Math.round(Math.max.apply(null, _alts));
                 let _ascent = 0, _descent = 0;
                 for (let _i = 1; _i < _altPts.length; _i++) {
                     const _diff = _altPts[_i].alt - _altPts[_i-1].alt;
@@ -20345,9 +20111,8 @@ function renderTrackPanel(openMap, kind) {
                 const _graphColor = routeDisplayColor(route);
                 const _range = _maxAlt - _minAlt || 1;
                 const _w = 100, _h = 20; // viewBox units
-                const _gStep = Math.max(1, Math.ceil(_altPts.length / 240));   // V2.002: graph needs 240 points, not every GPS point
-                const _pts = _altPts.filter(function(p, i) { return i % _gStep === 0 || i === _altPts.length - 1; }).map(function(p, i, arr) {
-                    const x = (_w * i / Math.max(1, arr.length - 1)).toFixed(2);
+                const _pts = _altPts.map(function(p, i) {
+                    const x = (_w * i / (_altPts.length - 1)).toFixed(2);
                     const y = (_h - _h * (p.alt - _minAlt) / _range).toFixed(2);
                     return x + ',' + y;
                 }).join(' ');
@@ -23390,8 +23155,6 @@ if (privacyBtn) {
 const routeVisibilityToggles = document.querySelectorAll('.route-visibility-toggle');
 if (routeVisibilityToggles && routeVisibilityToggles.length > 0) {
     routeVisibilityToggles.forEach(cb => {
-        if (cb.dataset.trektaWired) return;   // V2.001: once per element
-        cb.dataset.trektaWired = '1';
         cb.addEventListener('change', (e) => {
             e.preventDefault();
             e.stopPropagation();
@@ -24419,8 +24182,7 @@ function buildElevationGraphHtml(openMap, onlyRoute) {
             .filter(function(p) { return p && p.alt != null && isFinite(p.alt); });
         if (rawPts.length < 2) return;
         // Compute median altitude for spike filtering
-        var _mStep = Math.max(1, Math.floor(rawPts.length / 2000));
-        var sorted = rawPts.filter(function(p, i) { return i % _mStep === 0; }).map(function(p) { return p.alt; }).sort(function(a,b){return a-b;});
+        var sorted = rawPts.map(function(p) { return p.alt; }).slice().sort(function(a,b){return a-b;});
         var median = sorted[Math.floor(sorted.length / 2)];
         var pts = rawPts.filter(function(p) { return Math.abs(p.alt - median) <= 100; });
         if (pts.length >= 2) {
@@ -24479,13 +24241,12 @@ function buildElevationGraphHtml(openMap, onlyRoute) {
     const polylines = segments.map(function(seg) {
         const color = routeDisplayColor(seg.route);
         const smoothed = smoothAlts(seg.pts);
-        const _step = Math.max(1, Math.ceil(smoothed.length / 300));   // V2.002: downsample the drawn line
-        const pts = smoothed.map(function(p, i) {
+        const pts = smoothed.map(function(p) {
             const x = (cumDist[ptIdx] / totalDist * W).toFixed(2);
             const y = (H - H * (p.alt - globalMin) / range).toFixed(2);
             ptIdx++;
-            return (i % _step === 0 || i === smoothed.length - 1) ? x + ',' + y : null;
-        }).filter(Boolean).join(' ');
+            return x + ',' + y;
+        }).join(' ');
         return '<polyline fill="none" stroke="' + color + '" stroke-width="1.5"'
             + ' stroke-linejoin="round" stroke-linecap="round" points="' + pts + '"/>';
     }).join('');
