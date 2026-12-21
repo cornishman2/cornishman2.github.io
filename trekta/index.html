@@ -465,7 +465,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.979
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.980
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -7727,27 +7727,19 @@ function pocketUpdateText() {
             const jdur = (jh ? jh + ':' + String(jm).padStart(2, '0') : jm) + ':' + String(js2).padStart(2, '0');
             const [col, ico] = journeyStyle(j.type);
             const jmap = (typeof journeyLiveMapName === 'function') ? journeyLiveMapName() : '';
-            el.innerHTML = `<div style="font-size:48px;font-weight:800;line-height:1;text-shadow:0 2px 8px rgba(0,0,0,.45);">${clock}</div>
-                <div style="font-size:18px;margin-top:6px;color:#f3f4f6;">${escapeHtml(dateLine)}</div>
-                <div style="font-size:17px;margin-top:14px;color:${col === '#334155' ? '#cbd5e1' : col};filter:brightness(1.5);"><i class="fas ${ico}"></i> Recording journey · ${escapeHtml(j.type)}</div>
-                ${jmap ? `<div style="font-size:16px;margin-top:4px;color:#e5e7eb;">${escapeHtml(jmap)}</div>` : ''}
-                ${j.town ? `<div style="font-size:14px;margin-top:2px;color:#e5e7eb;">near ${escapeHtml(j.town)}</div>` : ''}
-                <div style="font-size:34px;font-weight:800;margin-top:10px;">${jdur}</div>
-                <div style="font-size:26px;font-weight:700;margin-top:4px;">${(j.metres / 1000).toFixed(1)} km</div>
-                <div style="font-size:16px;margin-top:4px;color:#e5e7eb;">${Math.round(j.mph)} mph · ${Math.round(j.kmh)} km/h</div>`;
+            el.innerHTML = `<div style="display:flex;align-items:baseline;justify-content:center;gap:10px;flex-wrap:wrap;"><span style="font-size:30px;font-weight:800;line-height:1;">${clock}</span><span style="font-size:13px;color:#f3f4f6;">${escapeHtml(dateLine)}</span></div>
+                <div style="font-size:14px;margin-top:6px;color:${col === '#334155' ? '#cbd5e1' : col};filter:brightness(1.5);"><i class="fas ${ico}"></i> Recording journey · ${escapeHtml(j.type)}${jmap ? ' · ' + escapeHtml(jmap) : ''}${j.town ? ' · near ' + escapeHtml(j.town) : ''}</div>
+                <div style="display:flex;align-items:baseline;justify-content:center;gap:14px;flex-wrap:wrap;margin-top:5px;"><span style="font-size:24px;font-weight:800;">${jdur}</span><span style="font-size:20px;font-weight:700;">${(j.metres / 1000).toFixed(1)} km</span><span style="font-size:14px;color:#e5e7eb;">${Math.round(j.mph)} mph · ${Math.round(j.kmh)} km/h</span></div>`;
             return;
         }
-        el.innerHTML = `<div style="font-size:48px;font-weight:800;line-height:1;text-shadow:0 2px 8px rgba(0,0,0,.45);">${clock}</div><div style="font-size:18px;margin-top:6px;color:#f3f4f6;">${escapeHtml(dateLine)}</div><div style="font-size:18px;margin-top:10px;color:#fca5a5;">Not recording</div>`; return;
+        el.innerHTML = `<div style="display:flex;align-items:baseline;justify-content:center;gap:10px;flex-wrap:wrap;"><span style="font-size:30px;font-weight:800;line-height:1;">${clock}</span><span style="font-size:13px;color:#f3f4f6;">${escapeHtml(dateLine)}</span></div><div style="font-size:15px;margin-top:5px;color:#fca5a5;">Not recording</div>`; return;
     }
     const hh = Math.floor(s.secs / 3600), mm = Math.floor((s.secs % 3600) / 60), ss = s.secs % 60;
     const dur = (hh ? hh + ':' + String(mm).padStart(2, '0') : mm) + ':' + String(ss).padStart(2, '0');
     const dist = s.metres >= 1000 ? (s.metres / 1000).toFixed(2) + ' km' : Math.round(s.metres) + ' m';
-    el.innerHTML = `<div style="font-size:48px;font-weight:800;line-height:1;text-shadow:0 2px 8px rgba(0,0,0,.45);">${clock}</div>
-        <div style="font-size:18px;margin-top:6px;color:#f3f4f6;">${escapeHtml(dateLine)}</div>
-        <div style="font-size:15px;margin-top:14px;color:#86efac;"><i class="fas fa-circle" style="font-size:9px;vertical-align:middle;"></i> Recording · ${escapeHtml(s.name)}</div>
-        <div style="font-size:13px;margin-top:2px;color:#e5e7eb;">${escapeHtml(s.map)}</div>
-        <div style="font-size:30px;font-weight:700;margin-top:8px;">${dur}</div>
-        <div style="font-size:22px;margin-top:4px;">${dist}</div>`;
+    el.innerHTML = `<div style="display:flex;align-items:baseline;justify-content:center;gap:10px;flex-wrap:wrap;"><span style="font-size:30px;font-weight:800;line-height:1;">${clock}</span><span style="font-size:13px;color:#f3f4f6;">${escapeHtml(dateLine)}</span></div>
+        <div style="font-size:14px;margin-top:6px;color:#86efac;"><i class="fas fa-circle" style="font-size:8px;vertical-align:middle;"></i> Recording · ${escapeHtml(s.name)}${s.map ? ' · ' + escapeHtml(s.map) : ''}</div>
+        <div style="display:flex;align-items:baseline;justify-content:center;gap:14px;margin-top:5px;"><span style="font-size:24px;font-weight:800;">${dur}</span><span style="font-size:20px;font-weight:700;">${dist}</span></div>`;
 }
 let pocketPhotoPending = null;
 function pocketBlock(e) {
@@ -7895,35 +7887,35 @@ function pocketLock(on, manual) {
         c.innerHTML = `
             <div id="pocket-map" aria-hidden="true" style="position:absolute;inset:0;background:linear-gradient(160deg,#dbeafe,#dcfce7);"></div>
             <div aria-hidden="true" style="position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.16),rgba(0,0,0,0) 34%,rgba(0,0,0,0) 58%,rgba(0,0,0,.20));"></div>
-            <div style="position:relative;z-index:2;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(18px + env(safe-area-inset-top)) 16px calc(18px + env(safe-area-inset-bottom));box-sizing:border-box;">
-                <div id="pocket-lock-info" style="width:min(100%,520px);box-sizing:border-box;padding:16px 18px 18px;border-radius:24px;background:rgba(17,24,39,.44);border:1px solid rgba(255,255,255,.45);box-shadow:0 8px 28px rgba(0,0,0,.28);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);text-shadow:0 1px 6px rgba(0,0,0,.75),0 0 2px rgba(0,0,0,.65);"></div>
-                <div id="pocket-lock-controls" style="width:min(100%,520px);box-sizing:border-box;padding:14px 16px 16px;border-radius:24px;background:rgba(17,24,39,.42);border:1px solid rgba(255,255,255,.45);box-shadow:0 8px 28px rgba(0,0,0,.28);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);text-shadow:0 1px 6px rgba(0,0,0,.75),0 0 2px rgba(0,0,0,.65);">
-                    <div id="pocket-photo-msg" style="min-height:22px;margin-bottom:8px;font-size:15px;font-weight:700;color:#bbf7d0;text-shadow:0 1px 5px rgba(0,0,0,.6);"></div>
+            <div style="position:relative;z-index:2;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom));box-sizing:border-box;">
+                <div id="pocket-lock-info" style="width:min(100%,440px);box-sizing:border-box;padding:9px 12px 10px;border-radius:16px;background:rgba(17,24,39,.44);border:1px solid rgba(255,255,255,.45);box-shadow:0 8px 28px rgba(0,0,0,.28);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);text-shadow:0 1px 6px rgba(0,0,0,.75),0 0 2px rgba(0,0,0,.65);"></div>
+                <div id="pocket-lock-controls" style="width:min(100%,440px);box-sizing:border-box;padding:9px 12px 10px;border-radius:16px;background:rgba(17,24,39,.42);border:1px solid rgba(255,255,255,.45);box-shadow:0 8px 28px rgba(0,0,0,.28);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);text-shadow:0 1px 6px rgba(0,0,0,.75),0 0 2px rgba(0,0,0,.65);">
+                    <div id="pocket-photo-msg" style="min-height:17px;margin-bottom:5px;font-size:13px;font-weight:700;color:#bbf7d0;text-shadow:0 1px 5px rgba(0,0,0,.6);"></div>
                     <button type="button" id="pocket-finish" aria-label="Hold for 3 seconds to finish this journey"
-                        style="display:none;position:relative;overflow:hidden;width:100%;height:64px;margin-bottom:14px;border-radius:18px;border:3px solid #fca5a5;background:rgba(127,29,29,.94);color:#fff;font-family:Arial,sans-serif;font-size:19px;font-weight:800;touch-action:none;box-shadow:0 8px 24px rgba(0,0,0,.35);">
+                        style="display:none;position:relative;overflow:hidden;width:100%;height:52px;margin-bottom:9px;border-radius:14px;border:2px solid #fca5a5;background:rgba(127,29,29,.94);color:#fff;font-family:Arial,sans-serif;font-size:16px;font-weight:800;touch-action:none;box-shadow:0 5px 16px rgba(0,0,0,.35);">
                         <span id="pocket-finish-progress" style="position:absolute;left:0;top:0;bottom:0;width:0%;background:rgba(239,68,68,.9);"></span>
                         <span style="position:relative;display:flex;align-items:center;justify-content:center;gap:10px;height:100%;">
                             <i class="fas fa-flag-checkered"></i><span id="pocket-finish-label">Hold 3 seconds to finish journey</span>
                         </span>
                     </button>
-                    <div style="display:flex;align-items:center;justify-content:center;gap:30px;">
+                    <div style="display:flex;align-items:center;justify-content:center;gap:20px;">
                         <button type="button" id="pocket-camera" aria-label="Take a photo for this journey"
-                            style="display:none;width:104px;height:104px;flex:none;border-radius:50%;border:3px solid #4ade80;background:rgba(20,83,45,.94);color:#fff;align-items:center;justify-content:center;flex-direction:column;gap:2px;font-family:Arial,sans-serif;touch-action:none;box-shadow:0 8px 24px rgba(0,0,0,.35);">
-                            <i class="fas fa-camera" style="font-size:36px;"></i>
-                            <span style="font-size:14px;font-weight:700;">Photo</span>
+                            style="display:none;width:76px;height:76px;flex:none;border-radius:50%;border:2px solid #4ade80;background:rgba(20,83,45,.94);color:#fff;align-items:center;justify-content:center;flex-direction:column;gap:2px;font-family:Arial,sans-serif;touch-action:none;box-shadow:0 5px 16px rgba(0,0,0,.35);">
+                            <i class="fas fa-camera" style="font-size:26px;"></i>
+                            <span style="font-size:12px;font-weight:700;">Photo</span>
                         </button>
                         <input type="file" id="pocket-photo-input" accept="image/*" capture="environment" style="display:none;" onchange="handlePocketJourneyPhoto(event)">
-                        <div id="pocket-unlock" style="width:120px;height:120px;flex:none;position:relative;touch-action:none;">
+                        <div id="pocket-unlock" style="width:88px;height:88px;flex:none;position:relative;touch-action:none;">
                             <svg viewBox="0 0 100 100" style="position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);pointer-events:none;">
                                 <circle cx="50" cy="50" r="45" fill="none" stroke="rgba(255,255,255,.42)" stroke-width="6"/>
                                 <circle id="pocket-ring" cx="50" cy="50" r="45" fill="none" stroke="#4ade80" stroke-width="6" stroke-linecap="round" stroke-dasharray="283" stroke-dashoffset="283"/>
                             </svg>
-                            <div style="position:absolute;inset:18px;border-radius:50%;background:rgba(31,41,55,.96);display:flex;align-items:center;justify-content:center;font-size:34px;color:#fff;pointer-events:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.28);">
+                            <div style="position:absolute;inset:13px;border-radius:50%;background:rgba(31,41,55,.96);display:flex;align-items:center;justify-content:center;font-size:25px;color:#fff;pointer-events:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.28);">
                                 <i class="fas fa-lock"></i></div>
                         </div>
                     </div>
-                    <div id="pocket-hint" style="margin-top:12px;font-size:15px;font-weight:700;color:#fff;text-shadow:0 1px 5px rgba(0,0,0,.65);">Hold the padlock for 3 seconds to unlock</div>
-                    <div style="margin-top:7px;font-size:10px;color:rgba(255,255,255,.82);">Map data © OpenStreetMap contributors · © OpenMapTiles</div>
+                    <div id="pocket-hint" style="margin-top:7px;font-size:13px;font-weight:700;color:#fff;text-shadow:0 1px 5px rgba(0,0,0,.65);">Hold the padlock for 3 seconds to unlock</div>
+                    <div style="margin-top:4px;font-size:9px;color:rgba(255,255,255,.82);">Map data © OpenStreetMap contributors · © OpenMapTiles</div>
                 </div>
             </div>`;
         ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'click', 'dblclick', 'contextmenu', 'touchstart', 'touchmove', 'touchend', 'wheel', 'mousedown', 'mouseup']
