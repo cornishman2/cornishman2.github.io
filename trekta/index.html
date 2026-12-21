@@ -409,7 +409,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.965
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.966
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1570,7 +1570,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '1.965';         // change whenever you publish (also the header)
+const APP_VERSION = '1.966';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-21';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -3068,7 +3068,7 @@ function offlineSheetHtml() {
 // =====================================================================
 const JOURNEY_STORE = location.origin + '/__trekta/journeys.json';
 const JOURNEY_LIVE = location.origin + '/__trekta/journey-live.json';
-let journeys = [];                  // {id,name,start,end,km,mode,src,pts:[[t,lat,lon],...],straight,from,to,added,kept,trip,part,parts}
+let journeys = [];                  // {id,name,start,end,km,mode,src,pts:[[t,lat,lon],...],straight,from,to,added,kept,folder,trip,part,parts}  folder = same folders as maps ('' = loose)
 let journeysLoaded = false, journeysPanelOpen = false, journeysShowAll = false;
 let showJourneys = (function () { try { return localStorage.getItem('trekta_show_journeys') !== '0'; } catch (e) { return true; } })();
 function journeysAutoOn() { try { return localStorage.getItem('trekta_journeys_auto') !== '0'; } catch (e) { return true; } }
@@ -3269,7 +3269,7 @@ function journeyAddFinished(r, src) {
     const pts = r.pts;
     const j = { id: 'j' + pts[0][0].toString(36) + Math.random().toString(36).slice(2, 5), src: src || 'auto', mode: journeyNormaliseMode(r.mode),
         start: pts[0][0], end: pts[pts.length - 1][0], km: +(jLength(pts) / 1000).toFixed(1), pts, straight: !!r.straight, from: r.from || '', to: r.to || '',
-        added: Date.now(), kept: false };
+        added: Date.now(), kept: false, folder: r.folder || '' };
     if (r.trip) { j.trip = r.trip; j.part = r.part; j.parts = r.parts; }
     if (journeys.some(o => Math.abs(o.start - j.start) < 90000 && Math.abs(o.end - j.end) < 90000)) return null;   // already have it
     j.name = journeyName(j);
@@ -3309,7 +3309,7 @@ function journeysSave() { clearTimeout(journeysSaveTimer); journeysSaveTimer = s
 async function journeysLoad() {
     const arr = await journeyStoreGet(JOURNEY_STORE);
     if (Array.isArray(arr)) journeys = arr.concat(journeys.filter(j => !arr.some(a => a.id === j.id)));
-    journeys.forEach(j => { j.mode = journeyNormaliseMode(j.mode); if (!j.added) j.added = j.end; j.name = journeyName(j); });   // V1.928
+    journeys.forEach(j => { j.mode = journeyNormaliseMode(j.mode); if (!j.added) j.added = j.end; if (typeof j.folder !== 'string') j.folder = ''; j.name = journeyName(j); });   // V1.928
     journeys.sort((a, b) => b.start - a.start);
     journeysPurge();
     const live = await journeyStoreGet(JOURNEY_LIVE);
@@ -3398,6 +3398,40 @@ function journeysClearOlder(days) {
     journeysSave(); refreshJourneyLayers();
     showMessage(`${before - journeys.length} journey${before - journeys.length === 1 ? '' : 's'} removed.`, 'info'); render();
 }
+
+function journeyMoveToFolder(id, name) {
+    const j = journeys.find(x => x.id === id); if (!j) return;
+    j.folder = String(name || '');
+    if (j.folder) { j.kept = true; try { mapFolderSaveList(mapFolderNames().concat([j.folder])); } catch (e) {} }
+    journeysSave(); render();
+    showMessage(j.folder ? `Journey moved to '${j.folder}' and pinned so it is kept.` : 'Journey taken out of its folder.', 'success');
+}
+function journeyMatches(j, q) {
+    q = String(q || '').trim().toLowerCase(); if (!q) return true;
+    return [j.name, j.mode, j.from, j.to, j.folder].some(x => String(x || '').toLowerCase().includes(q));
+}
+function journeyRowHtml(j) {
+    const open = maps.find(s => s.status === 'Open');
+    const [col, ico] = journeyStyle(j.mode);
+    const mins = Math.round((j.end - j.start) / 60000);
+    const dur = mins >= 60 ? Math.floor(mins / 60) + ' h ' + (mins % 60) + ' min' : mins + ' min';
+    let folders = []; try { folders = mapFolderNames(); } catch (e) {}
+    return `<div class="py-2 bg-white" style="border-left:3px solid ${col};padding-left:8px;padding-right:8px;border-radius:8px;">
+        <div class="text-sm font-semibold text-gray-900"><i class="fas ${ico} mr-1" style="color:${col}"></i>${escapeHtml(j.name)}${j.kept ? ' <i class="fas fa-thumbtack text-xs text-amber-600" title="Pinned"></i>' : ''}</div>
+        <div class="text-xs text-gray-600">Journey · ${j.km} km · ${dur}${j.parts ? ` · part ${j.part} of ${j.parts}` : ''}${j.src === 'timeline' ? ' · Google Timeline' : ''}${j.folder ? ` · <i class="fas fa-folder" style="color:#b45309"></i> ${escapeHtml(j.folder)}` : ''}</div>
+        <div class="flex flex-wrap items-center gap-2 mt-1">
+            <select class="border rounded-md px-1 py-1 text-xs font-bold bg-white" style="border-color:${col};color:${col}" title="Change the type" onchange="journeySetMode('${j.id}', this.value)">
+                ${JOURNEY_TYPES.map(t => `<option value="${t}" ${t === j.mode ? 'selected' : ''}>${t}</option>`).join('')}</select>
+            <select class="border rounded-md px-1 py-1 text-xs font-bold bg-white" style="border-color:#b45309;color:#92400e" title="Move journey to folder" onchange="journeyMoveToFolder('${j.id}', this.value)">
+                <option value="" ${!j.folder ? 'selected' : ''}>Not in a folder</option>
+                ${folders.map(f => `<option value="${escapeHtml(f)}" ${j.folder === f ? 'selected' : ''}>${escapeHtml(f)}</option>`).join('')}</select>
+            <button type="button" onclick="journeyShow('${j.id}')" class="px-2 py-1 rounded-md border text-xs font-bold" style="border-color:${JOURNEY_COLOUR};color:${JOURNEY_COLOUR}"><i class="fas fa-map mr-1"></i>Show</button>
+            ${open ? `<button type="button" onclick="journeyAddToMap('${j.id}')" class="px-2 py-1 rounded-md border border-emerald-700 text-emerald-800 text-xs font-bold"><i class="fas fa-plus mr-1"></i>Add to this map</button>` : ''}
+            <button type="button" onclick="journeyToggleKeep('${j.id}')" class="ml-auto px-2 py-1 rounded-md border text-xs font-bold ${j.kept ? 'bg-amber-500 border-amber-500 text-white' : 'border-amber-600 text-amber-700'}" title="${j.kept ? 'Pinned: kept for ever' : 'Pin to keep for ever'}"><i class="fas fa-thumbtack"></i></button>
+            <button type="button" onclick="journeyDelete('${j.id}')" class="px-2 py-1 rounded-md border border-red-600 text-red-700 text-xs font-bold" title="Delete"><i class="fas fa-trash"></i></button>
+        </div>
+    </div>`;
+}
 function journeysCardHtml() {
     const open = maps.find(s => s.status === 'Open');
     const list = journeysShowAll ? journeys : journeys.slice(0, 15);
@@ -3434,19 +3468,7 @@ function journeysCardHtml() {
                     <p class="text-xs text-gray-600">Counted from when the journey was recorded or imported. Pinned journeys (<i class="fas fa-thumbtack"></i>) are always kept.</p>
                 </div>
             </details>
-            ${journeys.length ? `<div class="divide-y divide-gray-100">${list.map(j => { const [col, ico] = journeyStyle(j.mode); return `
-                <div class="py-2" style="border-left:3px solid ${col};padding-left:8px;">
-                    <div class="text-sm font-semibold text-gray-900"><i class="fas ${ico} mr-1" style="color:${col}"></i>${escapeHtml(j.name)}${j.kept ? ' <i class="fas fa-thumbtack text-xs text-amber-600" title="Pinned"></i>' : ''}</div>
-                    <div class="text-xs text-gray-600">${j.km} km · ${fmtDur(j)}${j.parts ? ` · part ${j.part} of ${j.parts}` : ''}${j.src === 'timeline' ? ' · Google Timeline' : ''}</div>
-                    <div class="flex flex-wrap items-center gap-2 mt-1">
-                        <select class="border rounded-md px-1 py-1 text-xs font-bold bg-white" style="border-color:${col};color:${col}" title="Change the type" onchange="journeySetMode('${j.id}', this.value)">
-                            ${JOURNEY_TYPES.map(t => `<option value="${t}" ${t === j.mode ? 'selected' : ''}>${t}</option>`).join('')}</select>
-                        <button type="button" onclick="journeyShow('${j.id}')" class="px-2 py-1 rounded-md border text-xs font-bold" style="border-color:${JOURNEY_COLOUR};color:${JOURNEY_COLOUR}"><i class="fas fa-map mr-1"></i>Show</button>
-                        ${open ? `<button type="button" onclick="journeyAddToMap('${j.id}')" class="px-2 py-1 rounded-md border border-emerald-700 text-emerald-800 text-xs font-bold"><i class="fas fa-plus mr-1"></i>Add to this map</button>` : ''}
-                        <button type="button" onclick="journeyToggleKeep('${j.id}')" class="ml-auto px-2 py-1 rounded-md border text-xs font-bold ${j.kept ? 'bg-amber-500 border-amber-500 text-white' : 'border-amber-600 text-amber-700'}" title="${j.kept ? 'Pinned: kept for ever' : 'Pin to keep for ever'}"><i class="fas fa-thumbtack"></i></button>
-                        <button type="button" onclick="journeyDelete('${j.id}')" class="px-2 py-1 rounded-md border border-red-600 text-red-700 text-xs font-bold" title="Delete"><i class="fas fa-trash"></i></button>
-                    </div>
-                </div>`; }).join('')}</div>
+            ${journeys.length ? `<div class="divide-y divide-gray-100">${list.map(j => journeyRowHtml(j)).join('')}</div>
             ${journeys.length > 15 ? `<button type="button" onclick="journeysShowAll=!journeysShowAll;render()" class="w-full py-2 text-sm font-semibold text-gray-700">${journeysShowAll ? 'Show fewer' : 'Show all ' + journeys.length}</button>` : ''}
             <div class="flex items-center gap-2 text-sm pt-2 border-t border-gray-100">
                 <span class="text-gray-700">Clear journeys older than</span>
@@ -14734,7 +14756,7 @@ const MAP_BIN_KEY = 'trekta_map_bin_v1', MAP_BIN_DAYS = 30;
 function mapLibSetSort(v) { mapLibSort = v; try { localStorage.setItem('trekta_map_sort', v); } catch (e) {} render(); }
 function mapFolderNames() {
     let extra = []; try { extra = JSON.parse(localStorage.getItem('trekta_map_folders') || '[]') || []; } catch (e) {}
-    const s = new Set(extra.filter(Boolean)); maps.forEach(m => { if (m && m.folder) s.add(m.folder); });
+    const s = new Set(extra.filter(Boolean)); maps.forEach(m => { if (m && m.folder) s.add(m.folder); }); (typeof journeys !== 'undefined' ? journeys : []).forEach(j => { if (j && j.folder) s.add(j.folder); });
     return [...s].sort((a, b) => a.localeCompare(b));
 }
 function mapFolderSaveList(list) { try { localStorage.setItem('trekta_map_folders', JSON.stringify([...new Set(list.filter(Boolean))])); } catch (e) {} }
@@ -14748,20 +14770,20 @@ function mapFolderCreate() {
     const el = document.getElementById('map-lib-new-folder'); const name = el ? el.value.trim() : '';
     if (!name) { showMessage('Type a name for the folder.', 'error'); return; }
     mapFolderSaveList(mapFolderNames().concat([name])); mapLibNewFolderOpen = false;
-    showMessage(`Folder '${name}' made. Open a map's card and tap Move to folder.`, 'success'); render();
+    showMessage(`Folder '${name}' made. Move a map or journey into it from its card.`, 'success'); render();
 }
 function mapFolderRename(oldName) {
     const el = document.getElementById('map-folder-rename-' + mapFolderKey(oldName)); const name = el ? el.value.trim() : '';
     if (!name || name === oldName) { mapMenuOpenId = null; render(); return; }
-    maps.forEach(m => { if (m.folder === oldName) m.folder = name; });
+    maps.forEach(m => { if (m.folder === oldName) m.folder = name; }); journeys.forEach(j => { if (j.folder === oldName) j.folder = name; }); journeysSave();
     mapFolderSaveList(mapFolderNames().filter(f => f !== oldName).concat([name]));
     saveMapsToLocalStorage(); mapMenuOpenId = null; showMessage(`Folder renamed to '${name}'.`, 'success'); render();
 }
 function mapFolderRemove(name) {
-    let n = 0; maps.forEach(m => { if (m.folder === name) { m.folder = ''; n++; } });
+    let n = 0; maps.forEach(m => { if (m.folder === name) { m.folder = ''; n++; } }); journeys.forEach(j => { if (j.folder === name) { j.folder = ''; n++; } }); journeysSave();
     mapFolderSaveList(mapFolderNames().filter(f => f !== name));
     saveMapsToLocalStorage(); mapMenuOpenId = null;
-    showMessage(`Folder '${name}' removed${n ? (n === 1 ? '. Its map is kept, just not in a folder' : `. Its ${n} maps are kept, just not in a folder`) : ''}.`, 'info'); render();
+    showMessage(`Folder '${name}' removed${n ? (n === 1 ? '. Its item is kept, just not in a folder' : `. Its ${n} maps and journeys are kept, just not in a folder`) : ''}.`, 'info'); render();
 }
 function mapFolderKey(name) { return String(name).replace(/[^a-z0-9]/gi, '_'); }
 function mapMenuToggle(id) {
@@ -15004,30 +15026,32 @@ function renderMapLibraryHtml(activeMaps, archivedMaps, openMap) {
         <button type="button" onclick="mapFolderCreate()" class="rounded-lg text-white font-bold px-4" style="background:#b45309;">Make</button></div>` : ''}`;
     if (q) {
         const hits = mapLibSorted(activeMaps.concat(archivedMaps).filter(m => mapMatches(m, q)));
-        return toolbar + `<div class="text-sm text-gray-600 mb-2">${hits.length} map${hits.length === 1 ? '' : 's'} found</div><div class="space-y-4 mb-8">${hits.map(card).join('') || buildEmptyStateHtml('fa-search', 'No maps found', 'Try another word.')}</div>`;
+        const jHits = journeys.filter(j => journeyMatches(j, q));
+        return toolbar + `<div class="text-sm text-gray-600 mb-2">${hits.length} map${hits.length === 1 ? '' : 's'} and ${jHits.length} journey${jHits.length === 1 ? '' : 's'} found</div><div class="space-y-4 mb-8">${hits.map(card).join('')}${jHits.map(j => journeyRowHtml(j)).join('')}${(!hits.length && !jHits.length) ? buildEmptyStateHtml('fa-search', 'Nothing found', 'Try another word.') : ''}</div>`;
     }
     const folders = mapFolderNames();
     const loose = mapLibSorted(activeMaps.filter(m => !m.folder || !folders.includes(m.folder)));
+    const looseJourneys = journeys.filter(j => !j.folder || !folders.includes(j.folder));
     let html = toolbar;
     folders.forEach(f => {
-        const inF = mapLibSorted(activeMaps.filter(m => m.folder === f)), open = mapFolderIsOpen(f), key = mapFolderKey(f);
+        const inF = mapLibSorted(activeMaps.filter(m => m.folder === f)), inFJ = journeys.filter(j => j.folder === f), open = mapFolderIsOpen(f), key = mapFolderKey(f);
         const editing = mapMenuOpenId === 'folder:' + f;
         html += `<div class="mb-3" style="background:#fffbeb;border:2px solid #111;border-radius:16px;overflow:hidden;">
             <div class="flex items-center gap-3 px-4 cursor-pointer select-none" style="min-height:72px;" onclick="mapFolderToggle(${JSON.stringify(f).replace(/"/g, '&quot;')})">
                 <i class="fas ${open ? 'fa-folder-open' : 'fa-folder'}" style="color:#b45309;font-size:20px;"></i>
                 <span class="flex-1 font-bold text-gray-900" style="font-size:20px;">${escapeHtml(f)}</span>
-                <span class="text-gray-700" style="font-size:18px;">${inF.length}</span>
+                <span class="text-gray-700" style="font-size:18px;">${inF.length + inFJ.length}</span>
                 <button type="button" onclick="event.stopPropagation();mapMenuOpenId=${editing ? 'null' : `'folder:'+${JSON.stringify(f).replace(/"/g, '&quot;')}`};render()" class="text-gray-900 bg-white" style="width:52px;height:52px;border:2px solid #111;border-radius:12px;font-size:20px;" title="Folder options"><i class="fas fa-ellipsis-h"></i></button>
                 <i class="fas ${open ? 'fa-chevron-up' : 'fa-chevron-down'} text-gray-400"></i></div>
             ${editing ? `<div class="px-3 pb-3 flex flex-wrap gap-2" onclick="event.stopPropagation()">
                 <input id="map-folder-rename-${key}" type="text" value="${escapeHtml(f)}" class="flex-1 border border-gray-300 rounded-md p-2 text-sm" style="min-width:140px;">
                 <button type="button" onclick="mapFolderRename(${JSON.stringify(f).replace(/"/g, '&quot;')})" class="px-3 rounded-md text-white font-bold text-sm" style="background:#15803d;">Rename</button>
                 <button type="button" onclick="mapFolderRemove(${JSON.stringify(f).replace(/"/g, '&quot;')})" class="px-3 rounded-md font-bold text-sm" style="border:1px solid #dc2626;color:#dc2626;background:#fff;">Remove folder</button>
-                <p class="w-full text-xs text-gray-600">Removing a folder keeps its maps; they just aren't in a folder any more.</p></div>` : ''}
-            ${open ? `<div class="space-y-4 px-2 pb-3">${inF.map(card).join('') || '<p class="text-sm text-gray-600 px-2">Empty. Open a map card and tap Move to folder.</p>'}</div>` : ''}
+                <p class="w-full text-xs text-gray-600">Removing a folder keeps its maps and journeys; they just aren't in a folder any more.</p></div>` : ''}
+            ${open ? `<div class="space-y-4 px-2 pb-3">${inF.map(card).join('')}${inFJ.map(j => journeyRowHtml(j)).join('')}${(!inF.length && !inFJ.length) ? '<p class="text-sm text-gray-600 px-2">Empty. Move a map or journey into this folder from its card.</p>' : ''}</div>` : ''}
         </div>`;
     });
-    html += `<div class="space-y-4 mb-4">${loose.length ? loose.map(card).join('') : (folders.length ? '' : buildEmptyStateHtml('fa-map', 'No maps here', 'Create a map above.'))}</div>`;
+    html += `<div class="space-y-4 mb-4">${loose.map(card).join('')}${looseJourneys.map(j => journeyRowHtml(j)).join('')}${(!loose.length && !looseJourneys.length && !folders.length) ? buildEmptyStateHtml('fa-map', 'No maps here', 'Create a map above.') : ''}</div>`;
     if (archivedMaps.length) {
         const open = mapFolderIsOpen('__archived');
         html += `<div class="mb-3 rounded-xl border border-gray-300" style="background:#f3f4f6;">
