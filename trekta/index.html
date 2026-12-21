@@ -409,7 +409,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.969
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.970
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1570,7 +1570,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '1.969';         // change whenever you publish (also the header)
+const APP_VERSION = '1.970';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-21';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -3417,7 +3417,10 @@ function journeyEnsureMap(j) {
 // The route stays in its original map. The journey and its own map link to it
 // by ID; no route is copied into the journey map.
 function routeJourneyPoints(route) {
-    if (!route || route.isRecording || !Array.isArray(route.points)) return [];
+    // V1.970: an imported route whose GPX times were missing, mixed or out of
+    // order is marked recordedTimes:false. Never promote it from a timed subset:
+    // that would invent a journey end/duration the file did not record.
+    if (!route || route.isRecording || route.recordedTimes === false || !Array.isArray(route.points)) return [];
     const pts = route.points
         .filter(p => p && isFinite(Number(p.time)) && Number(p.time) > 0 && isFinite(Number(p.lat)) && isFinite(Number(p.lon)))
         .map(p => [Number(p.time), Number(p.lat), Number(p.lon)]);
@@ -5621,7 +5624,7 @@ function renderHelpPage() {
           <div><strong>Export as GPX</strong> — standard GPX format for Google Maps, OsmAnd etc.</div>
           <div><strong>Import Map (ZIP or JSON)</strong> — restores a previously exported map, for example on a new phone. Tap <strong>Import</strong> to confirm.</div>
           <div><strong>Backing up when you close a map</strong> — if a map has changes that haven't been backed up, Trekta asks <em>Back up before closing?</em> (Back up then close / Close without backing up / Cancel). Turn on Settings → Backups to back up automatically without being asked.</div>
-          <div><strong>Import GPX</strong> — imports waypoints and routes from a GPX file, or from GPX text you paste in (for example from an AI chat).</div>
+          <div><strong>Import GPX</strong> — imports waypoints as Places and tracks or planned routes as routes, from a GPX file or GPX text you paste in (for example from an AI chat). A recorded track with complete real times arrives as a route and can then be turned into a journey with <strong>Make journey</strong>.</div>
         </div>
       </div>
 
@@ -11315,7 +11318,7 @@ function renderExportPage() {
             <div class="bg-white p-4 rounded-xl shadow-lg border-l-4 border-sky-500">
                 <h4 class="text-lg font-semibold text-sky-700 mb-2">Import GPX</h4>
                 <p class="text-sm text-gray-600 mb-3">
-                    Import a <strong>.gpx</strong> file containing waypoints and/or routes.
+                    Import a <strong>.gpx</strong> file containing waypoints, recorded tracks and/or planned routes. Waypoints become Places. A recorded track with complete real times becomes a route you can then turn into a journey with <strong>Make journey</strong>; a planned route, or one with missing times, stays a route.
                 </p>
 
                 <label class="flex items-center gap-2 text-sm text-gray-700 mb-3">
@@ -11864,12 +11867,32 @@ async function handleGpxImport(event) {
                 appendLog(`Merging into open map: "${destMap.name}"`);
             }
 
+            // V1.970 duplicate protection: fingerprint each imported item and
+            // skip anything already in the destination map (including items
+            // added earlier in this same import).
+            const gpxHash = (str) => { let h1 = 0x811c9dc5, h2 = 5381; const t = String(str); for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); h1 = Math.imul(h1 ^ c, 0x01000193); h2 = (Math.imul(h2, 33) ^ c); } return (h1 >>> 0).toString(16) + '-' + (h2 >>> 0).toString(16) + '-' + t.length; };
+            const placeFingerprint = (name, desc, lat, lon, timeMs) => gpxHash(['place', String(name || '').trim().toLowerCase(), String(desc || '').trim().toLowerCase(), Number(lat).toFixed(6), Number(lon).toFixed(6), timeMs || ''].join('|'));
+            const routeFingerprint = (points) => gpxHash('route|' + (points || []).map(pt => [Number(pt.lat).toFixed(6), Number(pt.lon).toFixed(6), pt.timeMs ?? pt.time ?? '', pt.alt ?? '', pt.gapBefore ? 1 : 0].join(',')).join(';'));
+            const existingPlacePrints = new Set((destMap.targets || []).map(t => t && t.gpxFingerprint).filter(Boolean));
+            // Places imported before V1.970 have no fingerprint: match them
+            // by coordinates plus the name/description they were stored under.
+            const existingPlaceKeys = new Set((destMap.targets || []).map(t => t && t.coordinates ? String(t.coordinates).replace(/\s+/g, '') + '|' + String(t.description || '').trim().toLowerCase() : '').filter(Boolean));
+            const existingRoutePrints = new Set((destMap.tracks || []).map(t => t && (t.gpxFingerprint || routeFingerprint(t.points))).filter(Boolean));
+            // Routes imported before V1.970 may carry invented point times,
+            // so also match exact geometry (with segment breaks) alone.
+            const routeGeometry = (points) => gpxHash('geometry|' + (points || []).map(pt => [Number(pt.lat).toFixed(6), Number(pt.lon).toFixed(6), pt.gapBefore ? 1 : 0].join(',')).join(';'));
+            const existingRouteGeometry = new Set((destMap.tracks || []).map(t => t && routeGeometry(t.points)).filter(Boolean));
+            let skippedDuplicates = 0;
+
             // ---- import waypoints -> places ----
             let importedPlaces = 0;
             let stoppedEarly = false;
             let stopReason = '';
 
             for (const w of (parsed.waypoints || [])) {
+                const fingerprint = placeFingerprint(w.name, w.desc, w.lat, w.lon, w.timeMs);
+                const coordKey = `${Number(w.lat).toFixed(6)},${Number(w.lon).toFixed(6)}|`;
+                if (existingPlacePrints.has(fingerprint) || existingPlaceKeys.has(coordKey + String(w.name || '').trim().toLowerCase()) || existingPlaceKeys.has(coordKey + String(w.desc || '').trim().toLowerCase())) { skippedDuplicates++; continue; }
 
                 // LIMITS: stop importing places once limit/expiry is reached
                 const r = canCreate('places');
@@ -11884,12 +11907,20 @@ async function handleGpxImport(event) {
 
                 const t = {
                     id: generateId(),
-                    description: w.desc || w.name || 'Imported Place',
+                    // V1.970: the waypoint name is the Place name; its
+                    // description goes in notes instead of replacing the name.
+                    description: w.name || w.desc || 'Imported Place',
+                    notes: (w.name && w.desc && w.desc !== w.name) ? w.desc : '',
+                    gpxFingerprint: fingerprint,
                     category: inferVdiFromName(w.name) || ((w.extensions && w.extensions.category) || 'N/A'),
                     rating: (w.extensions && w.extensions.rating) || '',
                     type: (w.extensions && w.extensions.type) || 'Unknown',
                     status: (w.extensions && w.extensions.status) || 'Not visited',
-                    time: (w.timeMs || now),
+                    // V1.970: no invented time. A waypoint without <time>
+                    // has no recorded time; dateCreated is the import time.
+                    time: (w.timeMs || null),
+                    dateCreated: now,
+                    alt: (w.alt != null ? w.alt : null),
                     coordinates: coords,
                     accuracy: (w.extensions && w.extensions.accuracy) || '',
                     user: (w.extensions && w.extensions.user) || userProfile.name || '',
@@ -11902,6 +11933,8 @@ async function handleGpxImport(event) {
                 };
 
                 destMap.targets.unshift(t);
+                existingPlacePrints.add(fingerprint);
+                existingPlaceKeys.add(`${Number(w.lat).toFixed(6)},${Number(w.lon).toFixed(6)}|${String(t.description || '').trim().toLowerCase()}`);
                 importedPlaces++;
             }
 
@@ -11911,24 +11944,44 @@ async function handleGpxImport(event) {
             for (const trk of (parsed.tracks || [])) {
                 if (!trk.points || !trk.points.length) continue;
 
+                const fingerprint = routeFingerprint(trk.points);
+                if (existingRoutePrints.has(fingerprint) || existingRouteGeometry.has(routeGeometry(trk.points))) { skippedDuplicates++; continue; }
+
                 const newRoute = {
                     id: generateId(),
                     name: trk.name || `Imported Route ${destMap.tracks.length + 1}`,
                     description: trk.desc || '',
-                    createdAt: trk.points[0].timeMs || now,
+                    createdAt: now,
+                    importedAt: now,
+                    gpxFingerprint: fingerprint,
+                    gpxSource: trk.sourceKind || 'track',
+                    // V1.970: only a recorded track whose every point has a
+                    // real, increasing time may become a journey. Planned
+                    // routes and missing/mixed/out-of-order times may not.
+                    recordedTimes: !!trk.timesComplete,
                     isRecording: false,
                     isVisible: true,
                     color: pickRouteColor(destMap.tracks.length),
                     points: trk.points.map(p => ({
-                        time: p.timeMs || now,
+                        // No invented times: untimed points stay untimed.
+                        time: (p.timeMs != null ? p.timeMs : null),
                         lat: p.lat,
                         lon: p.lon,
-                        accuracy: (p.accuracy != null ? p.accuracy : null)
+                        accuracy: (p.accuracy != null ? p.accuracy : null),
+                        alt: (p.alt != null ? p.alt : null),
+                        ...(p.gapBefore ? { gapBefore: true } : {}),
+                        ...(p.name ? { name: p.name } : {}),
+                        ...(p.desc ? { desc: p.desc } : {})
                     }))
                 };
 
                 destMap.tracks.push(newRoute);
+                existingRoutePrints.add(fingerprint);
+                existingRouteGeometry.add(routeGeometry(trk.points));
                 importedRoutes++;
+                appendLog(trk.timesComplete
+                    ? `Route "${newRoute.name}": recorded track with complete times. Use Make journey on it to turn it into a journey.`
+                    : `Route "${newRoute.name}": planned or incomplete times, so it stays a route and cannot become a journey.`);
             }
 
             destMap.dateLastChanged = Date.now();
@@ -11937,9 +11990,10 @@ async function handleGpxImport(event) {
             appendLog('---');
             appendLog(`Imported places: ${importedPlaces}`);
             appendLog(`Imported routes:  ${importedRoutes}`);
+            if (skippedDuplicates) appendLog(`Skipped duplicates already in this map: ${skippedDuplicates}`);
 
             // Final message: success if full import, info + reason if stopped early
-            const baseMsg = `GPX imported: ${importedPlaces} places, ${importedRoutes} routes.`;
+            const baseMsg = `GPX imported: ${importedPlaces} places, ${importedRoutes} routes${skippedDuplicates ? `, ${skippedDuplicates} duplicate(s) skipped` : ''}.`;
             if (stoppedEarly) {
                 appendLog(`NOTE: Import stopped early — ${stopReason}`);
                 showMessageLong(`${baseMsg} (Stopped early: ${stopReason})`, 'info', 7000);
@@ -11987,102 +12041,126 @@ async function handleGpxImport(event) {
  * It does NOT require getElementsByTagNameNS; it matches by element.localName.
  */
 function parseGpxToObjects_Loose(gpxText) {
-    gpxText = gpxRoutesAsTracks(gpxText);
+    // V1.970: parse <trk> and <rte> natively (planned routes are not recorded
+    // tracks), read only direct children for name/desc/time/ele so a point's
+    // name can never become its track's name, keep segment breaks and
+    // elevation, and never invent a time for an untimed point.
     const parser = new DOMParser();
     const xml = parser.parseFromString(gpxText, 'application/xml');
 
-    // Detect parse errors
     if (xml.getElementsByTagName('parsererror').length) {
         throw new Error('GPX XML parse error.');
     }
 
-    const allElements = Array.from(xml.getElementsByTagName('*'));
-
-    const firstChildText = (el, local) => {
-        if (!el) return '';
-        const child = Array.from(el.getElementsByTagName('*'))
-            .find(n => (n.localName || n.nodeName) === local);
+    const local = n => (n && (n.localName || n.nodeName)) || '';
+    const childrenNamed = (el, name) => el ? Array.from(el.children || []).filter(n => local(n) === name) : [];
+    const childText = (el, name) => {
+        const child = childrenNamed(el, name)[0];
         return child && child.textContent ? child.textContent.trim() : '';
     };
-
-    const parseExtensionsLoose = (el) => {
+    const childNumber = (el, name) => {
+        const t = childText(el, name);
+        if (!t) return null;
+        const v = Number(t);
+        return Number.isFinite(v) ? v : null;
+    };
+    const childTimeMs = (el) => {
+        const t = childText(el, 'time');
+        if (!t) return null;
+        const v = Date.parse(t);
+        return Number.isFinite(v) ? v : null;
+    };
+    const parseExtensions = (el) => {
         const out = {};
-        if (!el) return out;
-
-        const ext = Array.from(el.getElementsByTagName('*'))
-            .find(n => (n.localName || n.nodeName) === 'extensions');
+        const ext = childrenNamed(el, 'extensions')[0];
         if (!ext) return out;
-
         Array.from(ext.children || []).forEach(ch => {
-            const k = ch.localName || ch.nodeName;
+            const k = local(ch);
             const v = (ch.textContent || '').trim();
             if (k && v) out[k] = v;
         });
-
         return out;
     };
+    const parsePoint = (pt, gapBefore) => {
+        const lat = Number(pt.getAttribute('lat'));
+        const lon = Number(pt.getAttribute('lon'));
+        if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+        const ext = parseExtensions(pt);
+        const acc = (ext.accuracy != null && String(ext.accuracy).trim() !== '') ? Number(ext.accuracy) : null;
+        return {
+            lat, lon,
+            timeMs: childTimeMs(pt),
+            alt: childNumber(pt, 'ele'),
+            accuracy: (acc != null && Number.isFinite(acc)) ? acc : null,
+            name: childText(pt, 'name'),
+            desc: childText(pt, 'desc'),
+            ...(gapBefore ? { gapBefore: true } : {})
+        };
+    };
 
-    // metadata name
-    const metadata = allElements.find(n => (n.localName || n.nodeName) === 'metadata') || null;
-    const metadataName = metadata ? firstChildText(metadata, 'name') : '';
+    const root = xml.documentElement;
+    const metadata = childrenNamed(root, 'metadata')[0] || null;
+    const metadataName = metadata ? childText(metadata, 'name') : '';
 
-    // waypoints
-    const wptEls = allElements.filter(n => (n.localName || n.nodeName) === 'wpt');
-    const waypoints = wptEls.map(wpt => {
+    const waypoints = childrenNamed(root, 'wpt').map(wpt => {
         const lat = Number(wpt.getAttribute('lat'));
         const lon = Number(wpt.getAttribute('lon'));
         if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
-
-        const name = firstChildText(wpt, 'name');
-        const desc = firstChildText(wpt, 'desc');
-        const timeStr = firstChildText(wpt, 'time');
-        const timeMs = timeStr ? Date.parse(timeStr) : null;
-
-        const extensions = parseExtensionsLoose(wpt);
-
         return {
             lat, lon,
-            name, desc,
-            timeMs: (timeMs && !isNaN(timeMs)) ? timeMs : null,
-            extensions
+            name: childText(wpt, 'name'),
+            desc: childText(wpt, 'desc'),
+            timeMs: childTimeMs(wpt),
+            alt: childNumber(wpt, 'ele'),
+            extensions: parseExtensions(wpt)
         };
     }).filter(Boolean);
 
-    // routes + points
-    const trkEls = allElements.filter(n => (n.localName || n.nodeName) === 'trk');
-    const routes = trkEls.map(trk => {
-        const name = firstChildText(trk, 'name') || '';
-        const desc = firstChildText(trk, 'desc') || '';
+    const routes = [];
+    // Recorded tracks, keeping <trkseg> breaks as gapBefore.
+    for (const trk of childrenNamed(root, 'trk')) {
+        const segments = childrenNamed(trk, 'trkseg');
+        const points = [];
+        if (segments.length) {
+            segments.forEach((seg, segIndex) => {
+                childrenNamed(seg, 'trkpt').forEach((pt, ptIndex) => {
+                    const parsed = parsePoint(pt, segIndex > 0 && ptIndex === 0 && points.length > 0);
+                    if (parsed) points.push(parsed);
+                });
+            });
+        } else {
+            childrenNamed(trk, 'trkpt').forEach(pt => {
+                const parsed = parsePoint(pt, false);
+                if (parsed) points.push(parsed);
+            });
+        }
+        if (!points.length) continue;
+        const timesComplete = points.length >= 2 && points.every((pt, i) =>
+            pt.timeMs != null && (i === 0 || pt.timeMs > points[i - 1].timeMs));
+        routes.push({
+            name: childText(trk, 'name'),
+            desc: childText(trk, 'desc'),
+            points,
+            sourceKind: 'track',
+            timesComplete
+        });
+    }
+    // Planned routes: a route, never a recorded journey, whatever times say.
+    for (const rte of childrenNamed(root, 'rte')) {
+        const points = childrenNamed(rte, 'rtept')
+            .map(pt => parsePoint(pt, false)).filter(Boolean);
+        if (!points.length) continue;
+        routes.push({
+            name: childText(rte, 'name'),
+            desc: childText(rte, 'desc'),
+            points,
+            sourceKind: 'route',
+            timesComplete: false
+        });
+    }
 
-        const trkptEls = Array.from(trk.getElementsByTagName('*'))
-            .filter(n => (n.localName || n.nodeName) === 'trkpt');
-
-        const points = trkptEls.map(pt => {
-            const lat = Number(pt.getAttribute('lat'));
-            const lon = Number(pt.getAttribute('lon'));
-            if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
-
-            const timeStr = firstChildText(pt, 'time');
-            const timeMs = timeStr ? Date.parse(timeStr) : null;
-
-            const ext = parseExtensionsLoose(pt);
-            const acc = (ext.accuracy != null && String(ext.accuracy).trim() !== '')
-                ? Number(ext.accuracy)
-                : null;
-
-            return {
-                lat, lon,
-                timeMs: (timeMs && !isNaN(timeMs)) ? timeMs : null,
-                accuracy: (acc != null && !isNaN(acc)) ? acc : null
-            };
-        }).filter(Boolean);
-
-        return { name, desc, points };
-    });
-
-    return { metadataName, waypoints, routes, tracks: routes };   // the importer reads 'tracks': before this, tracks in a GPX were never imported
+    return { metadataName, waypoints, routes, tracks: routes };
 }
-
 
 
 /** If a waypoint <name> looks like a Category number, use it. */
