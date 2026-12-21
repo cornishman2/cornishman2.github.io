@@ -195,8 +195,19 @@ return maplibregl$1;
                            background: #fff; color: #111827; box-shadow: 0 0 0 1.5px currentColor; }
   .fs-ctl-on .ico-badged .ico-badge { background: #fff; color: #111827; }
   .pocket-btn, .fs-ctl.pocket-btn, html.hc .fs-ctl.pocket-btn { background: #111827 !important; color: #fff !important; border-color: #000 !important; }
-  /* V1.976: the fixed header must never cover the top of this panel (Pocket lock was clipped) */
-  #record-route-panel { scroll-margin-top: 92px; }
+  /* V1.990: as Detekta, phones have no fixed title bar covering the top of a tab.
+     Each tab's own big title is the top of the page; the desktop header stays. */
+  html { scroll-padding-top: 12px; }
+  #app-content { padding-top: calc(0.75rem + env(safe-area-inset-top)) !important; }
+  #record-route-panel { scroll-margin-top: 12px; }
+  @media (max-width: 639px) {
+    header.fixed { display: none !important; }
+  }
+  @media (min-width: 640px) {
+    html { scroll-padding-top: 124px; }
+    #app-content { padding-top: 7.5rem !important; }
+    #record-route-panel { scroll-margin-top: 124px; }
+  }
   .pocket-btn .ico-badged .ico-badge { background: #111827; color: #fff; box-shadow: 0 0 0 1.5px #fff; }
   #btn-tip { position: fixed; z-index: 100002; max-width: min(72vw, 320px); background: #111827; color: #fff; font-size: 15px; font-weight: 600;
              line-height: 1.3; padding: 9px 12px; border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,.35); pointer-events: none;
@@ -445,6 +456,10 @@ return maplibregl$1;
       if (localStorage.getItem('trekta_hc_standard_v1') !== '1') { localStorage.setItem('trekta_high_contrast', '1'); localStorage.setItem('trekta_hc_standard_v1', '1'); }
       if (localStorage.getItem('trekta_high_contrast') !== '0') document.documentElement.classList.add('hc');
   } catch (e) { document.documentElement.classList.add('hc'); }
+  // V1.990: a refresh opens the tab at its top, not restored part-way down
+  // with the first panel tucked under where the title bar used to be.
+  try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) {}
+  try { window.scrollTo(0, 0); } catch (e) {}
 </script>
 <style id="trk-forms">
 #dz-floatbar { position: fixed; left: 0; right: 0; bottom: var(--dz-navh, 72px); z-index: 39; background: #fff; padding: 8px 16px; display: flex; gap: 12px; box-shadow: 0 -4px 10px rgba(0,0,0,.18); }
@@ -465,7 +480,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.989
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.990
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1626,7 +1641,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '1.989';         // change whenever you publish (also the header)
+const APP_VERSION = '1.990';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-21';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -5958,7 +5973,7 @@ function renderHelpPage() {
       <div class="bg-white rounded-xl shadow border border-gray-100 p-4">
         <h3 class="text-lg font-bold text-primary mb-2 flex items-center gap-2"><i class="fas fa-binoculars"></i> Explore — plan ahead</h3>
         <p class="text-sm text-gray-700">The <strong>Explore</strong> tab is a map for planning. It reopens where you last left it. To explore from the area you are looking at on the Map tab, tap the <i class="fas fa-binoculars"></i> button on the map (also in full screen): Explore opens on exactly the same place and zoom. Search for a place name (needs signal), an OS grid reference such as <em>SW 7654 4321</em>, or coordinates such as <em>50.3388, -5.1425</em> (these two work without signal). Move the map so the red cross is on a spot and tap <strong>Add place here</strong> to add it to the open map as “Not visited”.</p>
-        <p class="text-sm text-gray-700 mt-2">Explore also shows the open map's places and routes (hidden routes, or all of them if <strong>Show Routes</strong> is off, are left out). <strong>Tap a place</strong> to see its name, coordinates and Google Maps button; <strong>Open in Places</strong> takes you to it, ready to edit. Tap <i class="fas fa-chevron-down"></i> on the bottom panel to shrink it to a thin bar with just the coordinates, and <i class="fas fa-chevron-up"></i> to bring it back. Pinch, or double-tap, to zoom. <i class="fas fa-expand"></i> makes Explore <strong>full screen</strong> (no title bar or tabs); tap <i class="fas fa-compress"></i> or use the phone's Back gesture to leave it.</p>
+        <p class="text-sm text-gray-700 mt-2">Explore also shows the open map's places and routes (hidden routes, or all of them if <strong>Show Routes</strong> is off, are left out). <strong>Tap a place</strong> to see its name, coordinates and Google Maps button; <strong>Open in Places</strong> takes you to it, ready to edit. Tap <i class="fas fa-chevron-down"></i> on the bottom panel to shrink it to a thin bar with just the coordinates, and <i class="fas fa-chevron-up"></i> to bring it back. Pinch, or double-tap, to zoom. <i class="fas fa-expand"></i> makes Explore <strong>full screen</strong> (no tabs); tap <i class="fas fa-compress"></i> or use the phone's Back gesture to leave it.</p>
       </div>
 
       <!-- SUNLIGHT -->
@@ -24845,6 +24860,7 @@ try { localStorage.removeItem('trekta_app_limits_v1'); localStorage.removeItem('
     // V1.950: open on the Map if you are near the open map, otherwise on the tab you last used (as Detekta)
     startupChooseTab();
     render();                    // renders Home by default
+    navScrollTop();              // V1.990: every tab starts at its top, refresh included
     updateActiveNavButtons();    // highlights Home
     loadMapsFromDataDbAtStartup();   // V1.871: maps are kept in IndexedDB
 
