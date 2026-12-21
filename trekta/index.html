@@ -495,7 +495,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.999
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.000
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1348,7 +1348,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '1.999';         // change whenever you publish (also the header)
+const APP_VERSION = '2.000';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-21';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -2649,6 +2649,7 @@ window.addEventListener('popstate', () => {
 
 function enterMapFullscreen() {
     isMapFullscreen = true;
+    try { applyMapLock(); } catch (e) {}   // locked full-screen map must not scroll the page
     setMapAttribVisible(true);
     if (typeof mapCanvasExpanded !== 'undefined') mapCanvasExpanded = true;
     fsArmBack();   // Back leaves full screen
@@ -2662,6 +2663,7 @@ function enterMapFullscreen() {
 function exitMapFullscreen(scroll = true) {
     setTimeout(fsDisarmBack, 0);
     isMapFullscreen = false;
+    try { applyMapLock(); } catch (e) {}   // locked map back on the tab: page scrolls over it again
     if (qlPanelOpen === 'fs-') { qlPanelOpen = ''; qlP = ''; }
     setMapAttribVisible(false);
     document.body.classList.remove('trekta-fs');
@@ -17750,16 +17752,34 @@ function keepUserOnMap(userCoord) {
 
 // ---- Map lock (V1.886): stops touches moving or zooming the map (taps on places still work) ----
 let mapLocked = (() => { try { return localStorage.getItem('trekta_map_locked') !== '0'; } catch (e) { return false; } })();
+// V2.000: only touch a map's handlers when the lock state actually changes
+// for that map. V1.999 re-applied the lock on every map sync (every GPS
+// redraw) and redrew the Map page on every lock change, which stalled the
+// Map tab on the phone.
+const _mapLockApplied = new WeakMap();
 function applyMapLock() {
     const how = mapLocked ? 'disable' : 'enable';
     const mapsToLock = [];
-    try { if (_mlMap) mapsToLock.push(_mlMap); } catch (e) {}
-    try { if (typeof exploreMap !== 'undefined' && exploreMap) mapsToLock.push(exploreMap); } catch (e) {}
-    mapsToLock.forEach(m => {
-        ['dragPan', 'scrollZoom', 'boxZoom', 'doubleClickZoom', 'dragRotate', 'touchZoomRotate', 'touchPitch', 'keyboard'].forEach(k => {
-            try { if (m[k] && m[k][how]) m[k][how](); } catch (e) {}
-        });
-        try { if (!mapLocked) m.touchZoomRotate.disableRotation(); } catch (e) {}   // pinch zooms, never rotates
+    try { if (_mlMap) mapsToLock.push({ m: _mlMap, scrollPage: !(typeof isMapFullscreen !== 'undefined' && isMapFullscreen) }); } catch (e) {}
+    try { if (typeof exploreMap !== 'undefined' && exploreMap) mapsToLock.push({ m: exploreMap, scrollPage: false }); } catch (e) {}
+    mapsToLock.forEach(({ m, scrollPage }) => {
+        if (_mapLockApplied.get(m) !== mapLocked) {   // handlers only on a real change
+            _mapLockApplied.set(m, mapLocked);
+            ['dragPan', 'scrollZoom', 'boxZoom', 'doubleClickZoom', 'dragRotate', 'touchZoomRotate', 'touchPitch', 'keyboard'].forEach(k => {
+                try { if (m[k] && m[k][how]) m[k][how](); } catch (e) {}
+            });
+            try { if (!mapLocked) m.touchZoomRotate.disableRotation(); } catch (e) {}   // pinch zooms, never rotates
+        }
+        // As in Detekta: a locked map on the Map tab lets the page scroll
+        // up and down over it (touch-action pan-y), instead of swallowing
+        // every touch and leaving the tab feeling unresponsive.
+        try {
+            const ta = (mapLocked && scrollPage) ? 'pan-y' : '';
+            const cc = m.getCanvasContainer && m.getCanvasContainer();
+            if (cc && cc.style.touchAction !== ta) cc.style.touchAction = ta;
+            const cv = m.getCanvas && m.getCanvas();
+            if (cv && cv.style.touchAction !== ta) cv.style.touchAction = ta;
+        } catch (e) {}
     });
 }
 function setMapLocked(on, quiet) {
@@ -17780,12 +17800,11 @@ function setMapLocked(on, quiet) {
         b.innerHTML = `<i class="fas ${mapLocked ? 'fa-lock' : 'fa-lock-open'}"></i>`;
     });
     if (!quiet) showMessage(mapLocked ? 'Map locked — touches can’t move it. Tap a place to see it.' : 'Map unlocked — drag to move, pinch to zoom.', 'info');
-    try { if (typeof currentPage !== 'undefined' && currentPage === 'Explore') render(); else rerenderCompassIfActive(); } catch (e) { try { render(); } catch (_) {} }
-    try { renderFsControls(); } catch (e) {}
-    // V1.999: if the redraw rebuilt or reattached the map, the lock must
-    // still be on it afterwards, not just in the padlock icon.
-    try { requestAnimationFrame(() => applyMapLock()); } catch (e) {}
-    setTimeout(() => { try { applyMapLock(); } catch (e) {} }, 300);
+    // V2.000: no page redraw here. The padlock(s) above are updated in
+    // place and the handlers are toggled on the live map, as in Detekta.
+    // Redrawing the Map page (regenerating the whole overlay and
+    // detaching/reattaching the map) on every lock change is what made
+    // the Map tab unresponsive in V1.999.
 }
 
 // ---------------------------------------------------------------------
@@ -18007,7 +18026,6 @@ function initOrSyncMapLibre(centerLon, centerLat, minLon, minLat, maxLon, maxLat
     // If MapLibre canvas already exists inside container, map is alive — just sync
     if (_mlMap && mlContainer.querySelector('canvas')) {
         try { attachPlannedRouteDesignHandlers(_mlMap); } catch (e) {}
-        try { applyMapLock(); } catch (e) {}   // V1.999: a reattached map keeps the lock
         if (_mlMapReady) {
             try {
                 _mlMap.resize();
@@ -18049,7 +18067,7 @@ function initOrSyncMapLibre(centerLon, centerLat, minLon, minLat, maxLon, maxLat
 
         _mlMap.on('load', () => {
             _mlMapReady = true;
-            try { applyMapLock(); } catch (e) {}   // V1.999
+            try { applyMapLock(); } catch (e) {}   // a fresh map starts with the lock as set
             const bounds = _mlPendingBounds || [[minLon, minLat], [maxLon, maxLat]];
             _mlLastBounds = bounds;
             _mlMap.resize();
