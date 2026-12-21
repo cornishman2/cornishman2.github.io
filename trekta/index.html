@@ -495,7 +495,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.004
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.005
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1348,7 +1348,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.004';         // change whenever you publish (also the header)
+const APP_VERSION = '2.005';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-21';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -3418,12 +3418,93 @@ async function journeysLoad() {
 setTimeout(journeysLoad, 800);
 
 // --- on the maps ---
+// V2.005: the Routes panel is divided into This Map and Other Maps.
+// Other-map journeys are the purple lines drawn from journeys belonging to
+// another map. Only a cached bounding-box overlap check is used to list the
+// ones near the open map: no segment scans, and no panel rebuild on toggle.
+let hiddenOtherJourneys = (function () {
+    try { return new Set(JSON.parse(localStorage.getItem('trekta_hidden_other_journeys') || '[]').map(String)); }
+    catch (e) { return new Set(); }
+})();
+function toggleOtherJourneyVisibility(id, isVisible) {
+    if (isVisible) hiddenOtherJourneys.delete(String(id)); else hiddenOtherJourneys.add(String(id));
+    try { localStorage.setItem('trekta_hidden_other_journeys', JSON.stringify(Array.from(hiddenOtherJourneys))); } catch (e) {}
+    refreshJourneyLayers();   // redraw the line only; never rebuild the Map page
+}
+const _journeyBboxCache = new Map();
+function journeyBboxCached(j) {
+    if (!j || !Array.isArray(j.pts) || j.pts.length < 2) return null;
+    const key = String(j.id) + '|' + j.pts.length + '|' + j.start + '|' + j.end;
+    let bb = _journeyBboxCache.get(key);
+    if (!bb) {
+        bb = [180, 90, -180, -90];
+        j.pts.forEach(pt => { bb[0] = Math.min(bb[0], pt[2]); bb[1] = Math.min(bb[1], pt[1]); bb[2] = Math.max(bb[2], pt[2]); bb[3] = Math.max(bb[3], pt[1]); });
+        if (_journeyBboxCache.size > 500) _journeyBboxCache.clear();
+        _journeyBboxCache.set(key, bb);
+    }
+    return bb;
+}
+const _routesPanelMapBboxCache = new Map();
+function routesPanelMapBbox(map) {
+    if (!map) return null;
+    const tracks = Array.isArray(map.tracks) ? map.tracks : [];
+    const targets = Array.isArray(map.targets) ? map.targets : [];
+    const sig = String(map.id) + '|' + (map.dateLastChanged || '') + '|' + targets.length + '|' +
+        tracks.map(r => String(r && r.id) + ':' + (r && Array.isArray(r.points) ? r.points.length : 0)).join(',');
+    let bb = _routesPanelMapBboxCache.get(sig);
+    if (bb !== undefined) return bb;
+    bb = null;
+    const add = (lat, lon) => {
+        if (!isFinite(lat) || !isFinite(lon)) return;
+        if (!bb) bb = [lon, lat, lon, lat];
+        else { bb[0] = Math.min(bb[0], lon); bb[1] = Math.min(bb[1], lat); bb[2] = Math.max(bb[2], lon); bb[3] = Math.max(bb[3], lat); }
+    };
+    targets.forEach(t => {
+        if (!t || t.deleted) return;
+        const c = String(t.coordinates || '').split(',').map(Number);
+        if (c.length >= 2) add(c[0], c[1]);
+    });
+    tracks.forEach(r => {
+        if (!r || r.deleted || !Array.isArray(r.points)) return;
+        r.points.forEach(pt => { if (pt) add(Number(pt.lat), Number(pt.lon)); });
+    });
+    if (_routesPanelMapBboxCache.size > 100) _routesPanelMapBboxCache.clear();
+    _routesPanelMapBboxCache.set(sig, bb);
+    return bb;
+}
+/** Journeys belonging to other maps whose cached box overlaps the open
+ *  map's cached box (with a small margin). Cheap: one pass over journeys. */
+function otherMapJourneysForPanel(openMap) {
+    if (!openMap || !Array.isArray(journeys) || !journeys.length) return [];
+    const bb = routesPanelMapBbox(openMap);
+    if (!bb) return [];
+    const mapById = new Map(), sourceByJourney = new Map();
+    (Array.isArray(maps) ? maps : []).forEach(m => {
+        if (!m) return;
+        mapById.set(String(m.id), m);
+        journeyMapIds(m).forEach(id => sourceByJourney.set(String(id), m));
+    });
+    const inThisMap = new Set((Array.isArray(openMap.tracks) ? openMap.tracks : [])
+        .filter(r => r && r.journeyId).map(r => String(r.journeyId)));
+    const out = [];
+    journeys.forEach(j => {
+        if (!j || inThisMap.has(String(j.id))) return;
+        const source = (j.mapId && mapById.get(String(j.mapId))) || sourceByJourney.get(String(j.id)) || null;
+        if (!source || String(source.id) === String(openMap.id)) return;
+        const jb = journeyBboxCached(j);
+        if (!jb) return;
+        if (jb[2] < bb[0] - 0.08 || jb[0] > bb[2] + 0.08 || jb[3] < bb[1] - 0.05 || jb[1] > bb[3] + 0.05) return;
+        out.push({ journey: j, source });
+    });
+    return out;
+}
 function journeysGeoJson() {
     const feats = [];
     const open = Array.isArray(maps) ? maps.find(m => m && m.status === 'Open') : null;
     const drawnAsRoute = new Set(open && Array.isArray(open.tracks)
         ? open.tracks.filter(r => r && r.journeyId).map(r => String(r.journeyId)) : []);
     if (showJourneys) journeys.forEach(j => {
+        if (hiddenOtherJourneys.has(String(j.id))) return;   // V2.005: ticked off in Other Maps
         if (drawnAsRoute.has(String(j.id))) return;   // V1.986: in its own map it is an ordinary route, drawn once
         if (!Array.isArray(j.pts) || j.pts.length < 2) return;
         let part = [[j.pts[0][2], j.pts[0][1]]];
@@ -20043,6 +20124,32 @@ function renderRoutesPanel(openMap) {
             "Use Record route above to record a route in this map, or Design planned route to tap points on the map. Journeys are recorded automatically when no route is recording, and appear as routes in their own journey maps.");
     }
 
+    const otherJourneys = routesPanelExpanded ? otherMapJourneysForPanel(openMap) : [];
+    const otherListHtml = otherJourneys.length ? otherJourneys.map(({ journey, source }) => `
+                <div class="route-card border-b border-gray-100 last:border-b-0">
+                    <div class="route-card-main py-1">
+                        <div class="route-card-head select-none">
+                            <input type="checkbox" class="h-4 w-4 text-primary flex-shrink-0"
+                                ${hiddenOtherJourneys.has(String(journey.id)) ? '' : 'checked'}
+                                onchange="toggleOtherJourneyVisibility('${String(journey.id).replace(/'/g, '')}', this.checked)">
+                            <span class="route-colour-dot" style="background:${journeyStyle(journey.mode)[0]}" aria-hidden="true"></span>
+                            <div class="route-card-text">
+                                <span class="route-card-title text-gray-700">
+                                    ${escapeHtml(journey.name || 'Journey')}
+                                    <span class="ml-1 text-[10px] font-bold journey-badge px-1.5 py-0.5 rounded">Journey</span>
+                                </span>
+                                <span class="route-card-meta text-gray-500">From ${escapeHtml(source.name || 'another map')} · ${escapeHtml(journeyDetailsText(journey))}</span>
+                            </div>
+                        </div>
+                        <div class="route-card-tools">
+                            <button type="button" onclick="openMap('${String(source.id).replace(/'/g, '')}')"
+                                class="px-3 py-2 rounded-lg bg-gray-100 text-gray-700 text-sm font-semibold"
+                                title="Open the map this journey belongs to">Open map</button>
+                        </div>
+                    </div>
+                </div>`).join('')
+        : '<p class="text-sm text-gray-500 py-2">No journeys from other maps near this map.</p>';
+
     return `
         <div id="routes-panel-details" class="bg-white rounded-xl shadow-sm border border-gray-200 mb-3 overflow-hidden">
   <div class="px-4 py-3 ${routesPanelExpanded ? 'border-b border-gray-100' : ''} flex items-center justify-between cursor-pointer select-none"
@@ -20054,7 +20161,11 @@ function renderRoutesPanel(openMap) {
   </div>
   ${routesPanelExpanded ? `
   <div class="px-4 py-3 space-y-1">
+    <div class="text-xs font-bold text-gray-500 uppercase tracking-wide pt-1">This Map (${routes.length})</div>
     ${routesListHtml}
+    <div class="text-xs font-bold text-gray-500 uppercase tracking-wide pt-3">Other Maps (${otherJourneys.length})</div>
+    ${showJourneys ? '' : '<p class="text-xs text-gray-500">Show Journeys is off in Map Layers, so these lines are hidden.</p>'}
+    ${otherListHtml}
   </div>` : ''}
         </div>
     `;
