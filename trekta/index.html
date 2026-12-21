@@ -465,7 +465,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.976
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V1.977
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -7842,10 +7842,10 @@ function pocketLock(on, manual) {
             'overflow:hidden;font-family:Arial,sans-serif;text-align:center;';
         c.innerHTML = `
             <div id="pocket-map" aria-hidden="true" style="position:absolute;inset:0;background:linear-gradient(160deg,#dbeafe,#dcfce7);"></div>
-            <div aria-hidden="true" style="position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.28),rgba(0,0,0,0) 34%,rgba(0,0,0,0) 58%,rgba(0,0,0,.34));"></div>
+            <div aria-hidden="true" style="position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.16),rgba(0,0,0,0) 34%,rgba(0,0,0,0) 58%,rgba(0,0,0,.20));"></div>
             <div style="position:relative;z-index:2;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(18px + env(safe-area-inset-top)) 16px calc(18px + env(safe-area-inset-bottom));box-sizing:border-box;">
-                <div id="pocket-lock-info" style="width:min(100%,520px);box-sizing:border-box;padding:16px 18px 18px;border-radius:24px;background:rgba(17,24,39,.74);border:1px solid rgba(255,255,255,.38);box-shadow:0 12px 36px rgba(0,0,0,.38);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);"></div>
-                <div id="pocket-lock-controls" style="width:min(100%,520px);box-sizing:border-box;padding:14px 16px 16px;border-radius:24px;background:rgba(17,24,39,.72);border:1px solid rgba(255,255,255,.38);box-shadow:0 12px 36px rgba(0,0,0,.38);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);">
+                <div id="pocket-lock-info" style="width:min(100%,520px);box-sizing:border-box;padding:16px 18px 18px;border-radius:24px;background:rgba(17,24,39,.44);border:1px solid rgba(255,255,255,.45);box-shadow:0 8px 28px rgba(0,0,0,.28);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);text-shadow:0 1px 6px rgba(0,0,0,.75),0 0 2px rgba(0,0,0,.65);"></div>
+                <div id="pocket-lock-controls" style="width:min(100%,520px);box-sizing:border-box;padding:14px 16px 16px;border-radius:24px;background:rgba(17,24,39,.42);border:1px solid rgba(255,255,255,.45);box-shadow:0 8px 28px rgba(0,0,0,.28);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);text-shadow:0 1px 6px rgba(0,0,0,.75),0 0 2px rgba(0,0,0,.65);">
                     <div id="pocket-photo-msg" style="min-height:22px;margin-bottom:8px;font-size:15px;font-weight:700;color:#bbf7d0;text-shadow:0 1px 5px rgba(0,0,0,.6);"></div>
                     <div style="display:flex;align-items:center;justify-content:center;gap:30px;">
                         <button type="button" id="pocket-camera" aria-label="Take a photo for this journey"
