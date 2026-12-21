@@ -504,7 +504,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.014
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.015
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1352,7 +1352,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.014';         // change whenever you publish (also the header)
+const APP_VERSION = '2.015';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-21';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -20092,6 +20092,87 @@ function renderCreatePanels(openMap) {
     return { recordHtml, planHtml };
 }
 
+
+// V2.015: altitude is worked out only for an expanded route/journey card.
+// The result is cached against that card's points array, so ordinary Map
+// refreshes do not rescan it. Statistics use every altitude point exactly;
+// the drawn graph is downsampled to at most about 240 points, keeping each
+// bucket's lowest and highest point so peaks and dips are not lost.
+const _altitudeCardCache = new WeakMap();
+function altitudeCardHtml(points, color) {
+    if (!Array.isArray(points) || points.length < 2) return '';
+    const sample = i => {
+        const p = points[i] || {};
+        return [p.alt, p.time, p.lat, p.lon].join(':');
+    };
+    const signature = [points.length, color || '', sample(0),
+        sample(Math.floor(points.length / 2)), sample(points.length - 1)].join('|');
+    const cached = _altitudeCardCache.get(points);
+    if (cached && cached.signature === signature) return cached.html;
+
+    const bucketSize = Math.max(1, Math.ceil(points.length / 120));
+    const buckets = [];
+    let count = 0, minAlt = Infinity, maxAlt = -Infinity;
+    let ascent = 0, descent = 0, previousAlt = null;
+    let firstAlt = null, lastAlt = null;
+    for (let i = 0; i < points.length; i++) {
+        const p = points[i];
+        const alt = p ? Number(p.alt) : NaN;
+        if (p == null || p.alt == null || !isFinite(alt)) continue;
+        if (firstAlt === null) firstAlt = alt;
+        lastAlt = alt;
+        if (alt < minAlt) minAlt = alt;
+        if (alt > maxAlt) maxAlt = alt;
+        if (previousAlt !== null) {
+            const diff = alt - previousAlt;
+            if (diff > 0) ascent += diff;
+            else descent -= diff;
+        }
+        previousAlt = alt;
+        const bucketIndex = Math.floor(count / bucketSize);
+        let bucket = buckets[bucketIndex];
+        if (!bucket) bucket = buckets[bucketIndex] = { minI: count, minAlt: alt, maxI: count, maxAlt: alt };
+        if (alt < bucket.minAlt) { bucket.minI = count; bucket.minAlt = alt; }
+        if (alt > bucket.maxAlt) { bucket.maxI = count; bucket.maxAlt = alt; }
+        count++;
+    }
+    let html = '';
+    if (count >= 2) {
+        const drawn = [{ i: 0, alt: firstAlt }];
+        buckets.forEach(bucket => {
+            if (!bucket) return;
+            const extrema = bucket.minI <= bucket.maxI
+                ? [{ i: bucket.minI, alt: bucket.minAlt }, { i: bucket.maxI, alt: bucket.maxAlt }]
+                : [{ i: bucket.maxI, alt: bucket.maxAlt }, { i: bucket.minI, alt: bucket.minAlt }];
+            extrema.forEach(point => {
+                if (point.i !== drawn[drawn.length - 1].i) drawn.push(point);
+            });
+        });
+        if (drawn[drawn.length - 1].i !== count - 1) drawn.push({ i: count - 1, alt: lastAlt });
+        const range = maxAlt - minAlt || 1;
+        const graphPoints = drawn.map(point => {
+            const x = (100 * point.i / (count - 1)).toFixed(2);
+            const y = (24 - 22 * (point.alt - minAlt) / range).toFixed(2);
+            return x + ',' + y;
+        }).join(' ');
+        const safeColor = String(color || '#2563eb').replace(/["<>]/g, '');
+        html = '<div class="text-xs text-gray-600">Altitude'
+            + ' \u25b2 ' + Math.round(ascent) + 'm'
+            + ' \u25bc ' + Math.round(descent) + 'm'
+            + ' \u00b7 lowest ' + Math.round(minAlt) + 'm'
+            + ' \u00b7 highest ' + Math.round(maxAlt) + 'm</div>'
+            + '<svg viewBox="0 0 100 26" preserveAspectRatio="none" role="img"'
+            + ' aria-label="Altitude graph, lowest ' + Math.round(minAlt) + ' metres, highest ' + Math.round(maxAlt) + ' metres"'
+            + ' style="width:100%;height:48px;display:block;margin-top:4px;">'
+            + '<polyline fill="none" stroke="' + safeColor + '" stroke-width="1.5"'
+            + ' stroke-linejoin="round" stroke-linecap="round" points="' + graphPoints + '"/>'
+            + '<line x1="0" y1="25" x2="100" y2="25" stroke="#e5e7eb" stroke-width="0.5"/>'
+            + '</svg>';
+    }
+    _altitudeCardCache.set(points, { signature, html });
+    return html;
+}
+
 function renderRoutesPanel(openMap) {
     if (!openMap) return '';
 
@@ -20153,49 +20234,8 @@ function renderRoutesPanel(openMap) {
                 pointsCount + ' points'
             ].filter(Boolean).join(' \u00b7 ');
 
-            // Elevation stats and graph from route points
-            const _altPtsRaw = cardExpanded && Array.isArray(route.points)
-                ? route.points.filter(p => p && p.alt != null && isFinite(p.alt))
-                : [];
-            // Filter altitude spikes (>100m from median)
-            const _altSorted = _altPtsRaw.map(p => p.alt).slice().sort((a,b) => a-b);
-            const _altMedian = _altSorted[Math.floor(_altSorted.length / 2)] || 0;
-            const _altPts = _altPtsRaw.filter(p => Math.abs(p.alt - _altMedian) <= 100);
-            let _elevHtml = '';
-            let _elevGraphHtml = '';
-            if (_altPts.length >= 2) {
-                const _alts = _altPts.map(p => p.alt);
-                const _minAlt = Math.round(Math.min.apply(null, _alts));
-                const _maxAlt = Math.round(Math.max.apply(null, _alts));
-                let _ascent = 0, _descent = 0;
-                for (let _i = 1; _i < _altPts.length; _i++) {
-                    const _diff = _altPts[_i].alt - _altPts[_i-1].alt;
-                    if (_diff > 0) _ascent  += _diff;
-                    else           _descent -= _diff;
-                }
-                _elevHtml = '<span class="text-xs text-gray-500 truncate">'
-                    + '▲ ' + Math.round(_ascent) + 'm'
-                    + ' ▼ ' + Math.round(_descent) + 'm'
-                    + ' ↕ ' + _minAlt + '–' + _maxAlt + 'm'
-                    + '</span>';
-
-                // Build elevation profile SVG graph
-                const _graphColor = routeDisplayColor(route);
-                const _range = _maxAlt - _minAlt || 1;
-                const _w = 100, _h = 20; // viewBox units
-                const _pts = _altPts.map(function(p, i) {
-                    const x = (_w * i / (_altPts.length - 1)).toFixed(2);
-                    const y = (_h - _h * (p.alt - _minAlt) / _range).toFixed(2);
-                    return x + ',' + y;
-                }).join(' ');
-                _elevGraphHtml = '<svg viewBox="0 0 ' + _w + ' ' + _h + '" preserveAspectRatio="none"'
-                    + ' style="width:100%;height:32px;display:block;margin-top:4px;">'
-                    + '<polyline fill="none" stroke="' + _graphColor + '" stroke-width="1.5"'
-                    + ' stroke-linejoin="round" stroke-linecap="round" points="' + _pts + '"/>'
-                    + '<line x1="0" y1="' + _h + '" x2="' + _w + '" y2="' + _h
-                    + '" stroke="#e5e7eb" stroke-width="0.5"/>'
-                    + '</svg>';
-            }
+            // V2.015: altitude only when this card is expanded (cached).
+            const _elevHtml = cardExpanded ? altitudeCardHtml(route.points, routeDisplayColor(route)) : '';
 
             const activeBadge = route.isRecording
                 ? `<span class="ml-2 inline-flex items-center text-[10px] text-red-600 font-semibold">
@@ -20318,8 +20358,7 @@ function renderRoutesPanel(openMap) {
                     ${cardExpanded ? `
                     <div class="route-card-details">
                         <span class="route-card-meta text-gray-600">${escapeHtml(_extraMeta)}</span>
-                        ${_elevHtml ? `<div>${_elevHtml}</div>` : ''}
-                        ${_elevGraphHtml}
+                        ${_elevHtml}
                         ${desc ? `<div class="text-sm text-gray-500">${escapeHtml(desc)}</div>` : ''}
                     </div>
                     <div class="route-card-actions">
@@ -20375,6 +20414,10 @@ function renderRoutesPanel(openMap) {
     const otherJourneys = journeysPanelExpanded ? otherMapJourneysForPanel(openMap) : [];
     const otherListHtml = otherJourneys.length ? otherJourneys.map(({ journey, source }) => {
         const cardExpanded = expandedRouteCardIds.has('j:' + journey.id) || String(followRouteId) === 'journey:' + String(journey.id);
+        const _otherSourceRoute = cardExpanded && Array.isArray(source.tracks)
+            ? source.tracks.find(r => r && String(r.journeyId || '') === String(journey.id)) : null;
+        const _otherAltHtml = _otherSourceRoute
+            ? altitudeCardHtml(_otherSourceRoute.points, journeyStyle(journey.mode)[0]) : '';
         return `
                 <div class="route-card border-b border-gray-100 last:border-b-0">
                     <div class="route-card-main py-1">
@@ -20400,6 +20443,7 @@ function renderRoutesPanel(openMap) {
                     ${cardExpanded ? `
                     <div class="route-card-details">
                         <span class="route-card-meta text-gray-600">${escapeHtml(journeyExtraText(journey))}</span>
+                        ${_otherAltHtml}
                     </div>
                     <div class="route-card-actions">
                         ${String(followRouteId) === 'journey:' + String(journey.id) ? `
@@ -20718,7 +20762,7 @@ if (!openMap) {
             <!-- Routes and Journeys panels (V2.012: separate, creation control in each) -->
             ${renderRoutesPanel(openMap)}
 
-            ${buildElevationGraphHtml(openMap)}
+            <!-- V2.015: no separate elevation panel; altitude lives in the expanded card. -->
 
             <!-- Current GPS: demoted to the bottom of the Map screen (V2.013) -->
 <div class="bg-white rounded-xl shadow-sm border border-gray-200 mb-3 overflow-hidden">
