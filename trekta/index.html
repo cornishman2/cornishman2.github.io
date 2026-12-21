@@ -517,7 +517,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.020
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.021
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1365,7 +1365,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.020';         // change whenever you publish (also the header)
+const APP_VERSION = '2.021';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-21';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -20688,8 +20688,6 @@ if (!openMap) {
                     ${plannedRouteDesignOverlayHtml()}
                 </div>` : ''}
                 <div id="map-canvas-controls" class="px-4 pb-4" style="${mapCanvasExpanded ? '' : 'display:none'}">
-
-                                ${buildQuickFormHtml(openMap)}
                     <p class="text-[10px] leading-tight text-gray-500 text-center mt-2">
                         Map <a href="https://openfreemap.org" target="_blank" rel="noopener" class="underline">OpenFreeMap</a>
                         © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener" class="underline">OpenMapTiles</a>
@@ -20697,6 +20695,9 @@ if (!openMap) {
 
                 </div>
             </div>
+
+            <!-- Quick Log: its own panel below the Map card, as in Detekta (V2.021) -->
+            ${buildQuickFormHtml(openMap)}
 
 <!-- Map Layers -->
 <div id="map-layers-details" class="bg-white rounded-xl shadow-sm border border-gray-200 mb-3 overflow-hidden">
