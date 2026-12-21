@@ -3322,6 +3322,7 @@ async function journeysLoad() {
         } else journeyAddLegs(journeyLiveDet.finish(), 'auto');
     }
     journeysLoaded = true;
+    try { journeysEnsureKeptMaps(); } catch (e) {}
     refreshJourneyLayers();
     if (currentPage === 'Home') render();
     // name a few journeys that finished with no signal
@@ -3382,6 +3383,10 @@ function refreshJourneyLayers() {
 // --- the Journeys card on My Maps ---
 function journeyBbox(j) { let w = 180, s = 90, e = -180, n = -90; j.pts.forEach(p => { w = Math.min(w, p[2]); e = Math.max(e, p[2]); s = Math.min(s, p[1]); n = Math.max(n, p[1]); }); return [w, s, e, n]; }
 // --- V1.967: a kept/opened journey gets its own map, linked by id (nothing copied) ---
+function journeysEnsureKeptMaps() {
+    if (!journeysLoaded || typeof _mapsIdbReady === 'undefined' || !_mapsIdbReady) return;
+    journeys.filter(j => j.kept || j.folder).forEach(j => journeyEnsureMap(j));
+}
 function journeyOwnMap(j) {
     if (!j || !Array.isArray(maps)) return null;
     return maps.find(m => m && (m.journeyId === j.id || (j.mapId && m.id === j.mapId))) || null;
@@ -9953,6 +9958,7 @@ async function loadMapsFromDataDbAtStartup() {
         _mapsDirty = true;
     }
     _mapsIdbReady = true;
+    try { journeysEnsureKeptMaps(); } catch (_) {}
     if (waited && (!Array.isArray(maps) || !maps.length)) { try { createDemoMapIfNeeded(); } catch (_) {} }
     if (waited && !startupTouched) startupChooseTab();   // V1.950: the maps arrived late - choose again
     try { localStorage.removeItem('trektaFavourites'); } catch (_) {}   // old, no longer used
