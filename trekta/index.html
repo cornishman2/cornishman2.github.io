@@ -414,14 +414,18 @@ return maplibregl$1;
   html.hc .fs-ctl-on { background: #000 !important; color: #fff !important; }
   html.hc .copy-chip { background: #fff !important; border: 2px solid #000 !important; color: #000 !important; }
 
-  /* Planned-route design toolbar (V1.972): one compact row, fixed above the
-     bottom navigation in normal view and in the same place in full screen,
-     so the map itself stays visible and tappable. */
-  #planned-route-toolbar { position: fixed; left: 6px; right: 6px; max-width: 640px; margin-inline: auto; z-index: 49;
-      display: flex; flex-wrap: wrap; align-items: stretch; gap: 4px; padding: 5px;
+  /* Planned-route design toolbar (V2.035): attached to the map, not fixed
+     to the screen. On the normal map it sits in the Map card directly under
+     the map, so it scrolls with the map and never floats over the panels
+     below. In full screen it sits inside the map container, along its
+     bottom edge above the bottom navigation. */
+  #planned-route-toolbar { display: flex; flex-wrap: wrap; align-items: stretch; gap: 4px; padding: 5px;
       background: rgba(255,255,255,0.97); border: 2px solid #15803d; border-radius: 14px;
       box-shadow: 0 3px 14px rgba(0,0,0,0.28); }
-  body.trekta-fs #planned-route-toolbar { z-index: 49; }
+  #planned-route-toolbar.prt-attached { margin: 6px; }
+  #planned-route-toolbar.prt-fullscreen { position: absolute; left: 6px; right: 6px;
+      bottom: calc(66px + env(safe-area-inset-bottom)); max-width: 640px;
+      margin-inline: auto; z-index: 49; }
   #planned-route-toolbar .prt-selection { flex: 1 0 100%; min-height: 30px; padding: 6px 9px;
       border-radius: 9px; background: #fff7ed; color: #7c2d12; border: 2px solid #f59e0b;
       font-size: 14px; font-weight: 800; line-height: 1.2; text-align: center; }
@@ -443,7 +447,8 @@ return maplibregl$1;
       border-radius: 9px; background: #16a34a; color: #fff;
       font-size: 11px; font-weight: 900; line-height: 1; }
   #planned-route-toolbar .prt-save:disabled { opacity: 0.4; }
-  #planned-route-toolbar.prt-collapsed { right: auto; }
+  #planned-route-toolbar.prt-collapsed { width: fit-content; max-width: calc(100% - 12px); }
+  #planned-route-toolbar.prt-fullscreen.prt-collapsed { right: auto; }
   html.hc #planned-route-toolbar { background: #fff; border-color: #000; box-shadow: none; }
   html.hc #planned-route-toolbar .prt-status { background: #fff; color: #000; border: 2px solid #000; }
   html.hc #planned-route-toolbar .prt-tool { border: 2px solid #000; }
@@ -521,7 +526,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.034
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.035
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1412,7 +1417,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.034';         // change whenever you publish (also the header)
+const APP_VERSION = '2.035';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-22';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -6052,7 +6057,7 @@ function renderHelpPage() {
         <hr class="border-t border-gray-100 my-3">
         <p class="text-sm font-bold text-gray-700 mb-1">Routes and journeys</p>
         <div class="text-sm text-gray-700 space-y-1 mb-3">
-          <div>To plan a route before you go, open <strong>Routes</strong>, expand <strong>Plan a route</strong>, tap <strong>Design planned route</strong>, then tap points on the map. Straight lines join them; tap a point or a middle <strong>+</strong> splitter to select it — it turns orange, the phone gives a short buzz if it can, and the toolbar says what is selected — then drag a point to move it or drag a splitter to bend a line. The compact toolbar at the bottom of the screen works on the normal map and in full screen; tap its points-and-distance button to hide or show the tools. Save puts the planned route in that map. It is not a journey. To change it later, expand its card in <strong>Routes</strong> and tap <strong>Edit route</strong>: that lets you edit the route points on the map, and change its name and colour. A journey keeps the line as travelled; its <strong>Edit name and colour</strong> button changes only those.</div>
+          <div>To plan a route before you go, open <strong>Routes</strong>, expand <strong>Plan a route</strong>, tap <strong>Design planned route</strong>, then tap points on the map. Straight lines join them; tap a point or a middle <strong>+</strong> splitter to select it — it turns orange, the phone gives a short buzz if it can, and the toolbar says what is selected — then drag a point to move it or drag a splitter to bend a line. The toolbar is attached under the map on the normal screen, and along the bottom of the map in full screen; tap its points-and-distance button to hide or show the tools. Save puts the planned route in that map. It is not a journey. To change it later, expand its card in <strong>Routes</strong> and tap <strong>Edit route</strong>: that lets you edit the route points on the map, and change its name and colour. A journey keeps the line as travelled; its <strong>Edit name and colour</strong> button changes only those.</div>
           <div>Open <strong>Journeys</strong>, expand <strong>Record a journey</strong> and tap <strong>Record journey</strong>. Set a name and optionally pick a colour. To change its colour later, tap its <i class="fas fa-pen"></i> in the Journeys list.</div>
           <div>Tap <strong>Stop recording</strong> to finish.</div>
           <div>Journeys are also recorded automatically while you travel with Trekta open, unless you are recording a journey yourself. If you refresh Trekta while an automatic journey is recording and you are still moving, the same journey carries on. Starting to record a journey yourself finishes the automatic journey first, so the two never merge. To end an automatic journey yourself, tap <strong>Finish journey now</strong> in More → Settings → Journeys or in Record a journey, or hold the Finish journey button on the pocket lock for 3 seconds. Otherwise it ends by itself after about 5 minutes without moving, and is then saved. A short walk on its own is kept from about 200 metres and 3 minutes, so a walk into the village is saved even though it is under a kilometre. Each finished journey appears in a map's Journeys panel. It goes into the open map when it starts near that map, otherwise into a recent nearby journey map from the same outing, otherwise into a new map named for the place and date.</div>
@@ -19984,35 +19989,28 @@ function togglePlannedRouteDesignToolbar() {
     plannedRouteDesign.toolbarCollapsed = !plannedRouteDesign.toolbarCollapsed;
     syncPlannedRouteDesignToolbar();
 }
-/** V1.972: the design controls are one compact fixed toolbar, outside the map
- *  element, so they work the same on the normal map and in full screen and
- *  cover only a single row at the bottom of the screen. */
+/** V2.035: the design controls are attached to the map. On the normal map
+ *  the toolbar lives in its slot in the Map card, directly under the map,
+ *  so it scrolls with the map instead of floating over the panels below.
+ *  In full screen it moves inside the map container, along its bottom. */
 function syncPlannedRouteDesignToolbar() {
     let el = document.getElementById('planned-route-toolbar');
     const show = !!plannedRouteDesign
         && (typeof currentPage === 'undefined' || currentPage === 'Compass')
         && !(typeof qlPanelOpen !== 'undefined' && qlPanelOpen);
     if (!show) { if (el) el.remove(); return; }
-    if (!el) { el = document.createElement('div'); el.id = 'planned-route-toolbar'; document.body.appendChild(el); }
+    const fullscreen = typeof isMapFullscreen !== 'undefined' && isMapFullscreen;
+    const host = fullscreen
+        ? document.getElementById('place-map-container')
+        : document.getElementById('planned-route-toolbar-slot');
+    if (!host) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'planned-route-toolbar'; }
+    if (el.parentNode !== host) host.appendChild(el);
     const collapsed = !!plannedRouteDesign.toolbarCollapsed;
-    el.className = collapsed ? 'prt-collapsed' : '';
+    el.className = (collapsed ? 'prt-collapsed ' : '') + (fullscreen ? 'prt-fullscreen' : 'prt-attached');
+    el.removeAttribute('style');
     el.setAttribute('role', 'toolbar');
     el.setAttribute('aria-label', 'Planned route design controls');
-    if (typeof isMapFullscreen !== 'undefined' && isMapFullscreen) {
-        el.style.bottom = 'calc(66px + env(safe-area-inset-bottom))';
-    } else {
-        // V2.034: sit clear above the bottom navigation, measured from where
-        // the nav actually is on screen. offsetHeight alone missed the
-        // safe-area/browser-chrome gap, so the nav covered the buttons.
-        const nav = document.getElementById('bottom-nav') || document.querySelector('nav.fixed.bottom-0');
-        let clear = 6;
-        if (nav) {
-            const r = nav.getBoundingClientRect();
-            const vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
-            clear = Math.max(6, Math.round(vh - r.top) + 6);
-        }
-        el.style.bottom = clear + 'px';
-    }
     const n = plannedRouteDesign.points.length;
     el.innerHTML =
         '<div class="prt-selection" role="status" aria-live="polite">'
@@ -20328,7 +20326,7 @@ function renderCreatePanels(openMap) {
     const _bodyDesign = plannedRouteDesign ? ('<div class="px-4 py-3">'
         + '<p class="text-sm text-gray-700"><strong>Designing: ' + String(plannedRouteDesign.name || 'Planned route').replace(/</g, '&lt;') + '</strong>'
         + ' · <span class="planned-route-readout">' + plannedRouteDesignSummary() + '</span></p>'
-        + '<p class="text-xs text-gray-500 mt-1">Tap the map to add points. Use the compact toolbar at the bottom of the screen to undo, remove, clear, cancel or save.</p></div>') : '';
+        + '<p class="text-xs text-gray-500 mt-1">Tap the map to add points. Use the toolbar attached under the map to undo, remove, clear, cancel or save.</p></div>') : '';
     const _bodyHtml = mapRoutingExpanded ? (isOn ? _bodyOn : _bodyOff) : '';
 
     // V2.010: Plan a route is its own panel beside Record a journey, with
@@ -21029,6 +21027,7 @@ if (!openMap) {
                     </span>
                     ${plannedRouteDesignOverlayHtml()}
                 </div>` : ''}
+                <div id="planned-route-toolbar-slot"></div>
                 <div id="map-canvas-controls" class="px-4 pb-4" style="${mapCanvasExpanded ? '' : 'display:none'}">
                     <p class="text-[10px] leading-tight text-gray-500 text-center mt-2">
                         Map <a href="https://openfreemap.org" target="_blank" rel="noopener" class="underline">OpenFreeMap</a>
