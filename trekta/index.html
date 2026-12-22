@@ -521,7 +521,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.028
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.029
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1369,7 +1369,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.028';         // change whenever you publish (also the header)
+const APP_VERSION = '2.029';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-21';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -3074,7 +3074,13 @@ const JOURNEY_TYPE_STYLE = {
 const JOURNEY_SLOW = ['Walk', 'Run', 'Bike ride'];
 function journeyStyle(mode) { return JOURNEY_TYPE_STYLE[mode] || JOURNEY_TYPE_STYLE['Car or train']; }
 function journeyTypeForSpeed(ms) { const mph = ms / MPH; for (const [m, lim] of JOURNEY_SPEED_TYPES) if (mph < lim) return m; return 'Flight'; }
-function journeyLegOk(mode, metres, ms) {
+function journeyLegOk(mode, metres, ms, standalone) {
+    // V2.029: a short walk on its own (into the village and stop) is a real
+    // journey and is kept. The old 1 km / 10 minute walk minimum discarded
+    // it after the live line had followed the whole way. A short slow leg
+    // of a longer trip (the walk to the station) is still left out, as
+    // before, so multi-part journeys are not padded with fragments.
+    if (standalone && JOURNEY_SLOW.includes(mode)) return metres >= 200 && ms >= 3 * 60000;
     if (mode === 'Walk') return metres >= 1000 && ms >= 10 * 60000;
     return metres >= 2000 && ms >= 3 * 60000;
 }
@@ -3151,7 +3157,8 @@ function journeySplitLegs(pts) {
     let legs = runs.map(r => { const p = pts.slice(r.a, r.b + 1); if (r.b + 1 < pts.length) p.push(pts[r.b + 1]); return { pts: p, mode: journeyTypicalType(sp.slice(r.a, r.b + 1)) }; });
     // join neighbouring parts that came out as the same kind
     for (let i = legs.length - 1; i > 0; i--) if (legs[i].mode === legs[i - 1].mode) { legs[i - 1].pts = legs[i - 1].pts.concat(legs[i].pts.slice(1)); legs.splice(i, 1); }
-    const ok = l => journeyLegOk(l.mode, jLength(l.pts), l.pts[l.pts.length - 1][0] - l.pts[0][0]);
+    const standalone = legs.length === 1;   // V2.029: one leg only = the whole journey, however short the walk
+    const ok = l => journeyLegOk(l.mode, jLength(l.pts), l.pts[l.pts.length - 1][0] - l.pts[0][0], standalone);
     while (legs.length && !ok(legs[0])) legs.shift();                     // a short walk to the station is left out
     while (legs.length && !ok(legs[legs.length - 1])) legs.pop();
     for (let i = legs.length - 2; i > 0; i--) if (!ok(legs[i])) { legs[i - 1].pts = legs[i - 1].pts.concat(legs[i].pts.slice(1)); legs.splice(i, 1); }
@@ -3388,7 +3395,7 @@ function journeyAddFinished(r, src) {
     if (src === 'auto') journeyAttachLiveMap(j);
     journeys.push(j); journeys.sort((a, b) => b.start - a.start);
     try { journeysEnsureMaps(); } catch (e) {}   // V1.985: it belongs to its journey map from the start
-    if (src === 'auto') { if (!journeyLiveDet.pts) journeyClearLiveStore(); journeysPurge(); journeysSave(); journeyFillTowns(j); refreshJourneyLayers(); if (currentPage === 'Home') render(); }
+    if (src === 'auto') { journeysPurge(); journeysSaveNow(); if (!journeyLiveDet.pts) journeyClearLiveStore(); journeyFillTowns(j); refreshJourneyLayers(); if (currentPage === 'Home') render(); }   // V2.029: write the finished journey at once, before clearing the live copy
     return j;
 }
 async function journeyTown(lat, lon) {
@@ -3415,7 +3422,8 @@ async function journeyStorePut(url, obj) { try { const c = await caches.open(OFF
 async function journeyStoreGet(url) { try { const c = await caches.open(OFFLINE_CACHE); const r = await c.match(url); return r ? await r.json() : null; } catch (e) { return null; } }
 async function journeyStoreDel(url) { try { const c = await caches.open(OFFLINE_CACHE); await c.delete(url); } catch (e) {} }
 let journeysSaveTimer = null;
-function journeysSave() { try { journeys.forEach(j => { if (typeof journeySyncFromRoute === 'function') journeySyncFromRoute(j); }); } catch (e) {} clearTimeout(journeysSaveTimer); journeysSaveTimer = setTimeout(() => journeyStorePut(JOURNEY_STORE, journeys.filter(j => !String(j.id).startsWith('__tj'))), 300); }   // practice journeys are never saved
+function journeysSaveNow() { try { journeys.forEach(j => { if (typeof journeySyncFromRoute === 'function') journeySyncFromRoute(j); }); } catch (e) {} clearTimeout(journeysSaveTimer); journeyStorePut(JOURNEY_STORE, journeys.filter(j => !String(j.id).startsWith('__tj'))); }   // practice journeys are never saved
+function journeysSave() { clearTimeout(journeysSaveTimer); journeysSaveTimer = setTimeout(journeysSaveNow, 300); }
 async function journeysLoad() {
     const arr = await journeyStoreGet(JOURNEY_STORE);
     if (Array.isArray(arr)) journeys = arr.concat(journeys.filter(j => !arr.some(a => a.id === j.id)));
@@ -6001,7 +6009,7 @@ function renderHelpPage() {
           <div>To plan a route before you go, open <strong>Routes</strong>, expand <strong>Plan a route</strong>, tap <strong>Design planned route</strong>, then tap points on the map. Straight lines join them; tap a point or a middle <strong>+</strong> splitter to select it — it turns orange, the phone gives a short buzz if it can, and the toolbar says what is selected — then drag a point to move it or drag a splitter to bend a line. The compact toolbar at the bottom of the screen works on the normal map and in full screen; tap its points-and-distance button to hide or show the tools. Save puts the planned route in that map. It is not a journey.</div>
           <div>Open <strong>Journeys</strong>, expand <strong>Record a journey</strong> and tap <strong>Record journey</strong>. Set a name and optionally pick a colour. To change its colour later, tap its <i class="fas fa-pen"></i> in the Journeys list.</div>
           <div>Tap <strong>Stop recording</strong> to finish.</div>
-          <div>Journeys are also recorded automatically while you travel with Trekta open, unless you are recording a journey yourself. If you refresh Trekta while an automatic journey is recording and you are still moving, the same journey carries on. Starting to record a journey yourself finishes the automatic journey first, so the two never merge. To end an automatic journey yourself, tap <strong>Finish journey now</strong> in More → Settings → Journeys or in Record a journey, or hold the Finish journey button on the pocket lock for 3 seconds. Otherwise it ends by itself after about 5 minutes without moving. Each finished journey appears in a map's Journeys panel. It goes into the open map when it starts near that map, otherwise into a recent nearby journey map from the same outing, otherwise into a new map named for the place and date.</div>
+          <div>Journeys are also recorded automatically while you travel with Trekta open, unless you are recording a journey yourself. If you refresh Trekta while an automatic journey is recording and you are still moving, the same journey carries on. Starting to record a journey yourself finishes the automatic journey first, so the two never merge. To end an automatic journey yourself, tap <strong>Finish journey now</strong> in More → Settings → Journeys or in Record a journey, or hold the Finish journey button on the pocket lock for 3 seconds. Otherwise it ends by itself after about 5 minutes without moving, and is then saved. A short walk on its own is kept from about 200 metres and 3 minutes, so a walk into the village is saved even though it is under a kilometre. Each finished journey appears in a map's Journeys panel. It goes into the open map when it starts near that map, otherwise into a recent nearby journey map from the same outing, otherwise into a new map named for the place and date.</div>
           <div><i class="fas fa-lock"></i> <strong>Pocket lock</strong> (the black Pocket button next to Stop or Finish journey while recording, or the Pocket lock choice from the map padlock, as in Detekta) shows a live map with the journey being drawn, and makes the screen ignore every touch while recording continues — handy in a pocket, on a lanyard or on a bike mount. It shows the time, the journey's time and distance. To unlock, <strong>hold the padlock for 3 seconds</strong>, touching nothing else (any other touch starts the count again). The green <strong>Photo</strong> button takes a photo without unlocking and saves it as a Place on the journey map, or the open map if no journey is recording. While a journey is recording there is also a <strong>Finish journey</strong> button: hold it for 3 seconds to finish and save the journey and unlock the screen. In Settings you can make it lock itself after 30 seconds without a touch.</div>
           <div class="text-xs text-gray-500 mt-1">If the phone screen locks during recording, the journey is automatically split at the gap point to avoid a straight line across the map.</div>
         </div>
