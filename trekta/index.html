@@ -521,7 +521,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.029
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.030
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1369,7 +1369,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.029';         // change whenever you publish (also the header)
+const APP_VERSION = '2.030';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-21';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -5531,7 +5531,7 @@ TOURS.routes = { title: 'Routes', mins: 3, icon: 'fa-draw-polygon', steps: [
     { page: 'Compass', target: () => document.querySelector('[onclick="tidyRoute(\'__tr1\')"]'),
       text: "Tap Tidy to take out any GPS jumps afterwards. Gaps are shown as dashed lines. If you don't like the result, tap Undo tidy." },
     { page: 'Compass', target: () => { const t = document.querySelector('[onclick="tidyRoute(\'__tr1\')"]'); const r = t && (t.closest('.border-b') || t.parentElement.parentElement); return r ? (r.querySelector('button[onclick*="Route"][title*="dit"]') || r.querySelector('.fa-pen') && r.querySelector('.fa-pen').closest('button') || r) : null; },
-      text: "Edit points lets you change the planned line. The pencil lets you rename a route or change its colour, and the bin deletes it. That's routes." }
+      text: "On a planned route, Edit route lets you change the route points on the map, and its name and colour. A journey keeps its travelled line, so here Edit name and colour changes only those. The bin deletes it." }
 ] };
 TOURS.pocket = { title: 'Pocket lock', mins: 2, icon: 'fa-lock', steps: [
     { text: "Pocket lock stops your phone pressing buttons by itself in a pocket or bag, while Trekta keeps saving your journey. It also keeps the screen awake, so the phone can't pause Trekta." },
@@ -6006,7 +6006,7 @@ function renderHelpPage() {
         <hr class="border-t border-gray-100 my-3">
         <p class="text-sm font-bold text-gray-700 mb-1">Routes and journeys</p>
         <div class="text-sm text-gray-700 space-y-1 mb-3">
-          <div>To plan a route before you go, open <strong>Routes</strong>, expand <strong>Plan a route</strong>, tap <strong>Design planned route</strong>, then tap points on the map. Straight lines join them; tap a point or a middle <strong>+</strong> splitter to select it — it turns orange, the phone gives a short buzz if it can, and the toolbar says what is selected — then drag a point to move it or drag a splitter to bend a line. The compact toolbar at the bottom of the screen works on the normal map and in full screen; tap its points-and-distance button to hide or show the tools. Save puts the planned route in that map. It is not a journey.</div>
+          <div>To plan a route before you go, open <strong>Routes</strong>, expand <strong>Plan a route</strong>, tap <strong>Design planned route</strong>, then tap points on the map. Straight lines join them; tap a point or a middle <strong>+</strong> splitter to select it — it turns orange, the phone gives a short buzz if it can, and the toolbar says what is selected — then drag a point to move it or drag a splitter to bend a line. The compact toolbar at the bottom of the screen works on the normal map and in full screen; tap its points-and-distance button to hide or show the tools. Save puts the planned route in that map. It is not a journey. To change it later, expand its card in <strong>Routes</strong> and tap <strong>Edit route</strong>: that lets you edit the route points on the map, and change its name and colour. A journey keeps the line as travelled; its <strong>Edit name and colour</strong> button changes only those.</div>
           <div>Open <strong>Journeys</strong>, expand <strong>Record a journey</strong> and tap <strong>Record journey</strong>. Set a name and optionally pick a colour. To change its colour later, tap its <i class="fas fa-pen"></i> in the Journeys list.</div>
           <div>Tap <strong>Stop recording</strong> to finish.</div>
           <div>Journeys are also recorded automatically while you travel with Trekta open, unless you are recording a journey yourself. If you refresh Trekta while an automatic journey is recording and you are still moving, the same journey carries on. Starting to record a journey yourself finishes the automatic journey first, so the two never merge. To end an automatic journey yourself, tap <strong>Finish journey now</strong> in More → Settings → Journeys or in Record a journey, or hold the Finish journey button on the pocket lock for 3 seconds. Otherwise it ends by itself after about 5 minutes without moving, and is then saved. A short walk on its own is kept from about 200 metres and 3 minutes, so a walk into the village is saved even though it is under a kilometre. Each finished journey appears in a map's Journeys panel. It goes into the open map when it starts near that map, otherwise into a recent nearby journey map from the same outing, otherwise into a new map named for the place and date.</div>
@@ -14838,8 +14838,8 @@ function toggleMapPlanRoute() {
     }
 }
 
-/** Save an inline route edit from the route list panel. */
-function saveInlineRouteEdit(routeId) {
+/** Apply an inline route/journey name-and-colour edit. Returns true if saved. */
+function applyInlineRouteEdit(routeId) {
     const nameEl   = document.getElementById('inline-edit-route-name-' + routeId);
     const colourEl = document.getElementById('inline-edit-route-colour-' + routeId);
 
@@ -14847,8 +14847,8 @@ function saveInlineRouteEdit(routeId) {
     const newColor = colourEl ? colourEl.value : '';
 
     if (!newName) {
-        showMessage('Route name is required.', 'error');
-        return;
+        showMessage('Name is required.', 'error');
+        return false;
     }
 
     const found = findRouteById(routeId);
@@ -14856,7 +14856,7 @@ function saveInlineRouteEdit(routeId) {
         showMessage('Route not found.', 'error');
         expandedRouteEditId = null;
         refreshCompassPanels();
-        return;
+        return false;
     }
 
     found.route.name = newName;
@@ -14869,8 +14869,25 @@ function saveInlineRouteEdit(routeId) {
     saveMapsToLocalStorage();
     try { const j = journeys.find(x => String(x.id) === String(found.route.journeyId || '')); if (j) { j.kept = true; if (journeyGeneratedName(newName) || newName === journeyName(j)) { if (journeyGeneratedName(j.customName)) delete j.customName; found.route.journeyNameSeen = newName; } journeySyncFromRoute(j); journeysSave(); refreshJourneyLayers(); } } catch (e) {}   // V1.986: you edited this journey, so it is kept; V2.008: saving the auto title unchanged does not make it a user name
 
+    return true;
+}
+
+/** Save an inline route/journey name-and-colour edit from the panel. */
+function saveInlineRouteEdit(routeId) {
+    if (!applyInlineRouteEdit(routeId)) return;
     expandedRouteEditId = null;
     refreshCompassPanels();
+}
+
+/** V2.030: Edit route means the points too. Save any name/colour typed in
+    the Edit form first, then open the route points on the map. Journeys are
+    not redesigned: startPlannedRouteDesign refuses a travelled line. */
+function editRoutePointsFromInline(routeId) {
+    if (isAnyRouteRecording()) { showMessage('Stop recording before editing route points.', 'warning'); return; }
+    if (plannedRouteDesign) { showMessage('Finish or cancel the planned route you are designing first.', 'warning'); return; }
+    if (!applyInlineRouteEdit(routeId)) return;
+    expandedRouteEditId = null;
+    startPlannedRouteDesign(routeId);
 }
 
 /** Cancel an inline route edit without saving. */
@@ -19667,7 +19684,16 @@ function startPlannedRouteDesign(routeId) {
     let route = null;
     if (routeId) {
         route = openMap.tracks.find(t => t && String(t.id) === String(routeId));
-        if (!route || !route.planned) { showMessage('Only a planned route can be redesigned.', 'warning'); return; }
+        if (!route) { showMessage('That route is no longer there.', 'warning'); return; }
+        // V2.030: a route's points can be edited. A journey has been
+        // travelled, so its line stays as recorded (Tidy only).
+        const _pts = Array.isArray(route.points) ? route.points : [];
+        const _firstTime = _pts.length ? Number(_pts[0].time) : NaN;
+        const _lastTime = _pts.length ? Number(_pts[_pts.length - 1].time) : NaN;
+        const _isJourneyLine = !route.planned && !!(route.journeyId || route.isRecording
+            || route.recordedTimes === true
+            || (isFinite(_firstTime) && isFinite(_lastTime) && _firstTime > 0 && _lastTime > _firstTime));
+        if (_isJourneyLine) { showMessage('A journey keeps the line as travelled. Use Tidy to remove GPS jumps.', 'warning'); return; }
     }
     const nameEl = document.getElementById('planned-route-name');
     const colourEl = document.getElementById('planned-route-colour');
@@ -20398,6 +20424,9 @@ function renderRoutesPanel(openMap) {
                 : '';
 
             const desc = String(route.description || '').trim();
+            // V2.030: Edit route edits points, name and colour. Journeys keep
+            // their travelled line, so they edit name and colour only.
+            const canEditRoutePoints = !isJourneyLine && !route.isRecording;
             const isJourneyRoute = !!(journey && route.journeyRoute && String(journey.mapId || '') === String(openMap.id));
             const _firstPt = pointsCount ? route.points[0] : null;
             const _lastPt = pointsCount ? route.points[pointsCount - 1] : null;
@@ -20444,14 +20473,25 @@ function renderRoutesPanel(openMap) {
                     <!-- INLINE EDIT FORM -->
                     <div class="py-3 px-1">
                         <div class="mb-3">
-                            <label class="block text-sm font-medium text-gray-700 mb-1">Route Name</label>
+                            <p class="text-base font-bold text-gray-800">${canEditRoutePoints ? 'Edit route' : 'Edit journey'}</p>
+                            <p class="text-sm text-gray-600">${canEditRoutePoints
+                                ? 'Change the name and colour here, or edit the route points on the map.'
+                                : 'A journey has been travelled, so its line stays as recorded. Change its name and colour here.'}</p>
+                            ${canEditRoutePoints ? `
+                            <button type="button" onclick="editRoutePointsFromInline('${route.id}')"
+                                    class="mt-2 w-full py-3 rounded-xl bg-green-600 text-white font-bold text-sm hover:bg-green-700">
+                                <i class="fas fa-draw-polygon mr-2"></i>Edit route points on map
+                            </button>` : ''}
+                        </div>
+                        <div class="mb-3">
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Name</label>
                             <input id="inline-edit-route-name-${route.id}"
                                    type="text"
                                    value="${_cardTitle.replace(/"/g, '&quot;')}"
                                    class="block w-full border border-gray-300 rounded-md shadow-sm p-2 text-sm">
                         </div>
                         <div class="mb-3">
-                            <label class="block text-sm font-medium text-gray-700 mb-2">Route Colour</label>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Colour</label>
                             <div class="flex gap-2 flex-wrap" id="inline-edit-route-swatches-${route.id}">
                                 ${[
                                     { c: '#000000', label: 'Black'              },
@@ -20496,7 +20536,7 @@ function renderRoutesPanel(openMap) {
                                     onclick="saveInlineRouteEdit('${route.id}')"
                                     class="flex-1 py-2 rounded-lg text-white font-semibold text-sm hover:opacity-90 shadow"
                                     style="background-color:rgb(var(--color-secondary))">
-                                Save
+                                Save name and colour
                             </button>
                         </div>
                     </div>
@@ -20562,10 +20602,6 @@ function renderRoutesPanel(openMap) {
                                     <button type="button" onclick="startFollowingRoute('${route.id}')" title="Follow this ${isJourneyLine ? 'journey' : 'route'} on the map"
                                         class="follow-btn mt-1 self-start px-2 py-1 rounded-md bg-orange-500 text-white text-xs font-bold">
                                         <i class="fas fa-walking mr-1"></i>Follow</button>`) : ''}
-                                ${route.planned && !route.isRecording ? `
-                                    <button type="button" onclick="startPlannedRouteDesign('${route.id}')" title="Tap and drag points to change this planned route"
-                                        class="mt-1 self-start px-2 py-1 rounded-md bg-green-600 text-white text-xs font-bold">
-                                        <i class="fas fa-pen mr-1"></i>Edit points</button>` : ''}
                                 ${pointsCount > 2 && !route.isRecording && !route.planned ? (route.untidyPoints ? `
                                     <button type="button" onclick="undoTidyRoute('${route.id}')" title="Put the route back as recorded"
                                         class="mt-1 self-start px-2 py-1 rounded-md bg-white text-sky-800 border border-sky-600 text-xs font-bold">
@@ -20578,8 +20614,8 @@ function renderRoutesPanel(openMap) {
                         <button type="button"
                                 onclick="expandedRouteEditId='${route.id}';refreshCompassPanels()"
                                 class="bg-slate-700 text-white hover:bg-slate-800"
-                                title="Edit name, type and colour">
-                            <i class="fas fa-pen mr-1"></i>Edit</button>
+                                title="${canEditRoutePoints ? 'Edit route points, name and colour' : 'Edit journey name and colour'}">
+                            <i class="fas fa-pen mr-1"></i>${canEditRoutePoints ? 'Edit route' : 'Edit name and colour'}</button>
                         <button type="button"
                                 onclick="openInlineRouteDelete('${route.id}')"
                                 class="bg-gray-100 hover:bg-red-100 text-red-600"
