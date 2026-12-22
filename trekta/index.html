@@ -521,7 +521,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.030
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.031
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -4872,7 +4872,7 @@ function exploreRoutesGeoJson() {
     const open = maps.find(s => s.status === 'Open');
     const feats = [];
     if (open && showMapRoutes && Array.isArray(open.tracks)) open.tracks.forEach(r => {
-        if (!r || r.isVisible === false || !Array.isArray(r.points)) return;
+        if (!r || r.isVisible === false || !Array.isArray(r.points) || isRouteHiddenForDesign(r)) return;
         routeLineParts(r).forEach(part => feats.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: part.coords },
             properties: { gap: part.gap, color: routeDisplayColor(r), width: (getRouteTypeWidth(r.type) || 1) * 2 } }));   // V1.918
     });
@@ -17445,7 +17445,7 @@ function updateMapLibreOverlay(parsedCoords, drawRoutes, userCoord, invZoom, pin
     }
     // ── Routes as GeoJSON ────────────────────────────────────────────────────
     const routeFeatures = [];
-    drawRoutes.forEach(route => routeLineParts(route).forEach(part => routeFeatures.push({   // V1.918: gaps drawn dashed
+    drawRoutes.forEach(route => { if (isRouteHiddenForDesign(route)) return; routeLineParts(route).forEach(part => routeFeatures.push({   // V1.918: gaps drawn dashed
         type: 'Feature',
         properties: {
             id: String(route.id),
@@ -17455,7 +17455,7 @@ function updateMapLibreOverlay(parsedCoords, drawRoutes, userCoord, invZoom, pin
             width: (getRouteTypeWidth(route.type) || 1) * 2
         },
         geometry: { type: 'LineString', coordinates: part.coords }
-    })));
+    })); });
 
     if (_mlMap.getSource('trekta-routes')) {
         _mlMap.getSource('trekta-routes').setData({ type: 'FeatureCollection', features: routeFeatures });
@@ -18742,7 +18742,7 @@ function renderPlacePlot(places, userCoordsOrNull = null) {
 
 
 // Apply user toggle for drawing routes only (bounds still calculated from visibleRoutes)
-const drawRoutes = showMapRoutes ? visibleRoutes : [];
+const drawRoutes = showMapRoutes ? visibleRoutes.filter(r => !isRouteHiddenForDesign(r)) : [];
 
 
     // 2. Convert lat/lon to metres for local mapping
@@ -19658,6 +19658,17 @@ let _plannedDesignPointer = null;       // active point/splitter tap or drag
 let _plannedDesignMarkerMap = null;     // map instance the markers belong to
 let _plannedDesignMarkerSignature = ''; // avoids rebuilding markers on refresh
 window.addEventListener('resize', () => { try { syncPlannedRouteDesignToolbar(); } catch (e) {} });
+// V2.031: while an existing route is being edited, hide its saved solid
+// line everywhere it is drawn. Only the dashed design line should show.
+// Clearing plannedRouteDesign on Cancel/Save makes this false again, so
+// the refresh that follows restores the original (Cancel) or the newly
+// saved line (Save). A brand-new route has no routeId, so nothing hides.
+function isRouteHiddenForDesign(route) {
+    try {
+        return !!(route && plannedRouteDesign && plannedRouteDesign.routeId
+            && String(route.id) === String(plannedRouteDesign.routeId));
+    } catch (e) { return false; }
+}
 
 function plannedRouteDistanceMeters(points) {
     let total = 0;
@@ -19719,7 +19730,8 @@ function startPlannedRouteDesign(routeId) {
     mapPlanRouteExpanded = false;
     mapCanvasExpanded = true;
     if (mapLocked) setMapLocked(false, true);   // you need to pan/zoom while designing
-    refreshCompassPanels();
+    refreshCompassPanels();   // V2.031: redraw without the saved line being edited
+    try { refreshExploreRoutes(); } catch (e) {}
     syncPlannedRouteDesignToolbar();
     setTimeout(() => {
         try { attachPlannedRouteDesignHandlers(_mlMap); syncPlannedRouteDesignOverlay(); } catch (e) {}
@@ -19739,6 +19751,7 @@ function endPlannedRouteDesign() {
     _plannedDesignMarkers.forEach(m => { try { m.remove(); } catch (e) {} });
     _plannedDesignMarkers = [];
     try { syncPlannedRouteDesignOverlay(); } catch (e) {}
+    try { refreshExploreRoutes(); } catch (e) {}   // V2.031: saved line is drawable again
     if (wasLocked && !mapLocked) setMapLocked(true, true);
 }
 function cancelPlannedRouteDesign() {
