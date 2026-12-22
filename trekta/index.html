@@ -399,7 +399,11 @@ return maplibregl$1;
 
 
 
-  /* Full-screen map (V1.877): the map element itself fills the screen */
+  /* Full-screen map (V1.877): the map element itself fills the screen.
+     V2.037: the normal height lives here too, so a redraw while full
+     screen can never leave a tall inline height behind on exit. The
+     body.trekta-fs rule below is more specific and wins in full screen. */
+  #place-map-container { height: min(calc(100vw - 32px), 480px) !important; }
   body.trekta-fs { overflow: hidden; }
   body.trekta-fs #map-fs-btn, body.trekta-fs #map-explore-btn, body.trekta-fs #map-corner-more { display: none; }
   body.trekta-fs #place-map-container { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important;
@@ -528,7 +532,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.036
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.037
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1419,7 +1423,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.036';         // change whenever you publish (also the header)
+const APP_VERSION = '2.037';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-22';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -2720,6 +2724,29 @@ window.addEventListener('popstate', () => {
     else if (typeof exploreFullscreen !== 'undefined' && exploreFullscreen) exitExploreFullscreen();
 });
 
+function normalMapHeightPx() { return Math.min(window.innerWidth - 32, 480) + 'px'; }
+function restoreNormalMapSize(scroll = true) {
+    const m = document.getElementById('place-map-container');
+    if (m) {
+        // Undo every size/position full screen may have left on the element,
+        // including a tall inline height from a redraw during full screen.
+        m.style.height = normalMapHeightPx();
+        m.style.width = '100%';
+        m.style.position = 'relative';
+        m.style.inset = 'auto';
+        m.style.maxHeight = 'none';
+        m.style.margin = '';
+        m.style.borderRadius = '';
+        m.style.zIndex = '';
+    }
+    const resize = () => { try { if (_mlMap) _mlMap.resize(); } catch (e) {} };
+    requestAnimationFrame(() => {
+        resize();
+        if (scroll && m) m.scrollIntoView({ block: 'center' });
+    });
+    setTimeout(resize, 60);
+    setTimeout(resize, 400);
+}
 function enterMapFullscreen() {
     isMapFullscreen = true;
     setMapAttribVisible(true);
@@ -2747,11 +2774,7 @@ function exitMapFullscreen(scroll = true) {
         if (fsUsingBrowserFullscreen && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
     } catch (e) {}
     fsUsingBrowserFullscreen = false;
-    setTimeout(() => {
-        try { if (_mlMap) _mlMap.resize(); } catch (e) {}
-        const m = document.getElementById('place-map-container');
-        if (scroll && m) m.scrollIntoView({ block: 'center' });
-    }, 60);
+    restoreNormalMapSize(scroll);   // V2.037: normal height back at once, then resize
 }
 // The phone's Back gesture leaves browser full screen: leave the full-screen map with it
 document.addEventListener('fullscreenchange', () => {
@@ -18801,9 +18824,9 @@ function renderPlacePlot(places, userCoordsOrNull = null) {
         }
     }
     if (!allCoords.length) {
-        const _h = isMapFullscreen ? 'calc(100vh - 140px)' : Math.min(window.innerWidth - 32, 480) + 'px';
+        const _h = Math.min(window.innerWidth - 32, 480) + 'px';   // V2.037: CSS fills the screen in full screen
         return `
-            <div class="relative w-full bg-gray-100 rounded-xl border border-gray-200 overflow-hidden flex items-center justify-center" style="height:${_h};">
+            <div id="place-map-container" class="relative w-full bg-gray-100 rounded-xl border border-gray-200 overflow-hidden flex items-center justify-center" style="height:${_h};">
                 <div class="text-center" style="max-width:22rem;padding:0 3.75rem;">
                     <i class="fas fa-location-arrow fa-2x mb-3 text-gray-400 block"></i>
                     <p class="text-base font-bold text-gray-700">Waiting for your position…</p>
@@ -19145,7 +19168,7 @@ const toPercent = (x, y) => {
     const _mlCenterLon = allCoords.reduce((s, c) => s + c.lon, 0) / allCoords.length;
 
     const mapSize = Math.min(window.innerWidth - 32, 480);
-    const heightStyle = isMapFullscreen ? 'calc(100vh - 140px)' : mapSize + 'px';
+    const heightStyle = mapSize + 'px';   // V2.037: always the normal height; CSS makes it fill the screen in full screen
 
     // When MapLibre is active — return container only, update overlay via MapLibre API
     if (_mlMap && _mlMapReady) {
@@ -19330,7 +19353,7 @@ const toPercent = (x, y) => {
     `;
 
     const mapSize = Math.min(window.innerWidth - 32, 480);
-    const heightStyle = isMapFullscreen ? 'calc(100vh - 140px)' : mapSize + 'px';
+    const heightStyle = mapSize + 'px';   // V2.037: always the normal height; CSS makes it fill the screen in full screen
 
     // If MapLibre is active, return empty container — overlay managed by MapLibre
     if (_mlMap) {
