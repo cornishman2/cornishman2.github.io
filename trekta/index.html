@@ -533,7 +533,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.039
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.040
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1430,7 +1430,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.039';         // change whenever you publish (also the header)
+const APP_VERSION = '2.040';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-22';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -19849,6 +19849,41 @@ function plannedRouteSnapshot() {
     plannedRouteDesign.undo.push(plannedRouteDesign.points.map(p => ({ lat: p.lat, lon: p.lon })));
     if (plannedRouteDesign.undo.length > 60) plannedRouteDesign.undo.shift();
 }
+/** V2.040: bring the whole map into view when route editing starts,
+ *  with the editing toolbar under it. The old code centred the map
+ *  alone, which pushed the toolbar down behind the bottom tabs.
+ *  Map and toolbar are treated as one block and centred in the
+ *  space above the bottom navigation; if the block is taller than
+ *  that space, the top of the map is aligned instead, so the whole
+ *  map shows and as much of the toolbar as will fit. */
+function scrollPlannedRouteDesignIntoView(behavior, onlyIfNeeded) {
+    if (!plannedRouteDesign) return false;
+    if (typeof isMapFullscreen !== 'undefined' && isMapFullscreen) return false;
+    const box = document.getElementById('place-map-container');
+    if (!box) return false;
+    const toolbar = document.getElementById('planned-route-toolbar');
+    const boxRect = box.getBoundingClientRect();
+    const toolRect = toolbar ? toolbar.getBoundingClientRect() : null;
+    const top = Math.min(boxRect.top, toolRect ? toolRect.top : boxRect.top);
+    const bottom = Math.max(boxRect.bottom, toolRect ? toolRect.bottom : boxRect.bottom);
+    const nav = document.getElementById('bottom-nav');
+    const navRect = nav ? nav.getBoundingClientRect() : null;
+    const navTop = (navRect && navRect.height > 0 && navRect.top < window.innerHeight)
+        ? navRect.top : window.innerHeight;
+    const margin = 8;
+    const availableTop = margin;
+    const availableBottom = Math.max(availableTop, navTop - margin);
+    if (onlyIfNeeded && top >= availableTop - 2 && bottom <= availableBottom + 2) return true;
+    const availableHeight = availableBottom - availableTop;
+    const blockHeight = bottom - top;
+    const desiredTop = blockHeight <= availableHeight
+        ? availableTop + (availableHeight - blockHeight) / 2
+        : availableTop;
+    const delta = top - desiredTop;
+    if (Math.abs(delta) < 2) return true;
+    window.scrollTo({ top: Math.max(0, window.scrollY + delta), behavior: behavior || 'smooth' });
+    return true;
+}
 function startPlannedRouteDesign(routeId) {
     const openMap = maps.find(m => m && m.status === 'Open');
     if (!openMap) { showMessage('You must have an open map to design a route.', 'error'); return; }
@@ -19900,11 +19935,16 @@ function startPlannedRouteDesign(routeId) {
     syncPlannedRouteDesignToolbar();
     setTimeout(() => {
         try { attachPlannedRouteDesignHandlers(_mlMap); syncPlannedRouteDesignOverlay(); } catch (e) {}
-        const box = document.getElementById('place-map-container');
-        if (box && !isMapFullscreen) box.scrollIntoView({ block: 'center', behavior: 'smooth' });
         try { syncPlannedRouteDesignToolbar(); } catch (e) {}
+        // V2.040: scroll so the whole map and its toolbar are showing.
+        try { scrollPlannedRouteDesignIntoView('smooth'); } catch (e) {}
     }, 80);
-    setTimeout(() => { try { syncPlannedRouteDesignToolbar(); } catch (e) {} }, 500);
+    setTimeout(() => {
+        try { syncPlannedRouteDesignToolbar(); } catch (e) {}
+        // A redraw may have shifted the layout after the first scroll;
+        // settle it without animation if anything is still cut off.
+        try { scrollPlannedRouteDesignIntoView('auto', true); } catch (e) {}
+    }, 650);
     showMessage('Tap the map to add points. Drag the map to move it, pinch to zoom. Tap a point or splitter to select it, then drag it.', 'info');
 }
 function endPlannedRouteDesign() {
