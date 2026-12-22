@@ -521,7 +521,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.027
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.028
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1369,7 +1369,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.027';         // change whenever you publish (also the header)
+const APP_VERSION = '2.028';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-21';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -19629,6 +19629,9 @@ let plannedRouteDesign = null;   // { mapId, routeId, name, type, color, colorCh
 let _plannedDesignMarkers = [];
 let _plannedDesignSuppressClickUntil = 0;
 let _plannedDesignDragging = false;
+let _plannedDesignPointer = null;       // active point/splitter tap or drag
+let _plannedDesignMarkerMap = null;     // map instance the markers belong to
+let _plannedDesignMarkerSignature = ''; // avoids rebuilding markers on refresh
 window.addEventListener('resize', () => { try { syncPlannedRouteDesignToolbar(); } catch (e) {} });
 
 function plannedRouteDistanceMeters(points) {
@@ -19694,6 +19697,10 @@ function startPlannedRouteDesign(routeId) {
 function endPlannedRouteDesign() {
     const wasLocked = plannedRouteDesign && plannedRouteDesign.wasLocked;
     plannedRouteDesign = null;
+    _plannedDesignPointer = null;
+    _plannedDesignDragging = false;
+    _plannedDesignMarkerMap = null;
+    _plannedDesignMarkerSignature = '';
     syncPlannedRouteDesignToolbar();
     _plannedDesignMarkers.forEach(m => { try { m.remove(); } catch (e) {} });
     _plannedDesignMarkers = [];
@@ -19905,10 +19912,39 @@ function attachPlannedRouteDesignHandlers(map) {
         addPlannedRoutePoint(e.lngLat.lat, e.lngLat.lng);
     });
 }
-function syncPlannedRouteDesignOverlay() {
-    if (_plannedDesignDragging) return;   // never rebuild markers under the user's finger
-    _plannedDesignMarkers.forEach(m => { try { m.remove(); } catch (e) {} });
-    _plannedDesignMarkers = [];
+function plannedRouteDesignMarkerSignature() {
+    if (!plannedRouteDesign) return '';
+    return JSON.stringify([
+        plannedRouteDesign.points,
+        plannedRouteDesign.selected,
+        plannedRouteDesign.selectedSplitter,
+        plannedRouteDesign.color || ''
+    ]);
+}
+function paintPlannedRouteDesignMarkers() {
+    _plannedDesignMarkers.forEach(marker => {
+        const meta = marker && marker._trektaDesign;
+        if (!meta || !meta.el || !plannedRouteDesign) return;
+        const selected = meta.kind === 'splitter'
+            ? plannedRouteDesign.selectedSplitter === meta.index
+            : plannedRouteDesign.selected === meta.index;
+        const face = meta.el.firstElementChild;
+        if (face) {
+            face.style.background = selected ? '#f59e0b' : (meta.kind === 'splitter' ? '#ffffff' : '#15803d');
+            face.style.borderColor = selected ? '#111827' : (meta.kind === 'splitter' ? '#15803d' : '#ffffff');
+            face.style.boxShadow = selected
+                ? '0 0 0 5px rgba(245,158,11,.55),0 2px 8px rgba(0,0,0,.45)'
+                : '0 2px 8px rgba(0,0,0,.45)';
+            face.style.transform = selected ? 'scale(1.14)' : 'scale(1)';
+            face.style.color = selected || meta.kind === 'point' ? '#ffffff' : '#15803d';
+        }
+        meta.el.style.zIndex = selected ? '3' : '2';
+        meta.el.setAttribute('aria-label', meta.kind === 'splitter'
+            ? 'Splitter between points ' + (meta.index + 1) + ' and ' + (meta.index + 2) + (selected ? ', selected' : '')
+            : 'Point ' + (meta.index + 1) + (selected ? ', selected' : ''));
+    });
+}
+function updatePlannedRouteDesignLine() {
     if (!_mlMap || !_mlMapReady || typeof maplibregl === 'undefined') return;
     const coords = plannedRouteDesign ? plannedRouteDesign.points.map(p => [p.lon, p.lat]) : [];
     const data = { type: 'FeatureCollection', features: coords.length > 1 ? [{
@@ -19926,103 +19962,181 @@ function syncPlannedRouteDesignOverlay() {
                 paint: { 'line-color': plannedRouteDesign.color || '#15803d', 'line-width': 5, 'line-dasharray': [2, 1.2] } });
         }
     } catch (e) {}
+}
+function nearestPlannedRouteDesignMarker(clientX, clientY, fallback) {
+    let nearest = fallback || null;
+    let nearestDistance = Infinity;
+    _plannedDesignMarkers.forEach(marker => {
+        const meta = marker && marker._trektaDesign;
+        if (!meta || !meta.el || !meta.el.isConnected) return;
+        const rect = meta.el.getBoundingClientRect();
+        const dx = clientX - (rect.left + rect.width / 2);
+        const dy = clientY - (rect.top + rect.height / 2);
+        const distance = Math.hypot(dx, dy);
+        if (distance < nearestDistance) {
+            nearestDistance = distance;
+            nearest = meta;
+        }
+    });
+    return nearest;
+}
+function plannedRouteDesignPointerMove(ev) {
+    const gesture = _plannedDesignPointer;
+    if (!gesture || !plannedRouteDesign || ev.pointerId !== gesture.pointerId) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (!gesture.dragging) {
+        // A normal finger roll must remain a tap. Only a clear movement
+        // starts dragging (and, for a splitter, inserting a new point).
+        if (Math.hypot(ev.clientX - gesture.startX, ev.clientY - gesture.startY) < 12) return;
+        gesture.dragging = true;
+        _plannedDesignDragging = true;
+        plannedRouteSnapshot();
+        if (gesture.meta.kind === 'splitter') {
+            plannedRouteDesign.points.splice(gesture.meta.index + 1, 0,
+                { lat: gesture.meta.lat, lon: gesture.meta.lon });
+            gesture.dragIndex = gesture.meta.index + 1;
+            gesture.inserted = true;
+            confirmPlannedRouteSelection('splitter', gesture.meta.index, true);
+        } else {
+            gesture.dragIndex = gesture.meta.index;
+            confirmPlannedRouteSelection('point', gesture.dragIndex, true);
+        }
+        paintPlannedRouteDesignMarkers();
+    }
+    if (!_mlMap || !plannedRouteDesign.points[gesture.dragIndex]) return;
+    const mapRect = _mlMap.getContainer().getBoundingClientRect();
+    const ll = _mlMap.unproject([
+        ev.clientX - gesture.offsetX - mapRect.left,
+        ev.clientY - gesture.offsetY - mapRect.top
+    ]);
+    plannedRouteDesign.points[gesture.dragIndex] = { lat: ll.lat, lon: ll.lng };
+    gesture.meta.marker.setLngLat([ll.lng, ll.lat]);
+    updatePlannedRouteDesignLine();
+    updatePlannedRouteDesignReadout();
+}
+function plannedRouteDesignPointerEnd(ev) {
+    const gesture = _plannedDesignPointer;
+    if (!gesture || ev.pointerId !== gesture.pointerId) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    window.removeEventListener('pointermove', plannedRouteDesignPointerMove, true);
+    window.removeEventListener('pointerup', plannedRouteDesignPointerEnd, true);
+    window.removeEventListener('pointercancel', plannedRouteDesignPointerEnd, true);
+    window.removeEventListener('touchmove', plannedRouteDesignTouchMove, true);
+    _plannedDesignPointer = null;
+    _plannedDesignDragging = false;
+    _plannedDesignSuppressClickUntil = Date.now() + 350;
     if (!plannedRouteDesign) return;
+    if (gesture.dragging) {
+        if (gesture.inserted) {
+            plannedRouteDesign.selected = gesture.dragIndex;
+            plannedRouteDesign.selectedSplitter = -1;
+            plannedRouteDesign.selectionStatus = 'New point ' + (gesture.dragIndex + 1) + ' added and selected — drag to move it.';
+            showMessage('Line bent here. That point is now part of the planned route.', 'info');
+        }
+        plannedRouteDesignChanged();   // rebuild once, after the finger lifts
+    } else {
+        // Selection was confirmed on pointerdown and painted in place.
+        // Record the new signature so refresh does not rebuild the markers.
+        _plannedDesignMarkerSignature = plannedRouteDesignMarkerSignature();
+        paintPlannedRouteDesignMarkers();
+        syncPlannedRouteDesignToolbar();
+        updatePlannedRouteDesignReadout();
+    }
+}
+function plannedRouteDesignTouchMove(ev) {
+    if (!_plannedDesignPointer) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+}
+function beginPlannedRouteDesignPointer(ev, fallback) {
+    if (!plannedRouteDesign || _plannedDesignPointer) return;
+    if (ev.button != null && ev.button !== 0) return;
+    const meta = nearestPlannedRouteDesignMarker(ev.clientX, ev.clientY, fallback);
+    if (!meta) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    const rect = meta.el.getBoundingClientRect();
+    _plannedDesignPointer = {
+        pointerId: ev.pointerId,
+        meta,
+        startX: ev.clientX,
+        startY: ev.clientY,
+        offsetX: ev.clientX - (rect.left + rect.width / 2),
+        offsetY: ev.clientY - (rect.top + rect.height / 2),
+        dragging: false,
+        inserted: false,
+        dragIndex: meta.index
+    };
+    _plannedDesignSuppressClickUntil = Date.now() + 350;
+    // Select immediately on touch, in place. Do not rebuild markers here:
+    // replacing the element under the finger was losing taps on refresh.
+    confirmPlannedRouteSelection(meta.kind, meta.index, false);
+    paintPlannedRouteDesignMarkers();
+    window.addEventListener('pointermove', plannedRouteDesignPointerMove, true);
+    window.addEventListener('pointerup', plannedRouteDesignPointerEnd, true);
+    window.addEventListener('pointercancel', plannedRouteDesignPointerEnd, true);
+    window.addEventListener('touchmove', plannedRouteDesignTouchMove, { capture: true, passive: false });
+}
+function syncPlannedRouteDesignOverlay() {
+    // Never rebuild markers during a tap or drag. GPS/Map refreshes can
+    // arrive while the finger is down; the gesture owns the markers then.
+    if (_plannedDesignPointer || _plannedDesignDragging) return;
+    if (!_mlMap || !_mlMapReady || typeof maplibregl === 'undefined') {
+        _plannedDesignMarkers.forEach(m => { try { m.remove(); } catch (e) {} });
+        _plannedDesignMarkers = [];
+        _plannedDesignMarkerMap = null;
+        _plannedDesignMarkerSignature = '';
+        return;
+    }
+    updatePlannedRouteDesignLine();
+    if (!plannedRouteDesign) {
+        _plannedDesignMarkers.forEach(m => { try { m.remove(); } catch (e) {} });
+        _plannedDesignMarkers = [];
+        _plannedDesignMarkerMap = null;
+        _plannedDesignMarkerSignature = '';
+        return;
+    }
     attachPlannedRouteDesignHandlers(_mlMap);
+    const signature = plannedRouteDesignMarkerSignature();
+    const expectedMarkers = plannedRouteDesign.points.length
+        + Math.max(0, plannedRouteDesign.points.length - 1);
+    if (signature === _plannedDesignMarkerSignature
+        && _plannedDesignMarkerMap === _mlMap
+        && _plannedDesignMarkers.length === expectedMarkers
+        && _plannedDesignMarkers.every(m => m._trektaDesign && m._trektaDesign.el.isConnected)) {
+        paintPlannedRouteDesignMarkers();
+        updatePlannedRouteDesignReadout();
+        return;
+    }
+    _plannedDesignMarkers.forEach(m => { try { m.remove(); } catch (e) {} });
+    _plannedDesignMarkers = [];
     const makeMarker = (lat, lon, kind, index) => {
         const el = document.createElement('div');
         const isMid = kind === 'mid';
-        const selected = isMid
-            ? plannedRouteDesign.selectedSplitter === index
-            : plannedRouteDesign.selected === index;
         el.dataset.designKind = isMid ? 'splitter' : 'point';
         el.dataset.designIndex = String(index);
-        el.setAttribute('aria-label', isMid
-            ? 'Splitter between points ' + (index + 1) + ' and ' + (index + 2) + (selected ? ', selected' : '')
-            : 'Point ' + (index + 1) + (selected ? ', selected' : ''));
         el.title = isMid ? 'Tap to select this splitter. Drag to bend the line here.' : 'Tap to select this point. Drag to move it.';
-        if (isMid) {
-            // V2.026: twice the V2.025 size — an 88px touch target around
-            // a 52px splitter, so it is easy to see and get a finger onto.
-            el.style.cssText = 'width:88px;height:88px;border-radius:50%;cursor:grab;touch-action:none;'
-                + 'background:transparent;border:0;display:flex;align-items:center;justify-content:center;';
-            el.innerHTML = '<span aria-hidden="true" style="width:52px;height:52px;border-radius:50%;'
-                + 'background:' + (selected ? '#f59e0b' : '#ffffff') + ';'
-                + 'border:6px solid ' + (selected ? '#111827' : '#15803d') + ';'
-                + 'box-shadow:' + (selected ? '0 0 0 9px rgba(245,158,11,.55),0 2px 10px rgba(0,0,0,.45)' : '0 2px 10px rgba(0,0,0,.45)') + ';'
-                + 'transform:' + (selected ? 'scale(1.14)' : 'scale(1)') + ';'
-                + 'display:flex;align-items:center;justify-content:center;color:' + (selected ? '#ffffff' : '#15803d') + ';'
-                + 'font-size:38px;line-height:1;font-weight:800;pointer-events:none;">+</span>';
-        } else {
-            // V2.026: twice the old size — an 88px touch target around a
-            // 52px numbered point. The outer element still receives the
-            // tap/drag, so selecting and dragging work exactly as before.
-            el.style.cssText = 'width:88px;height:88px;border-radius:50%;cursor:grab;touch-action:none;'
-                + 'background:transparent;border:0;display:flex;align-items:center;justify-content:center;';
-            el.innerHTML = '<span aria-hidden="true" style="width:52px;height:52px;border-radius:50%;'
-                + 'background:' + (selected ? '#f59e0b' : '#15803d') + ';'
-                + 'border:6px solid ' + (selected ? '#111827' : '#ffffff') + ';'
-                + 'box-shadow:' + (selected ? '0 0 0 9px rgba(245,158,11,.55),0 2px 10px rgba(0,0,0,.45)' : '0 2px 10px rgba(0,0,0,.45)') + ';'
-                + 'transform:' + (selected ? 'scale(1.14)' : 'scale(1)') + ';'
-                + 'display:flex;align-items:center;justify-content:center;color:#fff;'
-                + 'font-size:22px;line-height:1;font-weight:800;pointer-events:none;">'
-                + String(index + 1) + '</span>';
-        }
-        const marker = new maplibregl.Marker({ element: el, draggable: true, anchor: 'center' })
+        // V2.028: half the V2.026 size again — a 44px touch target around
+        // a 26px face. Selection reliability now comes from pointerdown,
+        // nearest-centre choice and not rebuilding markers, not sheer size.
+        el.style.cssText = 'width:44px;height:44px;border-radius:50%;cursor:grab;touch-action:none;'
+            + 'background:transparent;border:0;display:flex;align-items:center;justify-content:center;';
+        el.innerHTML = '<span aria-hidden="true" style="width:26px;height:26px;border-radius:50%;'
+            + 'border:3px solid #ffffff;box-shadow:0 2px 8px rgba(0,0,0,.45);'
+            + 'display:flex;align-items:center;justify-content:center;color:#fff;'
+            + 'font-size:' + (isMid ? '19px' : '11px') + ';line-height:1;font-weight:800;pointer-events:none;">'
+            + (isMid ? '+' : String(index + 1)) + '</span>';
+        const marker = new maplibregl.Marker({ element: el, draggable: false, anchor: 'center' })
             .setLngLat([lon, lat]).addTo(_mlMap);
-        let dragIndex = index, inserted = false;
-        marker.on('dragstart', () => {
-            if (!plannedRouteDesign) return;
-            _plannedDesignDragging = true;
-            plannedRouteSnapshot();
-            if (isMid) {
-                // Dragging a midpoint breaks that segment into two pieces.
-                plannedRouteDesign.points.splice(index + 1, 0, { lat, lon });
-                dragIndex = index + 1;
-                inserted = true;
-            }
-            if (isMid) confirmPlannedRouteSelection('splitter', index, true);
-            else confirmPlannedRouteSelection('point', dragIndex, true);
-            const face = el.firstElementChild;
-            if (face) {
-                face.style.background = '#f59e0b';
-                face.style.borderColor = '#111827';
-                face.style.boxShadow = '0 0 0 9px rgba(245,158,11,.55),0 2px 10px rgba(0,0,0,.45)';
-                face.style.transform = 'scale(1.14)';
-                face.style.color = '#ffffff';
-            }
-        });
-        marker.on('drag', () => {
-            if (!plannedRouteDesign || !plannedRouteDesign.points[dragIndex]) return;
-            const ll = marker.getLngLat();
-            plannedRouteDesign.points[dragIndex] = { lat: ll.lat, lon: ll.lng };
-            // Update the line only; rebuilding markers mid-drag would drop the drag.
-            try {
-                const src = _mlMap.getSource('trekta-planned-design');
-                if (src) src.setData({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: {},
-                    geometry: { type: 'LineString', coordinates: plannedRouteDesign.points.map(p => [p.lon, p.lat]) } }] });
-            } catch (e) {}
-            updatePlannedRouteDesignReadout();
-        });
-        marker.on('dragend', () => {
-            _plannedDesignDragging = false;
-            _plannedDesignSuppressClickUntil = Date.now() + 350;
-            if (inserted && plannedRouteDesign) {
-                plannedRouteDesign.selected = dragIndex;
-                plannedRouteDesign.selectedSplitter = -1;
-                plannedRouteDesign.selectionStatus = 'New point ' + (dragIndex + 1) + ' added and selected — drag to move it.';
-                showMessage('Line bent here. That point is now part of the planned route.', 'info');
-            }
-            plannedRouteDesignChanged();
-        });
-        el.addEventListener('click', ev => {
-            ev.preventDefault(); ev.stopPropagation();
-            if (Date.now() < _plannedDesignSuppressClickUntil) return;
-            _plannedDesignSuppressClickUntil = Date.now() + 350;
-            if (plannedRouteDesign) {
-                confirmPlannedRouteSelection(isMid ? 'splitter' : 'point', index, false);
-                plannedRouteDesignChanged();
-            }
-        });
+        const meta = { kind: isMid ? 'splitter' : 'point', index, lat, lon, el, marker };
+        marker._trektaDesign = meta;
+        el.addEventListener('pointerdown', ev => beginPlannedRouteDesignPointer(ev, meta));
+        // Keep the map from also receiving the same touch/mouse gesture.
+        el.addEventListener('touchstart', ev => { ev.preventDefault(); ev.stopPropagation(); }, { passive: false });
+        el.addEventListener('mousedown', ev => { ev.preventDefault(); ev.stopPropagation(); });
+        el.addEventListener('click', ev => { ev.preventDefault(); ev.stopPropagation(); });
         _plannedDesignMarkers.push(marker);
     };
     plannedRouteDesign.points.forEach((p, i) => {
@@ -20030,6 +20144,9 @@ function syncPlannedRouteDesignOverlay() {
         const q = plannedRouteDesign.points[i + 1];
         if (q) makeMarker((p.lat + q.lat) / 2, (p.lon + q.lon) / 2, 'mid', i);
     });
+    _plannedDesignMarkerMap = _mlMap;
+    _plannedDesignMarkerSignature = signature;
+    paintPlannedRouteDesignMarkers();
     updatePlannedRouteDesignReadout();
 }
 
