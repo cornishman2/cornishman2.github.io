@@ -1,4 +1,4 @@
-const CACHE_NAME = "trekta-cache-v148"; // <-- bump this on every deployment
+const CACHE_NAME = "trekta-cache-v149"; // <-- bump this on every deployment
 const TILE_CACHE = "trekta-tiles-v3";  // OpenFreeMap pictures you have viewed, kept for use without signal (v2 held MapTiler pictures and is removed)
 const OFFLINE_CACHE = "trekta-offline-areas-v1";  // V1.919: areas you saved for offline use - never trimmed
 const TILE_CACHE_MAX = 4000;            // about 100-200 MB; the oldest are removed first
@@ -12,12 +12,6 @@ const APP_SHELL = [
   "./assets/icon-192.png",
   "./assets/icon-512.png",
   "./assets/London.png",
-  "./assets/screenshot-map.jpeg",
-  "./assets/screenshot-fullscreen.jpeg",
-  "./assets/screenshot-explore.jpeg",
-  "./assets/screenshot-places.jpeg",
-  "./assets/screenshot-sunlight.jpeg",
-  "./assets/screenshot-settings.jpeg",
   "./privacy.html"
 ];
 

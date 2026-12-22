@@ -517,7 +517,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.023
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.024
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1365,7 +1365,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.023';         // change whenever you publish (also the header)
+const APP_VERSION = '2.024';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-21';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -4198,7 +4198,7 @@ function journeySettingsHtml() {
             <!-- Journeys -->
             <div class="bg-white p-4 rounded-xl shadow-lg mb-6 border-l-4" style="border-left-color:${JOURNEY_COLOUR};">
               <h3 class="text-lg font-semibold text-gray-700 mb-2"><i class="fas fa-route mr-1" style="color:${JOURNEY_COLOUR}"></i> Journeys</h3>
-              <p class="text-sm text-gray-600 mb-3">Walks, runs, bike rides, car and train trips and flights, recorded by themselves while Trekta is open with your location on. Each journey is simply a route in a map. It goes into the open map when it starts near that map, otherwise into a recent nearby journey map from the same outing, otherwise into a new map named for the place and date. Open the map and look in Routes on the Map screen.</p>
+              <p class="text-sm text-gray-600 mb-3">Walks, runs, bike rides, car and train trips and flights, recorded by themselves while Trekta is open with your location on. Each journey belongs to a map. It goes into the open map when it starts near that map, otherwise into a recent nearby journey map from the same outing, otherwise into a new map named for the place and date. Open the map and look in Journeys on the Map screen. Nearby journeys from other maps are under Other Maps.</p>
               ${live ? `<div class="text-sm font-semibold mb-3" style="color:${journeyStyle(live.type)[0]}"><i class="fas fa-circle text-xs mr-1"></i> Recording a journey now: ${escapeHtml(live.type)}, ${(live.metres / 1000).toFixed(1)} km</div>
               <button type="button" onclick="journeyFinishNowAndTell()" class="w-full py-3 rounded-xl font-bold text-white shadow bg-red-700 hover:bg-red-800 mb-4"><i class="fas fa-flag-checkered mr-2"></i>Finish journey now</button>` : ''}
               <div class="space-y-2 text-sm text-gray-800">
@@ -5244,7 +5244,7 @@ const TOURS = {
         { page: 'Home', target: () => document.getElementById('active-maps-list'),
           text: "Your other maps are listed below. Tap a map to open its card: Open this map is at the top, and at the bottom you can rename it, copy it, put it in a folder or archive it. You can search and sort them too." },
         { page: 'Compass', target: () => tourVisible('#place-map-container'),
-          text: "This is the Map tab. It shows your places and routes, with your position as a blue dot. Pinch to zoom, and use the buttons on the map for full screen and more. When you start Trekta near your open map, it opens straight on the Map. Anywhere else, it opens on the tab you last used." },
+          text: "This is the Map tab. It shows your places and routes, with your position as a blue dot. Pinch to zoom, and use the buttons on the map for full screen and more. Trekta opens on the tab you last used. It goes to the Map only when you tap Map or open a map." },
         { page: 'Compass', target: () => { const b = document.querySelector('[onclick^="qlP=\'\';quickSaveFormPlace"]'); return (b && b.closest('.rounded-xl')) || tourVisible('#map-canvas-controls'); },
           text: "To save where you are, use Quick Log. Add a name if you like, add a photo if you like, then tap Save place. Type, rating and status can be set later on the place card." },
         { page: 'Compass', target: () => document.querySelector('div[onclick="toggleMapRouting()"]'),
@@ -5287,15 +5287,15 @@ TOURS.places = { title: 'Places in depth', mins: 4, icon: 'fa-map-marker-alt', s
       text: "Show QR lets a friend scan this place straight into their own Trekta. That's places covered." }
 ] };
 TOURS.routes = { title: 'Routes & Journeys', mins: 3, icon: 'fa-route', steps: [
-    { text: "This tour covers routes you record yourself, and journeys that Trekta records for you." },
+    { text: "This tour covers planned routes and journeys. A route is planned before you go. A journey has been travelled." },
     { page: 'Compass', setup: () => { journeysPanelExpanded = true; mapRoutingExpanded = true; }, target: () => document.querySelector('[onclick="handleStartRouteClick()"]') || document.querySelector('div[onclick="toggleMapRouting()"]'),
-      text: "To record a journey, open Record a journey and tap Record journey. You can give it a name and a type first, like Footpath or Cycleway." },
+      text: "To record a journey, open Record a journey and tap Record journey. You can give it a name and choose its colour first." },
     { page: 'Compass', target: () => tourVisible('#place-map-container'),
-      text: "As you move, the route is drawn on the map in its colour. If the GPS jumps about, in a tunnel for example, Trekta leaves those points out." },
+      text: "As you move, the journey is drawn on the map in its colour. If the GPS jumps about, in a tunnel for example, Trekta leaves those points out." },
     { page: 'Compass', target: () => { const b = document.querySelector('div[onclick="toggleMapRouting()"]'); return b ? b.parentElement : null; },
       text: "While a journey is recording, Pocket lock shows the live map and journey line, and ignores touches so nothing gets pressed in your pocket. It can come on by itself, after a ten-second countdown you can cancel." },
     { page: 'Compass', setup: () => { journeysPanelExpanded = true; expandedRouteCardIds.add('r:__tr1'); }, target: () => { const b = document.querySelector('[onclick="tidyRoute(\'__tr1\')"]'); return b ? (b.closest('.border-b') || b.parentElement.parentElement) : null; },
-      text: "Your routes are listed under the map. Tidy removes any jumps afterwards and shows the gaps as dashed lines. Undo tidy puts it back as it was." },
+      text: "Routes and journeys have separate panels on the Map screen. Tidy removes any jumps afterwards and shows the gaps as dashed lines. Undo tidy puts it back as it was." },
     { page: 'Compass', target: () => document.getElementById('map-layers-details'),
       text: "Map layers lets you show or hide routes, journeys, places and their labels." },
     { page: 'Settings', target: () => TOUR_H('h3', /^\s*Journeys\s*$/),
@@ -5497,29 +5497,29 @@ TOURS.journeys = { title: 'Journeys', mins: 3, icon: 'fa-route', steps: [
     { page: 'Home', target: () => { const b = document.querySelector('[onclick="toggleMapCard(\'__tjm1\')"]'); return b ? b.closest('.rounded-xl') : null; },
       text: "My Maps shows only maps. A journey goes into the open map when it starts near it, otherwise into a recent nearby journey map, otherwise into a new map named for the place and date. Journey settings are in More, then Settings." },
     { page: 'Home', target: () => { const b = document.querySelector('[onclick="toggleMapCard(\'__tjm1\')"]'); return b ? b.closest('.rounded-xl') : null; },
-      text: "Legs of one outing stay together as routes in one map, instead of making a new map each time recording stops and starts." },
+      text: "Legs of one outing stay together as journeys in one map, instead of making a new map each time recording stops and starts." },
     { page: 'Home', target: () => { const b = document.querySelector('[onclick="toggleMapCard(\'__tjm1\')"]'); return b ? b.closest('.rounded-xl') : null; },
-      text: "Open a journey map like any other map. On the Map screen, the journey is simply a route in the Routes panel, with its distance and time, and the usual route controls: tick to show or hide it, Follow, Tidy, the pencil to rename it, and the bin to delete it." },
+      text: "Open a journey map like any other map. On the Map screen, the journey is in the Journeys panel, under This Map. Journeys from nearby maps are under Other Maps, labelled with the map they come from. Tap a card to expand it. You can show or hide it, follow it, tidy it, edit it or delete it. If altitude was recorded, the expanded card shows the altitude figures and graph." },
     { text: "A trip like walk, then train, is split into parts, shown as part 1 of 2, part 2 of 2. A journey you edit, or move into a folder, is kept for ever; the rest are tidied away after a while, so the list doesn't grow too long." },
     { page: 'Settings', target: () => TOUR_H('h3', /^\s*Journeys\s*$/),
       text: "The Journeys settings, in More then Settings, let you switch automatic journeys on or off, and choose how long each kind is kept: for example walks for a month, and flights for ever. That's journeys." }
 ] };
 TOURS.routes = { title: 'Routes', mins: 3, icon: 'fa-draw-polygon', steps: [
-    { text: "A route is a path you choose to save yourself, such as a walk you want to keep with a map, or a path to follow again. Unlike journeys, you start and stop routes yourself." },
-    { page: 'Compass', setup: () => { journeysPanelExpanded = true; mapRoutingExpanded = true; }, target: () => document.getElementById('inline-route-name'),
-      text: "Open Record a journey on the Map tab. Type a name for the journey, such as Coast walk, and choose its colour, so it's easy to find later." },
-    { page: 'Compass', target: () => document.getElementById('start-route-btn'),
-      text: "Tap Record journey when you set off. Trekta saves where you go, as a line on the map, until you tap Stop recording. GPS jumps, like in tunnels, are left out as it goes." },
+    { text: "A route is planned before you go. It has no dates or times. A journey is different: it has been travelled, so it has real dates and times." },
+    { page: 'Compass', setup: () => { routesPanelExpanded = true; mapPlanRouteExpanded = true; }, target: () => document.getElementById('planned-route-name') || document.querySelector('div[onclick="toggleMapPlanRoute()"]'),
+      text: "Routes has its own panel on the Map screen, with Plan a route at the top. Give the planned route a name and colour if you like." },
+    { page: 'Compass', target: () => document.querySelector('[onclick="startPlannedRouteDesign()"]') || document.querySelector('div[onclick="toggleMapPlanRoute()"]'),
+      text: "Tap Design planned route, then tap points on the map. Straight lines join them. Drag a point to move it, or drag a middle plus handle to bend a line. Tap Save when the route is ready." },
     { page: 'Compass', target: () => tourVisible('#place-map-container'),
-      text: "Your route is drawn on the map in its colour as you move, so you can see the way you've come." },
+      text: "The planned route stays in this map, ready to follow. It is not a journey, because you have not travelled it yet." },
     { page: 'Compass', setup: () => { journeysPanelExpanded = true; expandedRouteCardIds.add('r:__tr1'); }, target: () => { const b = document.querySelector('[onclick="tidyRoute(\'__tr1\')"]'); return b ? (b.closest('.border-b') || b.parentElement.parentElement) : null; },
-      text: "Every route is listed under the map. Tick or untick it to show or hide it on the map." },
+      text: "Planned routes are listed in the Routes panel. Tap a card to expand it. Tick or untick it to show or hide it on the map. If the route has altitude points, the expanded card shows them." },
     { page: 'Compass', target: () => document.querySelector('[onclick="startFollowingRoute(\'__tr1\')"]'),
-      text: "Tap Follow to walk the route again. It's drawn thick and orange, and Trekta tells you if you wander off it." },
+      text: "Tap Follow to follow the route. You can follow journeys in the same way, including journeys under Other Maps. It's drawn thick and orange, and Trekta tells you if you wander off it." },
     { page: 'Compass', target: () => document.querySelector('[onclick="tidyRoute(\'__tr1\')"]'),
       text: "Tap Tidy to take out any GPS jumps afterwards. Gaps are shown as dashed lines. If you don't like the result, tap Undo tidy." },
     { page: 'Compass', target: () => { const t = document.querySelector('[onclick="tidyRoute(\'__tr1\')"]'); const r = t && (t.closest('.border-b') || t.parentElement.parentElement); return r ? (r.querySelector('button[onclick*="Route"][title*="dit"]') || r.querySelector('.fa-pen') && r.querySelector('.fa-pen').closest('button') || r) : null; },
-      text: "The pencil lets you rename a route or change its colour, and the bin deletes it. That's routes." }
+      text: "Edit points lets you change the planned line. The pencil lets you rename a route or change its colour, and the bin deletes it. That's routes." }
 ] };
 TOURS.pocket = { title: 'Pocket lock', mins: 2, icon: 'fa-lock', steps: [
     { text: "Pocket lock stops your phone pressing buttons by itself in a pocket or bag, while Trekta keeps saving your journey. It also keeps the screen awake, so the phone can't pause Trekta." },
@@ -5840,7 +5840,7 @@ function tourWelcomeHtml() {
     if (offered) return '';
     return `<div class="rounded-xl p-4 mb-6 shadow text-white" style="background:linear-gradient(135deg,#15803d,#0f766e);">
         <div class="text-lg font-bold"><i class="fas fa-hand-sparkles mr-1"></i> New to Trekta?</div>
-        <p class="text-sm mt-1" style="opacity:.95;">Take the 2-minute guided tour. Your phone reads it out as it shows you each button.</p>
+        <p class="text-sm mt-1" style="opacity:.95;">Take the short guided tour. Your phone reads it out as it shows you each button.</p>
         <div class="flex gap-2 mt-3">
             <button type="button" onclick="tourStart('start')" class="flex-1 py-2 rounded-lg font-bold" style="background:#fff;color:#15803d;"><i class="fas fa-play mr-1"></i> Start the tour</button>
             <button type="button" onclick="try{localStorage.setItem('trekta_tour_offered','1')}catch(e){};showMessage('The tours are in More → Guided tours whenever you want them.','info');render()" class="px-4 py-2 rounded-lg font-semibold" style="background:rgba(255,255,255,.18);color:#fff;">Not now</button>
@@ -5865,7 +5865,7 @@ function renderMorePage() {
     <div class="p-4 space-y-3">
         <h2 class="text-3xl font-bold text-primary mb-2">More</h2>
         ${item('Tours', 'fa-play-circle', 'Guided tours', 'Spoken tours of Trekta, step by step', 'bg-green-700')}
-        ${item('Settings', 'fa-cog', 'Settings', 'Colours, profile, journeys, quick buttons, photos, route colours, about', 'bg-slate-600')}
+        ${item('Settings', 'fa-cog', 'Settings', 'Colours, profile, journeys, pocket lock, following, backups, photos, about', 'bg-slate-600')}
         ${item('Export', 'fa-file-export', 'Export &amp; Import', 'Backups, sharing, GPX, reports', 'bg-emerald-600')}
         ${item('Help', 'fa-question-circle', 'Help', 'How to use Trekta', 'bg-sky-600')}
         <!-- V1.946: the other apps in the family -->
@@ -5900,7 +5900,7 @@ function renderHelpPage() {
       <!-- NAVIGATION -->
       <div class="bg-white rounded-xl shadow border border-gray-100 p-4">
         <h3 class="text-lg font-bold text-primary mb-2 flex items-center gap-2"><i class="fas fa-bars"></i> Navigation</h3>
-        <p class="text-sm text-gray-700 mb-2">The five tabs along the bottom (across the top on larger screens) are:</p>
+        <p class="text-sm text-gray-700 mb-2">The five tabs along the bottom are:</p>
         <div class="space-y-1 text-sm text-gray-700">
           <div><i class="fas fa-layer-group text-primary mr-2"></i><strong>My Maps</strong> — create, open and manage your maps</div>
           <div><i class="fas fa-map-marked-alt text-primary mr-2"></i><strong>Map</strong> — live field view, journey recording, quick logging</div>
@@ -5923,7 +5923,7 @@ function renderHelpPage() {
       <div class="bg-white rounded-xl shadow border border-gray-100 p-4">
         <h3 class="text-lg font-bold text-primary mb-2 flex items-center gap-2"><i class="fas fa-binoculars"></i> Explore — plan ahead</h3>
         <p class="text-sm text-gray-700">The <strong>Explore</strong> tab is a map for planning. It reopens where you last left it. To explore from the area you are looking at on the Map tab, tap the <i class="fas fa-binoculars"></i> button on the map (also in full screen): Explore opens on exactly the same place and zoom. Search for a place name (needs signal), an OS grid reference such as <em>SW 7654 4321</em>, or coordinates such as <em>50.3388, -5.1425</em> (these two work without signal). Move the map so the red cross is on a spot and tap <strong>Add place here</strong> to add it to the open map as “Not visited”.</p>
-        <p class="text-sm text-gray-700 mt-2">Explore also shows the open map's places and routes (hidden routes, or all of them if <strong>Show Routes</strong> is off, are left out). <strong>Tap a place</strong> to see its name, coordinates and Google Maps button; <strong>Open in Places</strong> takes you to it, ready to edit. Tap <i class="fas fa-chevron-down"></i> on the bottom panel to shrink it to a thin bar with just the coordinates, and <i class="fas fa-chevron-up"></i> to bring it back. Pinch, or double-tap, to zoom. <i class="fas fa-expand"></i> makes Explore <strong>full screen</strong> (no tabs); tap <i class="fas fa-compress"></i> or use the phone's Back gesture to leave it.</p>
+        <p class="text-sm text-gray-700 mt-2">Explore also shows the open map's places, routes and journeys, apart from any you have hidden with their tick boxes. <strong>Tap a place</strong> to see its name, coordinates and Google Maps button; <strong>Open in Places</strong> takes you to it, ready to edit. Tap <i class="fas fa-chevron-down"></i> on the bottom panel to shrink it to a thin bar with just the coordinates, and <i class="fas fa-chevron-up"></i> to bring it back. Pinch, or double-tap, to zoom. <i class="fas fa-expand"></i> makes Explore <strong>full screen</strong> (no tabs); tap <i class="fas fa-compress"></i> or use the phone's Back gesture to leave it.</p>
       </div>
 
       <!-- SUNLIGHT -->
@@ -5938,7 +5938,7 @@ function renderHelpPage() {
         <p class="text-sm text-gray-700 mb-3">Your map dashboard. Shows all maps with counts. Only one map can be <strong>Open</strong> at a time: it's marked OPEN, and it's the one the Map and Places tabs show and where new places are saved. Tap any other map to open its card, then tap <strong>Open this map</strong>. At the bottom of each card, <strong>More for this map</strong> has Rename, Duplicate, Move to folder, Archive, Save as ZIP (keep a copy), Share as ZIP (send it to someone) and Delete.</p>
 
         <p class="text-sm font-bold text-gray-700 mb-1">Creating a map</p>
-        <p class="text-sm text-gray-700 mb-3">Tap <strong>Create New Map</strong>, enter a name and description. All route and place types are always available, in separate expandable category lists, as in Quick Log.</p>
+        <p class="text-sm text-gray-700 mb-3">Tap <strong>Create New Map</strong>, then enter a name and description. There is no map type to choose. Place types are chosen later on each place card, in separate expandable category lists.</p>
 
         <p class="text-sm font-bold text-gray-700 mb-1">Editing a map</p>
         <p class="text-sm text-gray-700 mb-3">Tap a map card to expand it. Name and Description are editable directly on the card. Collapse the card to auto-save, or tap <strong>Cancel</strong> to revert changes.</p>
@@ -5992,14 +5992,14 @@ function renderHelpPage() {
         </div>
 
         <hr class="border-t border-gray-100 my-3">
-        <p class="text-sm font-bold text-gray-700 mb-1">Recording a route</p>
+        <p class="text-sm font-bold text-gray-700 mb-1">Routes and journeys</p>
         <div class="text-sm text-gray-700 space-y-1 mb-3">
           <div>To plan a route before you go, open <strong>Routes</strong>, expand <strong>Plan a route</strong>, tap <strong>Design planned route</strong>, then tap points on the map. Straight lines join them; drag a point to move it, or drag a middle <strong>+</strong> handle to bend a line. The compact toolbar at the bottom of the screen works on the normal map and in full screen; tap its points-and-distance button to hide or show the tools. Save puts the planned route in that map. It is not a journey.</div>
           <div>Open <strong>Journeys</strong>, expand <strong>Record a journey</strong> and tap <strong>Record journey</strong>. Set a name and optionally pick a colour. To change its colour later, tap its <i class="fas fa-pen"></i> in the Journeys list.</div>
           <div>Tap <strong>Stop recording</strong> to finish.</div>
           <div>Journeys are also recorded automatically while you travel with Trekta open, unless you are recording a journey yourself. If you refresh Trekta while an automatic journey is recording and you are still moving, the same journey carries on. Starting to record a journey yourself finishes the automatic journey first, so the two never merge. To end an automatic journey yourself, tap <strong>Finish journey now</strong> in More → Settings → Journeys or in Record a journey, or hold the Finish journey button on the pocket lock for 3 seconds. Otherwise it ends by itself after about 5 minutes without moving. Each finished journey appears in a map's Journeys panel. It goes into the open map when it starts near that map, otherwise into a recent nearby journey map from the same outing, otherwise into a new map named for the place and date.</div>
           <div><i class="fas fa-lock"></i> <strong>Pocket lock</strong> (the black Pocket button next to Stop or Finish journey while recording, or the Pocket lock choice from the map padlock, as in Detekta) shows a live map with the journey being drawn, and makes the screen ignore every touch while recording continues — handy in a pocket, on a lanyard or on a bike mount. It shows the time, the journey's time and distance. To unlock, <strong>hold the padlock for 3 seconds</strong>, touching nothing else (any other touch starts the count again). The green <strong>Photo</strong> button takes a photo without unlocking and saves it as a Place on the journey map, or the open map if no journey is recording. While a journey is recording there is also a <strong>Finish journey</strong> button: hold it for 3 seconds to finish and save the journey and unlock the screen. In Settings you can make it lock itself after 30 seconds without a touch.</div>
-          <div class="text-xs text-gray-500 mt-1">If the phone screen locks during recording, the route is automatically split at the gap point to avoid a straight line across the map.</div>
+          <div class="text-xs text-gray-500 mt-1">If the phone screen locks during recording, the journey is automatically split at the gap point to avoid a straight line across the map.</div>
         </div>
 
         <hr class="border-t border-gray-100 my-3">
@@ -6010,13 +6010,13 @@ function renderHelpPage() {
           <div><strong>⇄</strong> on the bar walks the route the other way round (Start and Finish swap). <strong>✕</strong> stops following. Hiding the route with its tick box also stops following it.</div>
           <div>“Off route” means further than <strong>10 m</strong> unless you change it (Settings → Following a route: 10, 15, 20 or 30 m). When the GPS is less accurate than that, Trekta waits until you're clearly off.</div>
           <div><strong>Beep and buzz:</strong> after 3 seconds off route, an alarm and a long vibration, repeated every 20 seconds while you're off; one short beep when you're back on; a little tune at the finish. Switch each on or off, and use <strong>Test</strong>, in Settings. The beep uses media volume. <strong>It only works while Trekta is on screen</strong> — use Trekta's pocket lock, not the phone's power button.</div>
-          <div>You can record a new route while following one — the new route is drawn on top of the orange one.</div>
+          <div>You can record a journey while following a route or journey. The new journey is drawn on top of the orange line.</div>
           <div class="text-xs text-gray-500">Please don't rely on this near cliffs or other dangers: phone GPS is often 5–10 m out, and worse below cliffs and in steep valleys.</div>
         </div>
 
         <hr class="border-t border-gray-100 my-3">
-        <p class="text-sm font-bold text-gray-700 mb-1">Elevation graph</p>
-        <p class="text-sm text-gray-700">At the bottom of the Map page an elevation profile graph shows all visible routes stitched together by distance. Each route segment is drawn in its route's colour. Below the graph a stats table shows distance covered, start/end altitude, highest/lowest point, total ascent/descent, and start/end/total time. Updates in real time while recording.</p>
+        <p class="text-sm font-bold text-gray-700 mb-1">Altitude</p>
+        <p class="text-sm text-gray-700">Tap a route or journey card to expand it. If altitude points were recorded or imported, the card shows total ascent, total descent, lowest and highest altitude, with a graph underneath. New automatic journeys store altitude when the phone gives it. Older automatic journeys have no altitude to show.</p>
       </div>
 
       <!-- PLACES PAGE -->
@@ -6066,11 +6066,14 @@ function renderHelpPage() {
       <div class="bg-white rounded-xl shadow border border-gray-100 p-4">
         <h3 class="text-lg font-bold text-primary mb-2 flex items-center gap-2"><i class="fas fa-cog"></i> Settings</h3>
         <div class="text-sm text-gray-700 space-y-2">
+          <div><strong>Colours</strong> — bold colours for outdoor reading, or softer colours if you prefer.</div>
           <div><strong>Your Profile</strong> — name, mobile and email. Name appears on photo stamps; mobile and email on shared place reports.</div>
+          <div><strong>Journeys</strong> — automatic journeys on or off, how long each kind is kept, and Finish journey now while one is recording.</div>
           <div><strong>Photo Settings</strong> — maximum photo width to reduce storage use.</div>
           <div><strong>Pocket lock</strong> — optionally lock by itself after 30 seconds without a touch while recording.</div>
-          <div><strong>Following a route</strong> — how far off counts as “off route”, the beep and vibration switches, and a Test button.</div>
+          <div><strong>Following a route or journey</strong> — how far off counts as “off route”, the beep and vibration switches, and a Test button.</div>
           <div><strong>Backups</strong> — back up automatically when closing a map that has changed.</div>
+          <div><strong>Backup folder</strong> — copies of photos, backups and the log in Downloads/Trekta. Trekta asks for the phone's OK only when it needs the folder.</div>
           <div><strong>Reset All Local Data</strong> — permanently deletes everything. Export first. Cannot be undone.</div>
         </div>
       </div>
@@ -9233,7 +9236,7 @@ function bkSettingsHtml() {
             : `<button type="button" onclick="bkChooseFolder()" class="w-full py-3 rounded-xl ${bkState === 'ok' ? 'bg-gray-200 text-gray-800' : 'bg-emerald-600 text-white'} font-bold shadow mb-2"><i class="fas fa-folder-open mr-1"></i>${bkState === 'ok' ? 'Choose a different folder' : 'Choose backup folder'}</button>`}
         ${bkState === 'ok' || bkState === 'prompt' ? `<button type="button" onclick="currentPage='SavedFiles';render();" class="w-full py-3 rounded-xl bg-emerald-600 text-white font-bold shadow"><i class="fas fa-list mr-1"></i>Saved files</button>` : ''}
         <button type="button" onclick="lgShareLog()" class="w-full py-3 rounded-xl bg-slate-600 text-white font-bold shadow"><i class="fas fa-paper-plane mr-1"></i>Send log to Trekta support</button>
-        <p class="text-xs text-gray-500">The log records every change to maps, places, routes and photos, plus exports, backups and errors. If something goes wrong, sending it helps find out why. Send it to <strong>support.trekta@gmail.com</strong>: tap the button, choose your email app, and put that address in To. It stays on your phone unless you send it.</p>
+        <p class="text-xs text-gray-500">The log records every change to maps, places, routes, journeys and photos, plus exports, backups and errors. If something goes wrong, sending it helps find out why. Send it to <strong>support.trekta@gmail.com</strong>: tap the button, choose your email app, and put that address in To. It stays on your phone unless you send it.</p>
         <div class="text-sm text-gray-700 mt-3 p-3 rounded-lg bg-emerald-50 border border-emerald-200">
             <p class="font-bold mb-1">Choosing the folder, step by step</p>
             <ol class="list-decimal ml-5 space-y-1">
@@ -11121,7 +11124,7 @@ function createDemoMapIfNeeded() {
         const map = {
         id: sid,
         name: '🟢 Demo Map — Try Me!',
-        description: "Welcome to Trekta! This demo map shows what the app can do. Open it to explore the map, browse the places and elevation graph — then delete it when you're ready to start your own map.",
+        description: "Welcome to Trekta! This demo map shows what the app can do. Open it to explore the map, browse the places, routes and journeys — then delete it when you're ready to start your own map.",
         mapType: 'General',
         status: 'Active',
         isDemo: true,
@@ -11816,7 +11819,7 @@ function renderExportPage() {
             <div class="bg-white p-4 rounded-xl shadow-lg border-l-4 border-emerald-500">
                 <h4 class="text-lg font-semibold text-emerald-700 mb-2">Export Open Map as GPX</h4>
                 <p class="text-sm text-gray-600 mb-3">
-                    This creates a <strong>.GPX file</strong> containing the currently open map, all its places, and any favourites linked to that map.
+                    This creates a <strong>.GPX file</strong> containing the open map's places, planned routes and journeys. Planned routes have no times. Journeys keep their real times and altitude where recorded.
                     This can be imported into many mapping apps.
                 </p>
 
@@ -19257,19 +19260,19 @@ const toPercent = (x, y) => {
   <div class="mt-2 map-layer-grid text-sm">
         <label class="map-layer-option select-none">
             <input id="map-show-routes-cb" type="checkbox" class="h-4 w-4" onchange="(function(cb){showMapRoutes=cb.checked;syncMapLibreLayerVisibility();rerenderCompassIfActive();})(this)" ${showMapRoutes ? 'checked' : ''}>
-            <span>Show Routes</span>
+            <span>Routes</span>
         </label>
         <label class="map-layer-option select-none">
             <input type="checkbox" class="journeys-show-cb h-4 w-4 flex-none" onchange="journeysSetShow(this.checked)" ${showJourneys ? 'checked' : ''}>
-            <span>Show Journeys<small>automatic routes</small></span>
+            <span>Journeys</span>
         </label>
         <label class="map-layer-option select-none">
             <input id="map-show-route-labels-cb" type="checkbox" class="h-4 w-4" onchange="(function(cb){showMapRouteLabels=cb.checked;rerenderCompassIfActive();})(this)" ${showMapRouteLabels ? 'checked' : ''}>
-            <span>Route Labels</span>
+            <span>Route and journey labels</span>
         </label>
         <label class="map-layer-option select-none">
             <input id="map-show-places-cb" type="checkbox" class="h-4 w-4" onchange="(function(cb){showMapPlaces=cb.checked;syncMapLibreLayerVisibility();rerenderCompassIfActive();})(this)" ${showMapPlaces ? 'checked' : ''}>
-            <span>Show Places</span>
+            <span>Places</span>
         </label>
         <label class="map-layer-option select-none">
             <input id="map-show-place-labels-cb" type="checkbox" class="h-4 w-4" onchange="(function(cb){showMapPlaceLabels=cb.checked;syncMapLibreLayerVisibility();rerenderCompassIfActive();})(this)" ${showMapPlaceLabels ? 'checked' : ''}>
@@ -19277,7 +19280,7 @@ const toPercent = (x, y) => {
         </label>
         <label class="map-layer-option select-none">
             <input id="map-show-favourites-cb" type="checkbox" class="h-4 w-4" onchange="(function(cb){showMapFavourites=cb.checked;syncMapLibreLayerVisibility();rerenderCompassIfActive();})(this)" ${showMapFavourites ? 'checked' : ''}>
-            <span>Show Favourites</span>
+            <span>Favourites</span>
         </label>
         <label class="map-layer-option select-none">
             <input id="map-show-find-labels-cb" type="checkbox" class="h-4 w-4" onchange="(function(cb){showMapFavouriteLabels=cb.checked;rerenderCompassIfActive();})(this)" ${showMapFavouriteLabels ? 'checked' : ''}>
@@ -20018,7 +20021,7 @@ function renderCreatePanels(openMap) {
             + ' title="Colour ' + color + '"></button>';
     }).join('');
     const _planBodyOff = '<div class="p-4">'
-        + '<p class="text-sm text-gray-600 mb-3">Plan a route in this map by tapping points on the map below. Straight lines join them. A planned route is saved in this map; it is not a journey.</p>'
+        + '<p class="text-sm text-gray-600 mb-3">Plan a route in this map by tapping points on the map above. Straight lines join them. A planned route is saved in this map; it is not a journey.</p>'
         + (isOn ? '<p class="text-sm font-semibold text-amber-700 mb-3">Stop recording before designing a planned route.</p>' : '')
         + '<div class="mb-3">'
         +   '<label class="block text-sm font-medium text-gray-700 mb-1">Planned Route Name</label>'
@@ -20490,7 +20493,7 @@ function renderRoutesPanel(openMap) {
     <div class="text-xs font-bold text-gray-500 uppercase tracking-wide pt-1">This Map (${thisJourneys.length})</div>
     ${journeysListHtml}
     <div class="text-xs font-bold text-gray-500 uppercase tracking-wide pt-3">Other Maps (${otherJourneys.length})</div>
-    ${showJourneys ? '' : '<p class="text-xs text-gray-500">Show Journeys is off in Map Layers, so these lines are hidden.</p>'}
+    ${showJourneys ? '' : '<p class="text-xs text-gray-500">Journeys is off in Map Layers, so these lines are hidden.</p>'}
     ${otherListHtml}
   </div>` : ''}
         </div>
@@ -20711,19 +20714,19 @@ if (!openMap) {
   <div class="map-panel-body px-4 py-3 map-layer-grid text-sm" style="${mapLayersExpanded ? '' : 'display:none'}">
         <label class="map-layer-option select-none">
             <input id="map-show-routes-cb" type="checkbox" class="h-4 w-4" onchange="(function(cb){showMapRoutes=cb.checked;syncMapLibreLayerVisibility();rerenderCompassIfActive();})(this)" ${showMapRoutes ? 'checked' : ''}>
-            <span>Show Routes</span>
+            <span>Routes</span>
         </label>
         <label class="map-layer-option select-none">
             <input type="checkbox" class="journeys-show-cb h-4 w-4 flex-none" onchange="journeysSetShow(this.checked)" ${showJourneys ? 'checked' : ''}>
-            <span>Show Journeys<small>automatic routes</small></span>
+            <span>Journeys</span>
         </label>
         <label class="map-layer-option select-none">
             <input id="map-show-route-labels-cb" type="checkbox" class="h-4 w-4" onchange="(function(cb){showMapRouteLabels=cb.checked;rerenderCompassIfActive();})(this)" ${showMapRouteLabels ? 'checked' : ''}>
-            <span>Route Labels</span>
+            <span>Route and journey labels</span>
         </label>
         <label class="map-layer-option select-none">
             <input id="map-show-places-cb" type="checkbox" class="h-4 w-4" onchange="(function(cb){showMapPlaces=cb.checked;syncMapLibreLayerVisibility();rerenderCompassIfActive();})(this)" ${showMapPlaces ? 'checked' : ''}>
-            <span>Show Places</span>
+            <span>Places</span>
         </label>
         <label class="map-layer-option select-none">
             <input id="map-show-place-labels-cb" type="checkbox" class="h-4 w-4" onchange="(function(cb){showMapPlaceLabels=cb.checked;syncMapLibreLayerVisibility();rerenderCompassIfActive();})(this)" ${showMapPlaceLabels ? 'checked' : ''}>
@@ -20731,7 +20734,7 @@ if (!openMap) {
         </label>
         <label class="map-layer-option select-none">
             <input id="map-show-favourites-cb" type="checkbox" class="h-4 w-4" onchange="(function(cb){showMapFavourites=cb.checked;syncMapLibreLayerVisibility();rerenderCompassIfActive();})(this)" ${showMapFavourites ? 'checked' : ''}>
-            <span>Show Favourites</span>
+            <span>Favourites</span>
         </label>
         <label class="map-layer-option select-none">
             <input id="map-show-find-labels-cb" type="checkbox" class="h-4 w-4" onchange="(function(cb){showMapFavouriteLabels=cb.checked;rerenderCompassIfActive();})(this)" ${showMapFavouriteLabels ? 'checked' : ''}>
@@ -20965,7 +20968,7 @@ return `
   <button type="button" onclick="testFollowSignals()" class="mt-3 px-4 py-2 rounded-lg bg-orange-500 text-white font-bold"><i class="fas fa-volume-up mr-1"></i>Test</button>
   <p class="text-sm text-gray-600 mt-2">After 3 seconds off route: a two-tone alarm and a long buzz, repeated every 20 seconds while you're off. Back on route: one short beep and buzz. At the finish: a little tune.
     <strong>This only works while Trekta is on screen</strong> — use Trekta's pocket lock, not the phone's power button, because phones pause web apps when the screen goes off.</p>
-  <p class="text-sm text-gray-600 mt-2"><strong>Please don't rely on this near cliffs or other dangers.</strong> Phone GPS is often 5–10 m out, and worse below cliffs and in steep valleys. The recorded route has the same error built in.</p>
+  <p class="text-sm text-gray-600 mt-2"><strong>Please don't rely on this near cliffs or other dangers.</strong> Phone GPS is often 5–10 m out, and worse below cliffs and in steep valleys. The recorded journey has the same error built in.</p>
 </div>
 
             <!-- Backups (V1.894) -->
@@ -21054,7 +21057,7 @@ return `
                         <i class="fas fa-stop mr-1"></i> Stop GPS
                     </button>
                 </div>
-                <p class="text-xs text-gray-500 mt-2">Use these if GPS stops responding during routing.</p>
+                <p class="text-xs text-gray-500 mt-2">Use these if GPS stops responding while recording a journey.</p>
             </div>
 
 <!-- Danger Zone: Reset All Data -->
@@ -24912,7 +24915,7 @@ try { localStorage.removeItem('trekta_app_limits_v1'); localStorage.removeItem('
             </div>
 
             <p style="font-size:0.75rem; color:#6b7280; margin-bottom:1rem;">
-                Trekta stores all your data locally on your device. Map pictures are downloaded from a map service when you view the map; your places, routes and photos are never sent anywhere. The developers accept no liability for how the app is used. By tapping <strong>I Understand</strong> you confirm you have read this notice and agree to use the app responsibly and within the law.
+                Trekta stores all your data locally on your device. Map pictures are downloaded from a map service when you view the map; your places, routes, journeys and photos are never sent anywhere. The developers accept no liability for how the app is used. By tapping <strong>I Understand</strong> you confirm you have read this notice and agree to use the app responsibly and within the law.
             </p>
 
             <button id="first-use-dismiss-btn"

@@ -2,7 +2,7 @@
   "name": "Trekta – Map Your World",
   "short_name": "Trekta",
   "id": "io.github.cornishman2.trekta",
-  "description": "Trekta is a personal mapping and journey-logging app. Record routes, log places of interest, save favourites, and build maps of anywhere you explore — walks, bike rides, holidays, heritage trails, and more. Your places, routes and photos stay on your phone and work without signal; map pictures need a connection the first time you view an area.",
+  "description": "Trekta is a personal mapping and journey-logging app. Plan routes, record journeys, log places of interest, save favourites, and build maps of anywhere you explore. Your maps, places, routes, journeys and photos stay on your phone and work without signal; map pictures need a connection the first time you view an area.",
   "start_url": "/trekta/",
   "scope": "/trekta/",
   "display": "standalone",
@@ -26,57 +26,6 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
-    }
-  ],
-  "screenshots": [
-    {
-      "src": "assets/London.png",
-      "sizes": "1774x887",
-      "type": "image/png",
-      "form_factor": "wide",
-      "label": "Trekta — Record, Explore, Remember"
-    },
-    {
-      "src": "assets/screenshot-map.jpeg",
-      "sizes": "720x1347",
-      "type": "image/jpeg",
-      "form_factor": "narrow",
-      "label": "Map — your places and routes on a free map, with live GPS"
-    },
-    {
-      "src": "assets/screenshot-fullscreen.jpeg",
-      "sizes": "720x1555",
-      "type": "image/jpeg",
-      "form_factor": "narrow",
-      "label": "Full-screen map — log a place where you stand"
-    },
-    {
-      "src": "assets/screenshot-explore.jpeg",
-      "sizes": "720x1347",
-      "type": "image/jpeg",
-      "form_factor": "narrow",
-      "label": "Explore — search anywhere and plan places to visit"
-    },
-    {
-      "src": "assets/screenshot-places.jpeg",
-      "sizes": "720x1560",
-      "type": "image/jpeg",
-      "form_factor": "narrow",
-      "label": "Places — every place you logged, with photos, ratings and status"
-    },
-    {
-      "src": "assets/screenshot-sunlight.jpeg",
-      "sizes": "720x1560",
-      "type": "image/jpeg",
-      "form_factor": "narrow",
-      "label": "Sunlight mode — high contrast for bright days outdoors"
-    },
-    {
-      "src": "assets/screenshot-settings.jpeg",
-      "sizes": "720x1560",
-      "type": "image/jpeg",
-      "form_factor": "narrow",
-      "label": "Settings — profile, photo size, route colours"
     }
   ]
 }
