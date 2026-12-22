@@ -1,4 +1,4 @@
-const CACHE_NAME = "trekta-cache-v156"; // <-- bump this on every deployment
+const CACHE_NAME = "trekta-cache-v157"; // <-- bump this on every deployment
 const TILE_CACHE = "trekta-tiles-v3";  // OpenFreeMap pictures you have viewed, kept for use without signal (v2 held MapTiler pictures and is removed)
 const OFFLINE_CACHE = "trekta-offline-areas-v1";  // V1.919: areas you saved for offline use - never trimmed
 const TILE_CACHE_MAX = 4000;            // about 100-200 MB; the oldest are removed first
@@ -21,7 +21,7 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
       .then((cache) => Promise.all(
-        APP_SHELL.map((url) => cache.add(url).catch((err) => {
+        APP_SHELL.map((url) => cache.add(new Request(url, { cache: "reload" })).catch((err) => {
           console.warn("SW: could not pre-cache", url, err);
         }))
       ))
@@ -42,31 +42,41 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-// HTML: network first, so updates arrive; the saved copy when there is no signal
+// HTML: network first, so updates arrive; the saved copy when there is no signal.
+// V2.032: fetch by URL, never add options to the navigation request. Chrome rejects
+// options added to a navigation request, and the old code then fell back to
+// the cached page on every refresh, so phones stayed on the old version.
 async function networkFirst(request) {
   const cache = await caches.open(CACHE_NAME);
+  const cachedCopy = async () => (await cache.match(request, { ignoreSearch: true }))
+    || (await cache.match("./index.html"))
+    || (await cache.match("./"));
   try {
-    const fresh = await fetch(request, { cache: "no-store" });
+    const fresh = await fetch(request.url, { cache: "no-store", credentials: "same-origin" });
     if (fresh && fresh.ok && fresh.type === "basic") {
-      cache.put(request, fresh.clone());
+      await cache.put(request.url, fresh.clone());
+      const path = new URL(request.url).pathname;
+      if (request.mode === "navigate" || path.endsWith("/") || path.endsWith("/index.html")) {
+        await cache.put("./index.html", fresh.clone());
+        await cache.put("./", fresh.clone());
+      }
+      return fresh;
     }
-    return fresh;
+    return (await cachedCopy()) || fresh;
   } catch (err) {
-    const cached = (await cache.match(request, { ignoreSearch: true }))
-      || (await cache.match("./index.html"))
-      || (await cache.match("./"));
+    const cached = await cachedCopy();
     return cached || Promise.reject(err);
   }
 }
 
 // Icons and pictures: the saved copy first
 async function cacheFirst(request) {
-  const cached = await caches.match(request);
+  const cache = await caches.open(CACHE_NAME);
+  const cached = await cache.match(request);
   if (cached) return cached;
-  const fresh = await fetch(request);
+  const fresh = await fetch(request.url, { cache: "no-cache", credentials: "same-origin" });
   if (fresh && fresh.ok && fresh.type === "basic") {
-    const cache = await caches.open(CACHE_NAME);
-    cache.put(request, fresh.clone());
+    await cache.put(request.url, fresh.clone());
   }
   return fresh;
 }
@@ -132,6 +142,9 @@ self.addEventListener("fetch", (event) => {
 
   // Everything else from other sites (e.g. place search) goes straight to the network
   if (url.origin !== self.location.origin) return;
+
+  // Never intercept the worker script itself; update checks must reach Pages.
+  if (url.pathname.endsWith("/sw.js")) return;
 
   const isNavigation = req.mode === "navigate";
   const isHtml = req.headers.get("accept")?.includes("text/html");
