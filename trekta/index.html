@@ -417,11 +417,11 @@ return maplibregl$1;
   /* Planned-route design toolbar (V1.972): one compact row, fixed above the
      bottom navigation in normal view and in the same place in full screen,
      so the map itself stays visible and tappable. */
-  #planned-route-toolbar { position: fixed; left: 6px; right: 6px; max-width: 640px; margin-inline: auto; z-index: 44;
+  #planned-route-toolbar { position: fixed; left: 6px; right: 6px; max-width: 640px; margin-inline: auto; z-index: 49;
       display: flex; flex-wrap: wrap; align-items: stretch; gap: 4px; padding: 5px;
       background: rgba(255,255,255,0.97); border: 2px solid #15803d; border-radius: 14px;
       box-shadow: 0 3px 14px rgba(0,0,0,0.28); }
-  body.trekta-fs #planned-route-toolbar { z-index: 48; }
+  body.trekta-fs #planned-route-toolbar { z-index: 49; }
   #planned-route-toolbar .prt-selection { flex: 1 0 100%; min-height: 30px; padding: 6px 9px;
       border-radius: 9px; background: #fff7ed; color: #7c2d12; border: 2px solid #f59e0b;
       font-size: 14px; font-weight: 800; line-height: 1.2; text-align: center; }
@@ -521,7 +521,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.033
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.034
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1412,7 +1412,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.033';         // change whenever you publish (also the header)
+const APP_VERSION = '2.034';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-22';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -2721,6 +2721,7 @@ function enterMapFullscreen() {
     document.body.classList.add('trekta-fs');
     renderFsControls();
     try { syncPlannedRouteDesignToolbar(); } catch (e) {}
+    setTimeout(() => { try { syncPlannedRouteDesignToolbar(); } catch (e) {} }, 120);
     if (!document.getElementById('place-map-container')) { try { fullRerenderCompass(); } catch (e) { render(); } }
     setTimeout(() => { try { if (_mlMap) _mlMap.resize(); } catch (e) {} }, 60);
     setTimeout(() => { try { if (_mlMap) _mlMap.resize(); } catch (e) {} }, 400);
@@ -2733,6 +2734,8 @@ function exitMapFullscreen(scroll = true) {
     document.body.classList.remove('trekta-fs');
     const c = document.getElementById('fs-controls'); if (c) c.remove();
     try { syncPlannedRouteDesignToolbar(); } catch (e) {}
+    setTimeout(() => { try { syncPlannedRouteDesignToolbar(); } catch (e) {} }, 120);
+    setTimeout(() => { try { syncPlannedRouteDesignToolbar(); } catch (e) {} }, 450);
     try {
         if (fsUsingBrowserFullscreen && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
     } catch (e) {}
@@ -19721,6 +19724,8 @@ let _plannedDesignPointer = null;       // active point/splitter tap or drag
 let _plannedDesignMarkerMap = null;     // map instance the markers belong to
 let _plannedDesignMarkerSignature = ''; // avoids rebuilding markers on refresh
 window.addEventListener('resize', () => { try { syncPlannedRouteDesignToolbar(); } catch (e) {} });
+window.addEventListener('orientationchange', () => { setTimeout(() => { try { syncPlannedRouteDesignToolbar(); } catch (e) {} }, 120); });
+try { if (window.visualViewport) window.visualViewport.addEventListener('resize', () => { try { syncPlannedRouteDesignToolbar(); } catch (e) {} }); } catch (e) {}
 // V2.031: while an existing route is being edited, hide its saved solid
 // line everywhere it is drawn. Only the dashed design line should show.
 // Clearing plannedRouteDesign on Cancel/Save makes this false again, so
@@ -19802,7 +19807,9 @@ function startPlannedRouteDesign(routeId) {
         try { attachPlannedRouteDesignHandlers(_mlMap); syncPlannedRouteDesignOverlay(); } catch (e) {}
         const box = document.getElementById('place-map-container');
         if (box && !isMapFullscreen) box.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        try { syncPlannedRouteDesignToolbar(); } catch (e) {}
     }, 80);
+    setTimeout(() => { try { syncPlannedRouteDesignToolbar(); } catch (e) {} }, 500);
     showMessage('Tap the map to add points. Drag the map to move it, pinch to zoom. Tap a point or splitter to select it, then drag it.', 'info');
 }
 function endPlannedRouteDesign() {
@@ -19994,9 +20001,17 @@ function syncPlannedRouteDesignToolbar() {
     if (typeof isMapFullscreen !== 'undefined' && isMapFullscreen) {
         el.style.bottom = 'calc(66px + env(safe-area-inset-bottom))';
     } else {
-        const nav = document.querySelector('nav.fixed.bottom-0');
-        const navH = nav ? nav.offsetHeight : 0;
-        el.style.bottom = (navH ? navH + 6 : 6) + 'px';
+        // V2.034: sit clear above the bottom navigation, measured from where
+        // the nav actually is on screen. offsetHeight alone missed the
+        // safe-area/browser-chrome gap, so the nav covered the buttons.
+        const nav = document.getElementById('bottom-nav') || document.querySelector('nav.fixed.bottom-0');
+        let clear = 6;
+        if (nav) {
+            const r = nav.getBoundingClientRect();
+            const vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
+            clear = Math.max(6, Math.round(vh - r.top) + 6);
+        }
+        el.style.bottom = clear + 'px';
     }
     const n = plannedRouteDesign.points.length;
     el.innerHTML =
