@@ -421,8 +421,9 @@ return maplibregl$1;
   /* Planned-route design toolbar (V2.035): attached to the map, not fixed
      to the screen. On the normal map it sits in the Map card directly under
      the map, so it scrolls with the map and never floats over the panels
-     below. In full screen it sits inside the map container, along its
-     bottom edge above the bottom navigation. */
+     below. In full screen it is fixed along the bottom of the screen,
+     above the bottom navigation, and is never inside the map container:
+     V2.038, so moving it can never stretch or resize the map itself. */
   /* V2.036: two proper, balanced rows of controls under the selection
      line — points/Undo/Last/Point, then Clear/Cancel/Save (Save spans
      two columns) — so Save never sits alone on an orphan row. */
@@ -431,7 +432,7 @@ return maplibregl$1;
       background: rgba(255,255,255,0.97); border: 2px solid #15803d; border-radius: 14px;
       box-shadow: 0 3px 14px rgba(0,0,0,0.28); }
   #planned-route-toolbar.prt-attached { margin: 6px; }
-  #planned-route-toolbar.prt-fullscreen { position: absolute; left: 6px; right: 6px;
+  #planned-route-toolbar.prt-fullscreen { position: fixed; left: 6px; right: 6px;
       bottom: calc(66px + env(safe-area-inset-bottom)); max-width: 640px;
       margin-inline: auto; z-index: 49; }
   #planned-route-toolbar .prt-selection { grid-column: 1 / -1; min-height: 30px; padding: 6px 9px;
@@ -532,7 +533,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.037
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.038
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1338,6 +1339,7 @@ if ('serviceWorker' in navigator) {
   const hadController = !!navigator.serviceWorker.controller;
   let updateReloading = false;
   let updateMessageShown = false;
+  let updatePending = false;   // V2.038: an update is waiting for a safe moment
   function trektaBusyForUpdate() {
     try {
       return !!(
@@ -1351,6 +1353,7 @@ if ('serviceWorker' in navigator) {
   function reloadForUpdate() {
     if (updateReloading) return;
     if (trektaBusyForUpdate()) {
+      updatePending = true;
       if (!updateMessageShown) {
         updateMessageShown = true;
         try { if (typeof showMessage === 'function') showMessage('Trekta update ready. It will load when you finish.', 'info'); } catch (e) {}
@@ -1358,9 +1361,13 @@ if ('serviceWorker' in navigator) {
       setTimeout(reloadForUpdate, 15000);
       return;
     }
+    updatePending = false;
     updateReloading = true;
     window.location.reload();
   }
+  // V2.038: finishing a design (or recording) can ask for the waiting
+  // update at once, instead of leaving the old page running for minutes.
+  window.__trektaReloadForUpdate = () => { if (updatePending) reloadForUpdate(); };
   if (hadController) navigator.serviceWorker.addEventListener('controllerchange', reloadForUpdate);
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
@@ -1423,7 +1430,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.037';         // change whenever you publish (also the header)
+const APP_VERSION = '2.038';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-22';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -2725,20 +2732,60 @@ window.addEventListener('popstate', () => {
 });
 
 function normalMapHeightPx() { return Math.min(window.innerWidth - 32, 480) + 'px'; }
+function clearMapFullscreenGeometry(m) {
+    // Undo every size/position full screen may have left on the element,
+    // including a tall inline height from a redraw during full screen.
+    if (!m) return;
+    m.style.removeProperty('height');
+    m.style.setProperty('height', normalMapHeightPx(), 'important');
+    m.style.removeProperty('width');
+    m.style.setProperty('width', '100%', 'important');
+    m.style.removeProperty('position');
+    m.style.setProperty('position', 'relative', 'important');
+    m.style.removeProperty('inset');
+    m.style.setProperty('inset', 'auto', 'important');
+    m.style.removeProperty('max-height');
+    m.style.setProperty('max-height', normalMapHeightPx(), 'important');
+    m.style.removeProperty('min-height');
+    m.style.setProperty('min-height', '0', 'important');
+    m.style.margin = '';
+    m.style.borderRadius = '';
+    m.style.zIndex = '';
+    // The wrapper round the map must not keep a full-screen height either.
+    const wrap = m.parentElement;
+    if (wrap) {
+        wrap.style.removeProperty('height');
+        wrap.style.removeProperty('min-height');
+        wrap.style.removeProperty('max-height');
+        wrap.style.removeProperty('position');
+        wrap.style.setProperty('position', 'relative', 'important');
+    }
+}
+// V2.038 self-heal: if anything (a stale redraw, the toolbar move, a
+// flag/class mismatch) leaves the normal map tall or fixed, put it right
+// on the next refresh instead of staying wrong until a reload.
+function ensureNormalMapSize() {
+    try {
+        if (typeof isMapFullscreen !== 'undefined' && isMapFullscreen) return;
+        const m = document.getElementById('place-map-container');
+        if (!m) return;
+        const normal = Math.min(window.innerWidth - 32, 480);
+        const r = m.getBoundingClientRect();
+        const wrong = document.body.classList.contains('trekta-fs')
+            || getComputedStyle(m).position === 'fixed'
+            || (r.height > normal + 2 && r.width > 0);
+        if (!wrong) return;
+        document.body.classList.remove('trekta-fs');
+        const c = document.getElementById('fs-controls'); if (c) c.remove();
+        clearMapFullscreenGeometry(m);
+        try { syncPlannedRouteDesignToolbar(); } catch (e) {}
+        requestAnimationFrame(() => { try { if (_mlMap) _mlMap.resize(); } catch (e) {} });
+        setTimeout(() => { try { if (_mlMap) _mlMap.resize(); } catch (e) {} }, 120);
+    } catch (e) {}
+}
 function restoreNormalMapSize(scroll = true) {
     const m = document.getElementById('place-map-container');
-    if (m) {
-        // Undo every size/position full screen may have left on the element,
-        // including a tall inline height from a redraw during full screen.
-        m.style.height = normalMapHeightPx();
-        m.style.width = '100%';
-        m.style.position = 'relative';
-        m.style.inset = 'auto';
-        m.style.maxHeight = 'none';
-        m.style.margin = '';
-        m.style.borderRadius = '';
-        m.style.zIndex = '';
-    }
+    clearMapFullscreenGeometry(m);
     const resize = () => { try { if (_mlMap) _mlMap.resize(); } catch (e) {} };
     requestAnimationFrame(() => {
         resize();
@@ -2774,7 +2821,18 @@ function exitMapFullscreen(scroll = true) {
         if (fsUsingBrowserFullscreen && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
     } catch (e) {}
     fsUsingBrowserFullscreen = false;
-    restoreNormalMapSize(scroll);   // V2.037: normal height back at once, then resize
+    // V2.038: rebuild the Map page from scratch on leaving full screen.
+    // The old element (and anything the toolbar move left in or round it)
+    // is discarded; the new map container is born at the normal height,
+    // the toolbar is recreated in its slot under the map, and the
+    // MapLibre instance is re-attached by fullRerenderCompass().
+    if (typeof currentPage !== 'undefined' && currentPage === 'Compass'
+        && typeof fullRerenderCompass === 'function') {
+        try { fullRerenderCompass(); } catch (e) {}
+    }
+    restoreNormalMapSize(scroll);
+    setTimeout(() => { try { ensureNormalMapSize(); syncPlannedRouteDesignToolbar(); } catch (e) {} }, 180);
+    setTimeout(() => { try { ensureNormalMapSize(); } catch (e) {} }, 600);
 }
 // The phone's Back gesture leaves browser full screen: leave the full-screen map with it
 document.addEventListener('fullscreenchange', () => {
@@ -12880,6 +12938,7 @@ function startCompassAutoRefresh() {
  */
 function updateMapWithUserLocationAndRender() {
     if (currentPage !== 'Compass') return;
+    try { ensureNormalMapSize(); } catch (e) {}   // V2.038 self-heal
 
     // Don't re-render while the user is editing or confirming deletion of a route inline.
     if (expandedRouteEditId !== null) return;
@@ -18618,7 +18677,12 @@ function resetMapView(event) {
     mapOffsetX = 0;
     mapOffsetY = 0;
 
-    if (typeof isMapFullscreen !== 'undefined') isMapFullscreen = false;
+    // V2.038: never clear the full-screen flag without also removing the
+    // body class (that mismatch left a tall fixed map with normal
+    // controls). In full screen, Fit-all stays in full screen.
+    if (!(typeof isMapFullscreen !== 'undefined' && isMapFullscreen)) {
+        document.body.classList.remove('trekta-fs');
+    }
 
     // Reset MapLibre to fit all data
     _mlSavedView = null;
@@ -18629,9 +18693,10 @@ function resetMapView(event) {
     }
 
 
-    // Also ensure fullscreen is exited (prevents 'stuck tall map')
-    if (typeof isMapFullscreen !== 'undefined') {
-        isMapFullscreen = false;
+    // V2.038: as above — flag and body class must agree.
+    if (!(typeof isMapFullscreen !== 'undefined' && isMapFullscreen)) {
+        document.body.classList.remove('trekta-fs');
+        try { ensureNormalMapSize(); } catch (e) {}
     }
     // Clear any "centre on map" place flag (open map only)
     const openMap = maps.find(s => s.status === 'Open');
@@ -19856,6 +19921,8 @@ function endPlannedRouteDesign() {
     try { refreshExploreRoutes(); } catch (e) {}   // V2.031: saved line is drawable again
     if (wasLocked && !mapLocked) setMapLocked(true, true);
     else applyMapLock();   // V2.033: restore double-tap / tap-drag zoom after design
+    // V2.038: if an app update was waiting while designing, load it now.
+    setTimeout(() => { try { if (window.__trektaReloadForUpdate) window.__trektaReloadForUpdate(); } catch (e) {} }, 300);
 }
 function cancelPlannedRouteDesign() {
     if (!plannedRouteDesign) return;
@@ -20017,7 +20084,8 @@ function togglePlannedRouteDesignToolbar() {
 /** V2.035: the design controls are attached to the map. On the normal map
  *  the toolbar lives in its slot in the Map card, directly under the map,
  *  so it scrolls with the map instead of floating over the panels below.
- *  In full screen it moves inside the map container, along its bottom. */
+ *  In full screen it is fixed to the bottom of the screen (body-level,
+ *  never inside the map container — see V2.038 note in the function). */
 function syncPlannedRouteDesignToolbar() {
     let el = document.getElementById('planned-route-toolbar');
     const show = !!plannedRouteDesign
@@ -20025,8 +20093,12 @@ function syncPlannedRouteDesignToolbar() {
         && !(typeof qlPanelOpen !== 'undefined' && qlPanelOpen);
     if (!show) { if (el) el.remove(); return; }
     const fullscreen = typeof isMapFullscreen !== 'undefined' && isMapFullscreen;
+    // V2.038: in full screen the toolbar is a fixed child of <body>,
+    // never a child of the map container. Moving it in and out of the
+    // map (V2.035) could leave the normal map tall after leaving
+    // full screen; a body-level toolbar cannot affect the map's size.
     const host = fullscreen
-        ? document.getElementById('place-map-container')
+        ? document.body
         : document.getElementById('planned-route-toolbar-slot');
     if (!host) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement('div'); el.id = 'planned-route-toolbar'; }
