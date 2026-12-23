@@ -537,7 +537,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.044
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.045
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1434,7 +1434,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.044';         // change whenever you publish (also the header)
+const APP_VERSION = '2.045';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-23';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -2169,7 +2169,7 @@ const PLACE_TYPE_CATEGORIES = {
     'Accommodation': ['Camping Barn','Campsite','Home','Hostel','Hotel','House'],   // V1.914: Home and House
     'Food & Drink': ['Bakery','Bar','Café','Fast Food','Pub','Restaurant','Shop','Supermarket'],
     'Nature & Landscape': ['Beach','Cliff Edge','Field','Forest / Wood','Hill / Summit','Lake / Reservoir','Mountain','Moorland','Quarry','River','Standing Stones','Stile','Stream','Trig Point','Valley','Viewpoint','Woods'],
-    'Places of Interest': ['Castle / Ruins','Church / Chapel','Cinema','City Centre','Historic Site','Museum','Old Town','Park','Playground','Shopping Centre / Mall','Sports Field','Town Centre','Town Square'],
+    'Places of Interest': ['Castle / Ruins','Church / Chapel','Cinema','City Centre','Historic Site','Museum','Old Town','Park','Playground','Shopping Centre / Mall','Sports Field','Town Centre','Town Square','Visitor Attraction'],
     'Services': ['ATM','Bank','Dentist','Emergency Department','GP Surgery','Hospital','Information Point','Minor Injuries Unit','Pharmacy','Police Station','Public Toilet','Town Hall'],
     'Transport': ['Airport','Bus Stop','Ferry Terminal','Free Parking','Long Stay Parking','Metro / Underground','Petrol Station','Short Stay Parking','Train Station'],
 };
@@ -2242,7 +2242,7 @@ const PLACE_TYPE_ICONS = {
     'Park': 'fa-tree', 'Playground': 'fa-child',
     'Shopping Centre / Mall': 'fa-shopping-bag', 'Sports Field': 'fa-futbol',
     'Standing Stones': 'fa-monument',
-    'Town Centre': 'fa-city', 'Town Square': 'fa-city',
+    'Town Centre': 'fa-city', 'Town Square': 'fa-city', 'Visitor Attraction': 'fa-ticket',
     // Nature & Landscape
     'Beach': 'fa-umbrella-beach', 'Cliff Edge': 'fa-mountain', 'Field': 'fa-seedling',
     'Forest / Wood': 'fa-tree',
@@ -17574,7 +17574,7 @@ const FA_UNICODE = {
     'fa-grip-lines': 'f7a4', 'fa-ban': 'f05e', 'fa-door-closed': 'f52a',
     'fa-arrow-right': 'f061', 'fa-road': 'f018', 'fa-horse': 'f6f0',
     'fa-bicycle': 'f206', 'fa-walking': 'f554', 'fa-lock': 'f023',
-    'fa-question': '3f',   'fa-heart': 'f004',
+    'fa-question': '3f', 'fa-ticket': 'f145',   'fa-heart': 'f004',
 };
 
 function getOrRegisterPlacePinImage(type, status, isFavourite, onMap) {
