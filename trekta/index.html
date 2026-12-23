@@ -533,7 +533,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.040
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.041
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1430,8 +1430,8 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.040';         // change whenever you publish (also the header)
-const APP_BUILD = '2026-12-22';      // optional, you can keep as a date string
+const APP_VERSION = '2.041';         // change whenever you publish (also the header)
+const APP_BUILD = '2026-12-23';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
         
@@ -2853,7 +2853,7 @@ function fsCentreOnMe() {
 function fsFitAll() { try { resetMapView({ preventDefault() {}, stopPropagation() {} }); } catch (e) {} isMapFullscreen = true; }   // Reset clears the flag
 function fsLogPlace() {
     const _m = maps.find(s => s.status === 'Open');
-    const ok = quickLogPlaceByCategory('', 'full screen', { description: placeAutoName(_m, Date.now()) });   // V1.950
+    const ok = quickLogPlaceByCategory('', 'full screen', { description: nextPlaceName(_m) });   // V2.041: unnamed places are Place 1, Place 2, ...
     if (ok) renderFsControls();
 }
 /** The floating controls live outside the page content, so page redraws don't remove them. */
@@ -5199,7 +5199,7 @@ function exploreAddPlace() {
     const open = maps.find(s => s.status === 'Open');
     if (!open) { showMessage('Open a map first (My Maps tab), then add places to it here.', 'error'); return; }
     const nameEl = document.getElementById('explore-place-name');
-    const name = (nameEl ? nameEl.value.trim() : '') || 'Place';
+    const name = (nameEl ? nameEl.value.trim() : '') || nextPlaceName(open);   // V2.041
     if (nameEl) nameEl.blur();
     const c = exploreMap.getCenter();
     const now = Date.now();
@@ -5412,7 +5412,7 @@ const TOUR_PC = id => document.querySelector(`[data-place-card-id="${id}"]`);
 TOURS.places = { title: 'Places in depth', mins: 4, icon: 'fa-map-marker-alt', steps: [
     { text: "This tour goes deeper into places: logging them quickly, adding photos, editing them, and finding your way back." },
     { page: 'Compass', setup: () => { quickLogMin = false; }, target: () => tourVisible('#quick-form-name'),
-      text: "In Quick Log, the name is optional. Type one, or leave it blank and Trekta names the place for you from the map and the time." },
+      text: "In Quick Log, the name is optional. Type one, or leave it blank and Trekta calls it Place 1, Place 2, and so on in that map." },
     { page: 'Compass', target: () => document.querySelector('[onclick^="qlP=\'\';document.getElementById(\'quick-form-photo-input\')"]'),
       text: "Tap Photo to take a picture first. Then tap Save place, and the place and photo are saved together." },
     { page: 'Compass', target: () => document.querySelector('[onclick^="qlP=\'\';quickSaveFormPlace"]'),
@@ -5581,7 +5581,7 @@ TOURS.start = { title: 'Getting Started', mins: 3, icon: 'fa-flag-checkered', st
 TOURS.places = { title: 'Places in depth', mins: 4, icon: 'fa-map-marker-alt', steps: [
     { text: "This tour shows how to save places quickly, add photos, and keep useful notes about them." },
     { page: 'Compass', setup: () => { quickLogMin = false; }, target: () => tourVisible('#quick-form-name'),
-      text: "In Quick Log, the name is optional. Type one if you want, or leave it blank and Trekta names the place for you from the map and the time, so you never end up with a list of places called Unnamed." },
+      text: "In Quick Log, the name is optional. Type one if you want, or leave it blank and Trekta calls it Place 1, Place 2, and so on in that map, so you never end up with a list of places called Unnamed." },
     { page: 'Compass', target: () => document.querySelector('[onclick^="qlP=\'\';document.getElementById(\'quick-form-photo-input\')"]'),
       text: "Tap Photo to take a picture first, then tap Save place. The photo is kept with the place, so later you can see exactly what it was." },
     { page: 'Compass', target: () => document.querySelector('[onclick^="qlP=\'\';quickSaveFormPlace"]'),
@@ -6130,7 +6130,7 @@ function renderHelpPage() {
         <hr class="border-t border-gray-100 my-3">
         <p class="text-sm font-bold text-gray-700 mb-1">Quick Log a Place</p>
         <div class="text-sm text-gray-700 space-y-1 mb-3">
-          <div><strong>Name</strong> — optional. If you leave it blank, Trekta names the place from the map and the time.</div>
+          <div><strong>Name</strong> — optional. If you leave it blank, Trekta calls it Place 1, Place 2, and so on in that map.</div>
           <div><strong>Photo</strong> — opens the camera. The photo is held ready and the button turns green. The place is not saved yet.</div>
           <div><strong>Save place</strong> — saves the place, with the photo if you took one. On the Map it saves at your GPS position and marks it Visited. In Explore it saves at the red cross and marks it Not visited.</div>
           <div>Type, rating, status and notes can be changed later on the place card.</div>
@@ -6174,13 +6174,13 @@ function renderHelpPage() {
         <p class="text-sm text-gray-700 mb-3">Types are organised into 7 categories: <strong>Access &amp; Navigation</strong> (Bridge, Gate, Stile…), <strong>Accommodation</strong> (Campsite, Hotel…), <strong>Food &amp; Drink</strong> (Pub, Café, Restaurant…), <strong>Nature &amp; Landscape</strong> (Beach, Mountain, Viewpoint, Quarry, Woods…), <strong>Places of Interest</strong> (Castle, Cinema, Park, Standing Stones…), <strong>Services</strong> (Hospital, Dentist, GP Surgery, Pharmacy…), <strong>Transport</strong> (Train Station, Bus Stop, Parking…).</p>
 
         <p class="text-sm font-bold text-gray-700 mb-1">Logging a place</p>
-        <p class="text-sm text-gray-700 mb-3">Tap <strong>Log New Place</strong>. The place is saved where you are standing, named with the map and the time, and its card opens with the cursor in <strong>Name</strong>, so you can type a better name straight away. GPS coordinates and altitude are logged automatically.</p>
+        <p class="text-sm text-gray-700 mb-3">Tap <strong>Log New Place</strong>. The place is saved where you are standing, named Place 1, Place 2, and so on in that map, and its card opens with the cursor in <strong>Name</strong>, so you can type a better name straight away. GPS coordinates and altitude are logged automatically.</p>
 
         <p class="text-sm font-bold text-gray-700 mb-1">Place cards</p>
         <p class="text-sm text-gray-700 mb-3">Each place card shows the category icon, name, type, rating, and status badge. If the place has a photo, a small thumbnail appears in the top-right corner of the collapsed card. Tap to expand: Navigate, Centre Map and Favourite are there straight away, and Photos, Details, Notes, Coordinates and More actions are in sections underneath. Tap a section to open it.</p>
 
         <p class="text-sm font-bold text-gray-700 mb-1">Editing a place</p>
-        <p class="text-sm text-gray-700 mb-3">Tap a place card to expand it, then open its <strong>Details</strong> section. Everything can be changed where you see it: Name, Type, Rating and Status in Details, and Notes in its own section. Each change saves itself, and a green <strong>Saved</strong> appears beside the box you changed. Changed your mind? <strong>Undo changes</strong> puts the place back as it was when you opened the card. Closing the card keeps the changes. If you clear the name, Trekta fills it in with the map and the time.</p>
+        <p class="text-sm text-gray-700 mb-3">Tap a place card to expand it, then open its <strong>Details</strong> section. Everything can be changed where you see it: Name, Type, Rating and Status in Details, and Notes in its own section. Each change saves itself, and a green <strong>Saved</strong> appears beside the box you changed. Changed your mind? <strong>Undo changes</strong> puts the place back as it was when you opened the card. Closing the card keeps the changes. If you clear the name, Trekta fills it in as the next Place number in that map.</p>
 
         <p class="text-sm font-bold text-gray-700 mb-1">Photos</p>
         <p class="text-sm text-gray-700 mb-3">Open the <strong>Photos</strong> section on the card. A single photo displays full-width. Multiple photos appear as a 3-column grid. Tap a photo to see it full screen. Each photo has a dustbin to delete it. Tap <strong>Add Photo</strong> to add more.</p>
@@ -13931,9 +13931,20 @@ function getPlaceRef(placeId, mapId) {
     for (const m of order) { const t = Array.isArray(m.targets) ? m.targets.find(x => x && x.id === placeId) : null; if (t) return { map: m, place: t }; }
     return { map: null, place: null };
 }
-/** "Map name - 17 Dec 06:30" */
-function placeNameStamp(t) { const d = new Date(t || Date.now()); return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ' ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); }
-function placeAutoName(map, t) { return `${(map && map.name) || 'Map'} - ${placeNameStamp(t)}`; }
+/** V2.041: an unnamed place is Place 1, Place 2, ... in its own map,
+ *  one more than the highest exact "Place N" already there (as Detekta
+ *  numbers stakes). Typed names and existing places are never changed.
+ *  excludeId lets a cleared name ignore the place being renamed. */
+function nextPlaceName(map, excludeId) {
+    let highest = 0;
+    const targets = (map && Array.isArray(map.targets)) ? map.targets : [];
+    for (const t of targets) {
+        if (!t || (excludeId != null && t.id === excludeId)) continue;
+        const m = /^Place (\d+)$/.exec(String(t.description || ''));
+        if (m) highest = Math.max(highest, parseInt(m[1], 10) || 0);
+    }
+    return 'Place ' + (highest + 1);
+}
 /** V1.950: how each place looked when its card was opened, so Undo changes can put it back. */
 const PLACE_UNDO_FIELDS = ['description', 'type', 'rating', 'status', 'notes', 'dateLastChanged'];
 let placeUndoSnap = {};
@@ -13955,7 +13966,7 @@ function placeFieldSave(placeId, mapId, field, el) {
     const { map, place } = getPlaceRef(placeId, mapId); if (!place) return;
     placeSnap(place);
     let v = String(el.value || '').trim();
-    if (field === 'description' && !v) { v = placeAutoName(map, place.time); el.value = v; }   // empty: named automatically
+    if (field === 'description' && !v) { v = nextPlaceName(map, place.id); el.value = v; }   // V2.041: empty name becomes the next Place number
     place[field] = v;
     place.dateLastChanged = Date.now(); if (map) map.dateLastChanged = Date.now();
     saveMapsToLocalStorage();
@@ -14010,7 +14021,7 @@ function setInlinePlaceStatus(placeId, status, mapId) {
 function logNewPlaceQuick() {
     const m = maps.find(s => s.status === 'Open');
     if (!m) { showMessage('Open a map first, on the My Maps tab.', 'error'); return; }
-    const ok = quickLogPlaceByCategory('', '', { description: placeAutoName(m, Date.now()) });
+    const ok = quickLogPlaceByCategory('', '', { description: nextPlaceName(m) });   // V2.041
     if (ok === false) return;
     const p = Array.isArray(m.targets) ? m.targets[0] : null; if (!p) return;
     if (placesFilter.mapId !== 'All') placesFilter.mapId = 'open';
@@ -24846,7 +24857,7 @@ async function quickSaveFormPlace() {
     const typed = ((nameEl && nameEl.value.trim()) || _quickFormName.trim());
     const openMap = maps.find(s => s.status === 'Open');
     const opts = {
-        description: typed || placeAutoName(openMap, Date.now()),
+        description: typed || nextPlaceName(openMap),   // V2.041
         type: 'Something else',
         // At your GPS position you are there; at the Explore cross you may not be.
         status: qlP === 'ex-' ? 'Not visited' : 'Visited',
