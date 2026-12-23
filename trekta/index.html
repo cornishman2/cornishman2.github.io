@@ -533,7 +533,7 @@ return maplibregl$1;
     <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-40">
         <div class="container mx-auto max-w-lg">
             <div class="flex items-center justify-between p-4">
-              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.041
+              <h1 class="text-xl font-extrabold text-primary leading-tight">Trekta V2.042
                   <span class="block text-xs font-semibold text-gray-500">Map Your World</span></h1>
 
                 <div class="hidden sm:flex space-x-2">
@@ -1430,7 +1430,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.041';         // change whenever you publish (also the header)
+const APP_VERSION = '2.042';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-23';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -2180,15 +2180,17 @@ const PLACE_TYPE_TO_CATEGORY = (function() {
 })();
 
 // Category fill colours for map pins (distinct from status ring colours)
+// V2.042: one palette — map pins use exactly the picker/card colours below
+// (PLACE_CATEGORY_COLOURS), so a place looks the same wherever it is shown.
 const PLACE_CATEGORY_COLORS = {
-    'Access & Navigation': '#6b7280', // grey
-    'Accommodation':       '#a855f7', // purple
-    'Food & Drink':        '#f97316', // orange
-    'Nature & Landscape':  '#16a34a', // green (mid, distinct from status green)
-    'Places of Interest':  '#d97706', // amber/brown
-    'Services':            '#0ea5e9', // sky blue
-    'Transport':           '#64748b', // slate
-    'Other':                '#9ca3af', // light grey fallback
+    'Access & Navigation': '#0e7490',
+    'Accommodation':       '#c2410c',
+    'Food & Drink':        '#b45309',
+    'Nature & Landscape':  '#15803d',
+    'Places of Interest':  '#7c3aed',
+    'Services':            '#be123c',
+    'Transport':           '#1d4ed8',
+    'Other':                '#be185d', // Something else / unknown, as in the picker
 };
 
 function getPlaceCategoryColor(type) {
@@ -17492,6 +17494,7 @@ const FA_UNICODE = {
     'fa-coffee': 'f0f4', 'fa-hamburger': 'f805', 'fa-beer': 'f0fc',
     'fa-utensils': 'f2e7', 'fa-store': 'f54e', 'fa-shopping-cart': 'f07a',
     'fa-campground': 'f6bb', 'fa-bed': 'f236', 'fa-hotel': 'f594',
+    'fa-home': 'f015', 'fa-house-user': 'e1b0', 'fa-map-pin': 'f276',   // V2.042: Home/House were missing, so their pins fell back to '?'
     'fa-money-bill': 'f0d6', 'fa-university': 'f19c', 'fa-tooth': 'f5c9',
     'fa-ambulance': 'f0f9', 'fa-stethoscope': 'f0f1', 'fa-hospital': 'f0f8',
     'fa-info-circle': 'f05a', 'fa-first-aid': 'f479', 'fa-prescription-bottle': 'f485',
@@ -17514,7 +17517,7 @@ function getOrRegisterPlacePinImage(type, status, isFavourite, onMap) {
     const statusColorMap = {'not visited':'#22c55e','visited':'#1f2937','to return':'#eab308','avoid':'#ef4444'};
     const strokeColor = statusColorMap[String(status||'not visited').toLowerCase()] || '#22c55e';
     const faClass = getPlaceTypeIcon(type);
-    const unicode = FA_UNICODE[faClass] || '3f';
+    const unicode = FA_UNICODE[faClass] || FA_UNICODE['fa-map-pin'];   // V2.042: '?' is only for Something else itself
     const size = isFavourite ? 36 : 28;
     const imageId = 'trekta-pin-' + faClass + '-' + fillColor.replace('#','') + '-' + strokeColor.replace('#','') + '-' + size + (isFavourite ? '-fav' : '');
 
