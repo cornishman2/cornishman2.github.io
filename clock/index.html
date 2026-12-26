@@ -25,13 +25,14 @@ svg{width:100%;height:100%;display:block;filter:drop-shadow(0 8px 18px rgba(0,0,
 .btns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
 button{font:inherit;font-size:18px;font-weight:700;border:2px solid #263238;background:#fff;color:#263238;border-radius:999px;padding:10px 20px;cursor:pointer}
 button:active{transform:scale(.98)}
+button.reading{background:#1565c0;color:#fff;border-color:#0d47a1;box-shadow:inset 0 3px 8px rgba(0,0,0,.45);transform:translateY(2px)}
 </style>
 </head>
 <body>
 <h1>Analogue Clock</h1>
 <div class="clockbox" id="box" role="button" aria-label="Analogue clock. Tap the centre to show minute labels and hear the time. Tap the centre again for a normal clock. When the outer ring is showing, tap a minute label to hear it. Drag the blue minute hand to change the time."></div>
 <div class="phrase" id="phrase" aria-live="polite"></div>
-<div class="btns"><button id="read" type="button">Read it</button><button id="now" type="button">Now</button></div>
+<div class="btns"><button id="read" type="button" aria-pressed="false">Read it</button><button id="now" type="button">Now</button></div>
 <script>
 const box=document.getElementById('box'),phraseEl=document.getElementById('phrase');
 const start=new Date();
@@ -109,25 +110,52 @@ function primeSpeech(){
   speechSynthesis.speak(u);
  }catch(e){}
 }
-function speakText(text){
- if(!('speechSynthesis' in window))return;
+// While the full time is being read, the Read it button stays visibly
+// pressed. It clears when that utterance ends, errors or is cancelled.
+// A ring-label phrase interrupting the reading clears it too. The
+// utterance identity is guarded so a late end event from a replaced
+// utterance cannot clear the pressed state of the new one, and a
+// generous fallback timer clears it if no end event ever arrives.
+const readBtn=document.getElementById('read');
+let readingUtterance=null,readingTimer=null;
+function setReading(on){
+ readBtn.classList.toggle('reading',on);
+ readBtn.setAttribute('aria-pressed',on?'true':'false');
+}
+function clearReading(u){
+ if(u&&readingUtterance!==u)return;
+ readingUtterance=null;
+ if(readingTimer){clearTimeout(readingTimer);readingTimer=null;}
+ setReading(false);
+}
+function speakText(text,fullTime){
+ if(!('speechSynthesis' in window)){clearReading();return;}
  // Speaking for real also warms the engine; no silent prime needed first.
  speechPrimed=true;
+ if(!fullTime)clearReading();
+ let u=null;
  try{
   speechSynthesis.cancel();
   speechSynthesis.resume();
   if(!cachedVoice)refreshVoice();
-  const u=new SpeechSynthesisUtterance(text);
+  u=new SpeechSynthesisUtterance(text);
   if(cachedVoice)u.voice=cachedVoice;
   u.lang=cachedVoice?cachedVoice.lang:'en-GB';
   u.rate=.92;u.pitch=1;u.volume=1;
-  u.onerror=()=>{};
+  u.onend=()=>clearReading(u);
+  u.onerror=()=>clearReading(u);
   currentUtterance=u;
+  if(fullTime){
+   readingUtterance=u;
+   setReading(true);
+   if(readingTimer)clearTimeout(readingTimer);
+   readingTimer=setTimeout(()=>clearReading(u),3000+text.length*150);
+  }
   speechSynthesis.speak(u);
- }catch(e){}
+ }catch(e){clearReading(u);}
 }
 function speak(){
- speakText('It is '+phrase(minutes)+'.');
+ speakText('It is '+phrase(minutes)+'.',true);
 }
 const ringPhrases=['O’clock','Five past','Ten past','Quarter past','Twenty past','Twenty-five past','Half past','Twenty-five to','Twenty to','Quarter to','Ten to','Five to'];
 if('speechSynthesis' in window){
@@ -166,7 +194,7 @@ box.addEventListener('pointerup',e=>{
    // A tap in the outer ring says only that minute label.
    speakText(ringPhrases[pos.sector]+'.');
   }else if(mode===0){mode=1;render();speak();}
-  else{mode=0;render();if('speechSynthesis' in window)try{speechSynthesis.cancel();}catch(err){}}
+  else{mode=0;render();clearReading();if('speechSynthesis' in window)try{speechSynthesis.cancel();}catch(err){}}
  }
  down=null;dragging=false;
 });
