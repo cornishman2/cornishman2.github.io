@@ -30,7 +30,7 @@ button:active{transform:scale(.98)}
 </head>
 <body>
 <h1>Analogue Clock</h1>
-<div class="clockbox" id="box" role="button" aria-label="Analogue clock. Tap to show minute labels, tap again to hear the time. Drag the blue minute hand to change the time."></div>
+<div class="clockbox" id="box" role="button" aria-label="Analogue clock. Tap to show minute labels and hear the time. Tap again for a normal clock. Drag the blue minute hand to change the time."></div>
 <div class="phrase" id="phrase" aria-live="polite"></div>
 <div class="hint" id="hint">Tap the clock</div>
 <div class="btns"><button id="hear" type="button">Hear it</button><button id="now" type="button">Now</button><button id="random" type="button">Random time</button></div>
@@ -51,7 +51,7 @@ function phrase(total){
  return minuteWords[left]+(left===1?' minute':' minutes')+' to '+hourWords[next];
 }
 function render(){
- const total=((minutes%720)+720)%720,m=total%60,help=mode>0;
+ const total=((minutes%720)+720)%720,m=total%60,help=mode===1;
  const labels=['O’CLOCK','5','10','QUARTER','20','25','HALF','25','20','QUARTER','10','5'];
  let s='<svg viewBox="0 0 400 400" aria-hidden="true">';
  if(help)s+='<circle class="ring" cx="200" cy="200" r="189"/>';
@@ -77,7 +77,7 @@ function render(){
  s+='<circle class="pin" cx="200" cy="200" r="11"/></svg>';
  box.innerHTML=s;
  phraseEl.textContent=phrase(total).toUpperCase();
- hint.textContent=mode===0?'Tap the clock':mode===1?'TO is on the left. PAST is on the right. Tap again to hear it.':'Tap again for a normal clock. Drag the blue hand to change the time.';
+ hint.textContent=mode===0?'Tap the clock to hear it.':'TO is on the left. PAST is on the right. Tap again for a normal clock.';
 }
 let currentUtterance=null,primeUtterance=null,cachedVoice=null,speechPrimed=false;
 function refreshVoice(){
@@ -157,20 +157,23 @@ box.addEventListener('pointermove',e=>{
 });
 box.addEventListener('pointerup',()=>{
  if(!down)return;
- if(!dragging){mode=(mode+1)%3;render();if(mode===2)speak();}
+ if(!dragging){
+  if(mode===0){mode=1;render();speak();}
+  else{mode=0;render();if('speechSynthesis' in window)try{speechSynthesis.cancel();}catch(e){}}
+ }
  down=null;dragging=false;
 });
 box.addEventListener('pointercancel',()=>{down=null;dragging=false;});
 document.getElementById('hear').addEventListener('click',()=>{
- mode=2;render();speak();
+ speak();
 });
 document.getElementById('now').addEventListener('click',()=>{
  primeSpeech();
- const d=new Date();minutes=(d.getHours()%12)*60+d.getMinutes();mode=0;render();
+ const d=new Date();minutes=(d.getHours()%12)*60+d.getMinutes();render();
 });
 document.getElementById('random').addEventListener('click',()=>{
  primeSpeech();
- minutes=Math.floor(Math.random()*144)*5;mode=0;render();
+ minutes=Math.floor(Math.random()*144)*5;render();
 });
 render();
 </script>
