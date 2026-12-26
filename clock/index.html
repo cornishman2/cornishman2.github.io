@@ -11,9 +11,12 @@ h1{font-size:28px;margin:0 0 12px}
 .clockbox{width:min(92vw,520px);aspect-ratio:1;margin:auto;touch-action:none;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 svg{width:100%;height:100%;display:block;filter:drop-shadow(0 8px 18px rgba(0,0,0,.14))}
 .face{fill:#fffdf7;stroke:#263238;stroke-width:5}
+.ring{fill:#e8f1f8;stroke:#263238;stroke-width:5}
 .tick{stroke:#90a4ae;stroke-width:2}.tick5{stroke:#263238;stroke-width:4}
-.num{font-size:30px;font-weight:700;fill:#263238;text-anchor:middle;dominant-baseline:central}
-.minlab{font-size:19px;font-weight:800;text-anchor:middle;dominant-baseline:central}
+.num{font-size:30px;font-weight:700;fill:#263238;text-anchor:middle;dominant-baseline:central;paint-order:stroke;stroke:#fffdf7;stroke-width:4}
+.num.small{font-size:27px}
+.minlab{font-size:20px;font-weight:800;text-anchor:middle;dominant-baseline:central;paint-order:stroke;stroke:#e8f1f8;stroke-width:4}
+.minlab.word{font-size:16px}
 .past{fill:#1565c0}.to{fill:#d84315}.special{fill:#6a1b9a}
 .hourhand{stroke:#263238;stroke-width:11;stroke-linecap:round}
 .minutehand{stroke:#1565c0;stroke-width:7;stroke-linecap:round}
@@ -48,24 +51,29 @@ function phrase(total){
  return minuteWords[left]+(left===1?' minute':' minutes')+' to '+hourWords[next];
 }
 function render(){
- const total=((minutes%720)+720)%720,m=total%60;
+ const total=((minutes%720)+720)%720,m=total%60,help=mode>0;
  const labels=['o’clock','5','10','quarter','20','25','half','25','20','quarter','10','5'];
- let s='<svg viewBox="0 0 400 400" aria-hidden="true"><circle class="face" cx="200" cy="200" r="188"/>';
+ let s='<svg viewBox="0 0 400 400" aria-hidden="true">';
+ if(help)s+='<circle class="ring" cx="200" cy="200" r="189"/>';
+ s+='<circle class="face" cx="200" cy="200" r="'+(help?144:188)+'"/>';
  for(let i=0;i<60;i++){
-  const a=i*Math.PI/30,r1=i%5?168:158,r2=180;
+  const a=i*Math.PI/30,r1=help?(i%5?130:120):(i%5?168:158),r2=help?140:180;
   s+='<line class="'+(i%5?'tick':'tick5')+'" x1="'+(200+r1*Math.sin(a))+'" y1="'+(200-r1*Math.cos(a))+'" x2="'+(200+r2*Math.sin(a))+'" y2="'+(200-r2*Math.cos(a))+'"/>';
  }
- for(let i=0;i<12;i++){
-  const a=i*Math.PI/6,x=200+132*Math.sin(a),y=200-132*Math.cos(a);
-  if(mode===0)s+='<text class="num" x="'+x+'" y="'+y+'">'+(i===0?12:i)+'</text>';
-  else{
-   const cls=i===0||i===3||i===6||i===9?'special':(i<6?'past':'to');
-   s+='<text class="minlab '+cls+'" x="'+x+'" y="'+y+'">'+labels[i]+'</text>';
-  }
- }
  const ha=total/720*Math.PI*2,ma=m/60*Math.PI*2;
- s+='<line class="hourhand" x1="200" y1="200" x2="'+(200+92*Math.sin(ha))+'" y2="'+(200-92*Math.cos(ha))+'"/>';
- s+='<line class="minutehand" x1="200" y1="200" x2="'+(200+142*Math.sin(ma))+'" y2="'+(200-142*Math.cos(ma))+'"/>';
+ s+='<line class="hourhand" x1="200" y1="200" x2="'+(200+(help?80:92)*Math.sin(ha))+'" y2="'+(200-(help?80:92)*Math.cos(ha))+'"/>';
+ s+='<line class="minutehand" x1="200" y1="200" x2="'+(200+(help?152:142)*Math.sin(ma))+'" y2="'+(200-(help?152:142)*Math.cos(ma))+'"/>';
+ for(let i=0;i<12;i++){
+  const a=i*Math.PI/6,r=help?110:132,x=200+r*Math.sin(a),y=200-r*Math.cos(a);
+  s+='<text class="num'+(help?' small':'')+'" x="'+x+'" y="'+y+'">'+(i===0?12:i)+'</text>';
+ }
+ if(help)for(let i=0;i<12;i++){
+  const a=i*Math.PI/6,x=200+167*Math.sin(a),y=200-167*Math.cos(a),lab=labels[i];
+  const cls=i===0||i===3||i===6||i===9?'special':(i<6?'past':'to');
+  const word=lab.length>2;
+  const tl=lab==='quarter'?' textLength="44" lengthAdjust="spacingAndGlyphs"':lab==='o’clock'?' textLength="52" lengthAdjust="spacingAndGlyphs"':lab==='half'?' textLength="34" lengthAdjust="spacingAndGlyphs"':'';
+  s+='<text class="minlab '+cls+(word?' word':'')+'" x="'+x+'" y="'+y+'"'+tl+'>'+lab+'</text>';
+ }
  s+='<circle class="pin" cx="200" cy="200" r="11"/></svg>';
  box.innerHTML=s;
  phraseEl.textContent=mode===2?phrase(total):'';
