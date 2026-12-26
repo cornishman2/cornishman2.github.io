@@ -21,8 +21,7 @@ svg{width:100%;height:100%;display:block;filter:drop-shadow(0 8px 18px rgba(0,0,
 .hourhand{stroke:#263238;stroke-width:11;stroke-linecap:round}
 .minutehand{stroke:#1565c0;stroke-width:7;stroke-linecap:round}
 .pin{fill:#d84315;stroke:#fff;stroke-width:3}
-.phrase{min-height:72px;font-size:26px;line-height:1.15;font-weight:750;margin:10px 0 2px;text-transform:uppercase}
-.hint{color:#546e7a;font-size:17px;margin:2px 0 14px}
+.phrase{min-height:72px;font-size:26px;line-height:1.15;font-weight:750;margin:10px 0 8px;text-transform:uppercase}
 .btns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
 button{font:inherit;font-size:18px;font-weight:700;border:2px solid #263238;background:#fff;color:#263238;border-radius:999px;padding:10px 20px;cursor:pointer}
 button:active{transform:scale(.98)}
@@ -30,12 +29,11 @@ button:active{transform:scale(.98)}
 </head>
 <body>
 <h1>Analogue Clock</h1>
-<div class="clockbox" id="box" role="button" aria-label="Analogue clock. Tap to show minute labels and hear the time. Tap again for a normal clock. Drag the blue minute hand to change the time."></div>
+<div class="clockbox" id="box" role="button" aria-label="Analogue clock. Tap the centre to show minute labels and hear the time. Tap the centre again for a normal clock. When the outer ring is showing, tap a minute label to hear it. Drag the blue minute hand to change the time."></div>
 <div class="phrase" id="phrase" aria-live="polite"></div>
-<div class="hint" id="hint">Tap the clock</div>
-<div class="btns"><button id="hear" type="button">Hear it</button><button id="now" type="button">Now</button><button id="random" type="button">Random time</button></div>
+<div class="btns"><button id="read" type="button">Read it</button><button id="now" type="button">Now</button></div>
 <script>
-const box=document.getElementById('box'),phraseEl=document.getElementById('phrase'),hint=document.getElementById('hint');
+const box=document.getElementById('box'),phraseEl=document.getElementById('phrase');
 const start=new Date();
 let minutes=(start.getHours()%12)*60+start.getMinutes(),mode=0;
 const hourWords=['twelve','one','two','three','four','five','six','seven','eight','nine','ten','eleven'];
@@ -77,7 +75,6 @@ function render(){
  s+='<circle class="pin" cx="200" cy="200" r="11"/></svg>';
  box.innerHTML=s;
  phraseEl.textContent=phrase(total).toUpperCase();
- hint.textContent=mode===0?'Tap the clock to hear it.':'TO is on the left. PAST is on the right. Tap again for a normal clock.';
 }
 let currentUtterance=null,primeUtterance=null,cachedVoice=null,speechPrimed=false;
 function refreshVoice(){
@@ -112,28 +109,27 @@ function primeSpeech(){
   speechSynthesis.speak(u);
  }catch(e){}
 }
-function speak(){
- if(!('speechSynthesis' in window)){
-  hint.textContent='This browser cannot speak. The time is written above.';
-  return;
- }
+function speakText(text){
+ if(!('speechSynthesis' in window))return;
  // Speaking for real also warms the engine; no silent prime needed first.
  speechPrimed=true;
  try{
   speechSynthesis.cancel();
   speechSynthesis.resume();
   if(!cachedVoice)refreshVoice();
-  const u=new SpeechSynthesisUtterance('It is '+phrase(minutes)+'.');
+  const u=new SpeechSynthesisUtterance(text);
   if(cachedVoice)u.voice=cachedVoice;
   u.lang=cachedVoice?cachedVoice.lang:'en-GB';
   u.rate=.92;u.pitch=1;u.volume=1;
-  u.onerror=()=>{hint.textContent='The voice did not start. Tap Hear it again.';};
+  u.onerror=()=>{};
   currentUtterance=u;
   speechSynthesis.speak(u);
- }catch(e){
-  hint.textContent='The voice did not start. Tap Hear it again.';
- }
+ }catch(e){}
 }
+function speak(){
+ speakText('It is '+phrase(minutes)+'.');
+}
+const ringPhrases=['O’clock','Five past','Ten past','Quarter past','Twenty past','Twenty-five past','Half past','Twenty-five to','Twenty to','Quarter to','Ten to','Five to'];
 if('speechSynthesis' in window){
  refreshVoice();
  if(speechSynthesis.addEventListener)speechSynthesis.addEventListener('voiceschanged',refreshVoice);
@@ -155,25 +151,32 @@ box.addEventListener('pointermove',e=>{
  if(Math.hypot(e.clientX-down.x,e.clientY-down.y)>12)dragging=true;
  if(dragging)setFromPointer(e);
 });
-box.addEventListener('pointerup',()=>{
+function pointerPosition(e){
+ const r=box.getBoundingClientRect();
+ const x=(e.clientX-r.left)/r.width*400-200;
+ const y=(e.clientY-r.top)/r.height*400-200;
+ let a=Math.atan2(x,-y);if(a<0)a+=Math.PI*2;
+ return{radius:Math.hypot(x,y),sector:Math.round(a/(Math.PI/6))%12};
+}
+box.addEventListener('pointerup',e=>{
  if(!down)return;
  if(!dragging){
-  if(mode===0){mode=1;render();speak();}
-  else{mode=0;render();if('speechSynthesis' in window)try{speechSynthesis.cancel();}catch(e){}}
+  const pos=pointerPosition(e);
+  if(mode===1&&pos.radius>144&&pos.radius<=205){
+   // A tap in the outer ring says only that minute label.
+   speakText(ringPhrases[pos.sector]+'.');
+  }else if(mode===0){mode=1;render();speak();}
+  else{mode=0;render();if('speechSynthesis' in window)try{speechSynthesis.cancel();}catch(err){}}
  }
  down=null;dragging=false;
 });
 box.addEventListener('pointercancel',()=>{down=null;dragging=false;});
-document.getElementById('hear').addEventListener('click',()=>{
+document.getElementById('read').addEventListener('click',()=>{
  speak();
 });
 document.getElementById('now').addEventListener('click',()=>{
  primeSpeech();
  const d=new Date();minutes=(d.getHours()%12)*60+d.getMinutes();render();
-});
-document.getElementById('random').addEventListener('click',()=>{
- primeSpeech();
- minutes=Math.floor(Math.random()*144)*5;render();
 });
 render();
 </script>
