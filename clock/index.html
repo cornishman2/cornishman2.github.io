@@ -15,9 +15,9 @@ svg{width:100%;height:100%;display:block;filter:drop-shadow(0 8px 18px rgba(0,0,
 .tick{stroke:#90a4ae;stroke-width:2}.tick5{stroke:#263238;stroke-width:4}
 .num{font-size:30px;font-weight:700;fill:#263238;text-anchor:middle;dominant-baseline:central;paint-order:stroke;stroke:#fffdf7;stroke-width:4}
 .num.small{font-size:27px}
-.minlab{font-size:20px;font-weight:800;text-anchor:middle;dominant-baseline:central;paint-order:stroke;stroke:#e8f1f8;stroke-width:4}
-.minlab.word{font-size:16px}
-.past{fill:#1565c0}.to{fill:#d84315}.special{fill:#6a1b9a}
+.minlab{font-size:20px;font-weight:800;fill:#263238;text-anchor:middle;dominant-baseline:central;paint-order:stroke;stroke:#e8f1f8;stroke-width:4}
+.minlab.word{font-size:15px}
+.sideword{font-size:20px;font-weight:800;fill:#263238;text-anchor:middle;dominant-baseline:central;paint-order:stroke;stroke:#fffdf7;stroke-width:5}
 .hourhand{stroke:#263238;stroke-width:11;stroke-linecap:round}
 .minutehand{stroke:#1565c0;stroke-width:7;stroke-linecap:round}
 .pin{fill:#d84315;stroke:#fff;stroke-width:3}
@@ -52,7 +52,7 @@ function phrase(total){
 }
 function render(){
  const total=((minutes%720)+720)%720,m=total%60,help=mode>0;
- const labels=['o’clock','5','10','quarter','20','25','half','25','20','quarter','10','5'];
+ const labels=['O’CLOCK','5','10','QUARTER','20','25','HALF','25','20','QUARTER','10','5'];
  let s='<svg viewBox="0 0 400 400" aria-hidden="true">';
  if(help)s+='<circle class="ring" cx="200" cy="200" r="189"/>';
  s+='<circle class="face" cx="200" cy="200" r="'+(help?144:188)+'"/>';
@@ -67,17 +67,17 @@ function render(){
   const a=i*Math.PI/6,r=help?110:132,x=200+r*Math.sin(a),y=200-r*Math.cos(a);
   s+='<text class="num'+(help?' small':'')+'" x="'+x+'" y="'+y+'">'+(i===0?12:i)+'</text>';
  }
+ if(help)s+='<text class="sideword" x="145" y="200">TO</text><text class="sideword" x="255" y="200">PAST</text>';
  if(help)for(let i=0;i<12;i++){
   const a=i*Math.PI/6,x=200+167*Math.sin(a),y=200-167*Math.cos(a),lab=labels[i];
-  const cls=i===0||i===3||i===6||i===9?'special':(i<6?'past':'to');
   const word=lab.length>2;
-  const tl=lab==='quarter'?' textLength="44" lengthAdjust="spacingAndGlyphs"':lab==='o’clock'?' textLength="52" lengthAdjust="spacingAndGlyphs"':lab==='half'?' textLength="34" lengthAdjust="spacingAndGlyphs"':'';
-  s+='<text class="minlab '+cls+(word?' word':'')+'" x="'+x+'" y="'+y+'"'+tl+'>'+lab+'</text>';
+  const tl=lab==='QUARTER'?' textLength="48" lengthAdjust="spacingAndGlyphs"':lab==='O’CLOCK'?' textLength="56" lengthAdjust="spacingAndGlyphs"':lab==='HALF'?' textLength="38" lengthAdjust="spacingAndGlyphs"':'';
+  s+='<text class="minlab'+(word?' word':'')+'" x="'+x+'" y="'+y+'"'+tl+'>'+lab+'</text>';
  }
  s+='<circle class="pin" cx="200" cy="200" r="11"/></svg>';
  box.innerHTML=s;
  phraseEl.textContent=mode===2?phrase(total):'';
- hint.textContent=mode===0?'Tap the clock':mode===1?'Blue is past. Orange is to. Tap again to hear it.':'Tap again for a normal clock. Drag the blue hand to change the time.';
+ hint.textContent=mode===0?'Tap the clock':mode===1?'TO is on the left. PAST is on the right. Tap again to hear it.':'Tap again for a normal clock. Drag the blue hand to change the time.';
 }
 let currentUtterance=null;
 function speak(){
