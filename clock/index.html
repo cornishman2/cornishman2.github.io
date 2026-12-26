@@ -17,11 +17,11 @@ svg{width:100%;height:100%;display:block;filter:drop-shadow(0 8px 18px rgba(0,0,
 .num.small{font-size:27px}
 .minlab{font-size:20px;font-weight:800;fill:#263238;text-anchor:middle;dominant-baseline:central;paint-order:stroke;stroke:#e8f1f8;stroke-width:4}
 .minlab.word{font-size:15px}
-.sideword{font-size:20px;font-weight:800;fill:#263238;text-anchor:middle;dominant-baseline:central;paint-order:stroke;stroke:#fffdf7;stroke-width:5}
+.sideword{font-size:30px;letter-spacing:1px;font-weight:800;fill:#263238;text-anchor:middle;dominant-baseline:central;paint-order:stroke;stroke:#fffdf7;stroke-width:5}
 .hourhand{stroke:#263238;stroke-width:11;stroke-linecap:round}
 .minutehand{stroke:#1565c0;stroke-width:7;stroke-linecap:round}
 .pin{fill:#d84315;stroke:#fff;stroke-width:3}
-.phrase{min-height:40px;font-size:28px;font-weight:750;margin:10px 0 2px}
+.phrase{min-height:72px;font-size:26px;line-height:1.15;font-weight:750;margin:10px 0 2px;text-transform:uppercase}
 .hint{color:#546e7a;font-size:17px;margin:2px 0 14px}
 .btns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
 button{font:inherit;font-size:18px;font-weight:700;border:2px solid #263238;background:#fff;color:#263238;border-radius:999px;padding:10px 20px;cursor:pointer}
@@ -67,7 +67,7 @@ function render(){
   const a=i*Math.PI/6,r=help?110:132,x=200+r*Math.sin(a),y=200-r*Math.cos(a);
   s+='<text class="num'+(help?' small':'')+'" x="'+x+'" y="'+y+'">'+(i===0?12:i)+'</text>';
  }
- if(help)s+='<text class="sideword" x="145" y="200">TO</text><text class="sideword" x="255" y="200">PAST</text>';
+ if(help)s+='<text class="sideword" x="142" y="200" textLength="44" lengthAdjust="spacingAndGlyphs">TO</text><text class="sideword" x="258" y="200" textLength="76" lengthAdjust="spacingAndGlyphs">PAST</text>';
  if(help)for(let i=0;i<12;i++){
   const a=i*Math.PI/6,x=200+167*Math.sin(a),y=200-167*Math.cos(a),lab=labels[i];
   const word=lab.length>2;
@@ -76,7 +76,7 @@ function render(){
  }
  s+='<circle class="pin" cx="200" cy="200" r="11"/></svg>';
  box.innerHTML=s;
- phraseEl.textContent=mode===2?phrase(total):'';
+ phraseEl.textContent=phrase(total).toUpperCase();
  hint.textContent=mode===0?'Tap the clock':mode===1?'TO is on the left. PAST is on the right. Tap again to hear it.':'Tap again for a normal clock. Drag the blue hand to change the time.';
 }
 let currentUtterance=null;
