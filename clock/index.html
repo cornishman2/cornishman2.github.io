@@ -79,19 +79,53 @@ function render(){
  phraseEl.textContent=phrase(total).toUpperCase();
  hint.textContent=mode===0?'Tap the clock':mode===1?'TO is on the left. PAST is on the right. Tap again to hear it.':'Tap again for a normal clock. Drag the blue hand to change the time.';
 }
-let currentUtterance=null;
+let currentUtterance=null,primeUtterance=null,cachedVoice=null,speechPrimed=false;
+function refreshVoice(){
+ if(!('speechSynthesis' in window))return;
+ try{
+  const voices=speechSynthesis.getVoices()||[];
+  const lang=v=>(v.lang||'').toLowerCase().replace('_','-');
+  cachedVoice=
+   voices.find(v=>lang(v)==='en-gb'&&v.localService)||
+   voices.find(v=>lang(v)==='en-gb')||
+   voices.find(v=>lang(v).startsWith('en')&&v.localService)||
+   voices.find(v=>lang(v).startsWith('en'))||
+   null;
+ }catch(e){}
+}
+// Warm the speech engine on the first touch that does not itself speak,
+// so the first spoken time does not wait for the voice to load.
+// The prime is a silent full stop; if the real speech comes quickly,
+// speak() cancels it first, so it cannot delay or block the time.
+function primeSpeech(){
+ if(speechPrimed||!('speechSynthesis' in window))return;
+ speechPrimed=true;
+ try{
+  refreshVoice();
+  speechSynthesis.resume();
+  const u=new SpeechSynthesisUtterance('.');
+  if(cachedVoice)u.voice=cachedVoice;
+  u.lang=cachedVoice?cachedVoice.lang:'en-GB';
+  u.volume=0;u.rate=1;u.pitch=1;
+  u.onerror=()=>{};
+  primeUtterance=u;
+  speechSynthesis.speak(u);
+ }catch(e){}
+}
 function speak(){
  if(!('speechSynthesis' in window)){
   hint.textContent='This browser cannot speak. The time is written above.';
   return;
  }
+ // Speaking for real also warms the engine; no silent prime needed first.
+ speechPrimed=true;
  try{
   speechSynthesis.cancel();
   speechSynthesis.resume();
+  if(!cachedVoice)refreshVoice();
   const u=new SpeechSynthesisUtterance('It is '+phrase(minutes)+'.');
-  const voices=speechSynthesis.getVoices();
-  u.voice=voices.find(v=>v.lang&&v.lang.toLowerCase()==='en-gb')||voices.find(v=>v.lang&&v.lang.toLowerCase().startsWith('en'))||null;
-  u.lang=u.voice?u.voice.lang:'en-GB';
+  if(cachedVoice)u.voice=cachedVoice;
+  u.lang=cachedVoice?cachedVoice.lang:'en-GB';
   u.rate=.92;u.pitch=1;u.volume=1;
   u.onerror=()=>{hint.textContent='The voice did not start. Tap Hear it again.';};
   currentUtterance=u;
@@ -100,7 +134,11 @@ function speak(){
   hint.textContent='The voice did not start. Tap Hear it again.';
  }
 }
-if('speechSynthesis' in window)speechSynthesis.onvoiceschanged=()=>{};
+if('speechSynthesis' in window){
+ refreshVoice();
+ if(speechSynthesis.addEventListener)speechSynthesis.addEventListener('voiceschanged',refreshVoice);
+ else speechSynthesis.onvoiceschanged=refreshVoice;
+}
 let down=null,dragging=false;
 function setFromPointer(e){
  const r=box.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
@@ -111,7 +149,7 @@ function setFromPointer(e){
  if(oldMinute<15&&newMinute>45)hour=(hour+11)%12;
  minutes=hour*60+newMinute;render();
 }
-box.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY};dragging=false;box.setPointerCapture(e.pointerId);});
+box.addEventListener('pointerdown',e=>{primeSpeech();down={x:e.clientX,y:e.clientY};dragging=false;box.setPointerCapture(e.pointerId);});
 box.addEventListener('pointermove',e=>{
  if(!down)return;
  if(Math.hypot(e.clientX-down.x,e.clientY-down.y)>12)dragging=true;
@@ -127,9 +165,11 @@ document.getElementById('hear').addEventListener('click',()=>{
  mode=2;render();speak();
 });
 document.getElementById('now').addEventListener('click',()=>{
+ primeSpeech();
  const d=new Date();minutes=(d.getHours()%12)*60+d.getMinutes();mode=0;render();
 });
 document.getElementById('random').addEventListener('click',()=>{
+ primeSpeech();
  minutes=Math.floor(Math.random()*144)*5;mode=0;render();
 });
 render();
