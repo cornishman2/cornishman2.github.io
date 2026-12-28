@@ -1434,7 +1434,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.046';         // change whenever you publish (also the header)
+const APP_VERSION = '2.047';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-27';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -8854,8 +8854,11 @@ function resetAllAppData() {
     }
 
     try {
-        // Clear localStorage keys
-        localStorage.clear();
+        // V2.047: remove Trekta's own keys only. Other apps share this web
+        // address, so localStorage.clear() reached into their data too.
+        Object.keys(localStorage)
+            .filter(k => k.startsWith('trekta'))
+            .forEach(k => localStorage.removeItem(k));
 
         // Clear IndexedDB photo database
         indexedDB.deleteDatabase('trektaDB');

@@ -1,4 +1,4 @@
-const CACHE_NAME = "trekta-cache-v171"; // <-- bump this on every deployment
+const CACHE_NAME = "trekta-cache-v172"; // <-- bump this on every deployment
 const TILE_CACHE = "trekta-tiles-v3";  // OpenFreeMap pictures you have viewed, kept for use without signal (v2 held MapTiler pictures and is removed)
 const OFFLINE_CACHE = "trekta-offline-areas-v1";  // V1.919: areas you saved for offline use - never trimmed
 const TILE_CACHE_MAX = 4000;            // about 100-200 MB; the oldest are removed first
@@ -35,7 +35,7 @@ self.addEventListener("activate", (event) => {
     (async () => {
       const keys = await caches.keys();
       await Promise.all(
-        keys.map((key) => (key !== CACHE_NAME && key !== TILE_CACHE && key !== OFFLINE_CACHE ? caches.delete(key) : Promise.resolve()))
+        keys.map((key) => (key.startsWith('trekta-') && key !== CACHE_NAME && key !== TILE_CACHE && key !== OFFLINE_CACHE ? caches.delete(key) : Promise.resolve()))
       );
       await self.clients.claim();
     })()
