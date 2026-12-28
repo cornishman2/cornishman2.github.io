@@ -5224,26 +5224,9 @@ const PHOTO_STORE_NAME = 'photos';
 const PHOTO_REF_PREFIX = 'idb:';
 
 function resetAllAppData() {
-    if (!confirm("⚠️ WARNING:\n\nThis will permanently delete ALL saved Maps, Places, Favourites and Photos stored locally on THIS device.\n\nThis cannot be undone.\n\nDo you want to continue?")) {
-        return;
-    }
-
-    try {
-        // Clear localStorage keys
-        localStorage.clear();
-
-        // Clear IndexedDB photo database
-        indexedDB.deleteDatabase('trektaDB');
-        try { if (_dataDbPromise) _dataDbPromise.then(db => db.close()).catch(() => {}); } catch (_) {}
-        _mapsIdbReady = false;           // nothing may be saved again before the restart
-        indexedDB.deleteDatabase(DATA_DB_NAME);
-
-        alert("All local app data has been deleted.\nThe app will now restart.");
-        location.reload();
-    } catch (e) {
-        console.error("Failed to reset app data:", e);
-        alert("Could not reset app data.");
-    }
+    // This old copy of Trekta shares its saved data with the current Trekta,
+    // so a reset here would delete the current app's maps and photos.
+    alert("Reset is switched off in this old copy of Trekta, because it would delete your current Trekta's maps and photos. Nothing has been deleted.\n\nPlease use cornishman2.github.io/trekta/");
 }
         
 /**
