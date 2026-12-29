@@ -1988,7 +1988,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.054';         // change whenever you publish (also the header)
+const APP_VERSION = '2.056';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-27';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -17874,6 +17874,14 @@ let _mlMap = null;          // MapLibre map instance
 let _mlMapReady = false;    // true once the map has loaded its style
 let _mlPendingBounds = null; // bounds to fit once map is ready
 let _mlLastBounds = null;   // last fitBounds call — used for reset
+let _mlDataBounds = null;
+/* V2.056 (Laurence): hiding your position zooms back in to the places and routes. */
+function tkZoomToData() {
+    _mlSavedView = null; _mlUserInteracted = false;
+    _mlDataBounds = null;
+    rerenderCompassIfActive();   // works the bounds out again, now without you
+    if (_mlMap && _mlMapReady && _mlDataBounds) { _mlLastBounds = _mlDataBounds; _mlMap.fitBounds(_mlDataBounds, { padding: 30, maxZoom: 16, duration: 600 }); }
+}
 let _mlSkipInit = false;    // true during inner-layer-only updates
 let _mlUserInteracted = false; // true once user has manually panned/zoomed
 let _mlBaseZoom = null;     // MapLibre zoom level when mapZoom === 1 (after fitBounds)
@@ -19778,6 +19786,7 @@ const toPercent = (x, y) => {
     const _mlMaxLon = maxX / mPerDegLon;
     const _mlCenterLat = centerLat;
     const _mlCenterLon = allCoords.reduce((s, c) => s + c.lon, 0) / allCoords.length;
+    _mlDataBounds = [[_mlMinLon, _mlMinLat], [_mlMaxLon, _mlMaxLat]];   // what "everything" covers right now
 
     const mapSize = Math.min(window.innerWidth - 32, 480);
     const heightStyle = mapSize + 'px';   // V2.037: always the normal height; CSS makes it fill the screen in full screen
@@ -21845,7 +21854,7 @@ if (!openMap) {
       );
     })()}
     <button type="button"
-            onclick="showUserPosition=!showUserPosition;tkSaveShowPosition();rerenderCompassIfActive()"
+            onclick="showUserPosition=!showUserPosition;tkSaveShowPosition();if(showUserPosition)rerenderCompassIfActive();else tkZoomToData()"
             class="w-full py-2 rounded-lg text-sm font-semibold transition duration-150 ${showUserPosition ? 'bg-red-500 text-white hover:bg-red-600' : 'bg-green-600 text-white hover:bg-green-700'}">
       <i class="fas ${showUserPosition ? 'fa-eye-slash' : 'fa-eye'} mr-2"></i>
       ${showUserPosition ? 'Hide my position' : 'Show my position'}
@@ -24156,7 +24165,7 @@ if (gpsBtn) {
             if (!needsGpsNow()) {
                 if (typeof stopLiveMapLocationWatch === 'function') stopLiveMapLocationWatch();
             }
-            if (typeof rerenderCompassIfActive === 'function') rerenderCompassIfActive();
+            tkZoomToData();
         }
         showMessage(showUserPosition ? 'Showing your position.' : 'Hiding your position.', 'info');
     };
