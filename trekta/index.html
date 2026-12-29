@@ -1988,7 +1988,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.053';         // change whenever you publish (also the header)
+const APP_VERSION = '2.054';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-27';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -3775,6 +3775,10 @@ function journeyColour(j) {
     return JOURNEY_COLOUR;
 }
 function journeyTypeForSpeed(ms) { const mph = ms / MPH; for (const [m, lim] of JOURNEY_SPEED_TYPES) if (mph < lim) return m; return 'Flight'; }
+/* Laurence: a wandering GPS can add up to 200 m of little jumps without going
+   anywhere, so a journey must also get this far from where it started. */
+const JOURNEY_MIN_REACH_M = 150;
+function journeyFarEnough(pts) { return !!(pts && pts.length) && pts.some(p => jDist(pts[0][1], pts[0][2], p[1], p[2]) >= JOURNEY_MIN_REACH_M); }
 function journeyLegOk(mode, metres, ms, standalone) {
     // V2.029: a short walk on its own (into the village and stop) is a real
     // journey and is kept. The old 1 km / 10 minute walk minimum discarded
@@ -4009,6 +4013,11 @@ try {
 } catch (e) {}
 function journeyAddLegs(legs, src) {
     if (!legs || !legs.length) return 0;
+    if (src === 'auto' && !journeyFarEnough([].concat(...legs.map(l => l.pts)))) {
+        // Kept anyway if you did something with it: pocket lock or a place.
+        const m = maps.find(x => x && x.journeyLiveStart && Math.abs(x.journeyLiveStart - legs[0].pts[0][0]) < 180000);
+        if (!(m && (m.journeyPocketManual || (m.journeyLiveCreated && (m.targets || []).some(t => t && !t.deleted))))) return 0;
+    }
     const trip = legs.length > 1 ? 't' + legs[0].pts[0][0].toString(36) : '';
     let n = 0;
     legs.forEach((l, i) => { if (journeyAddFinished(Object.assign({}, l, trip ? { trip, part: i + 1, parts: legs.length } : {}), src)) n++; });
@@ -4026,7 +4035,7 @@ function journeyFeedFix(lat, lon, acc, speed, t, alt) {
     const wasResuming = !!journeyLiveDet.resumeUntil && !journeyLiveDet.resumeAnnounced;
     const liveStartBefore = journeyLiveDet.pts && journeyLiveDet.pts[0] ? journeyLiveDet.pts[0][0] : 0;
     const done = journeyLiveDet.feed({ t: t || Date.now(), lat, lon, acc, speed, alt: journeyAlt(alt) });
-    if (done) journeyAddLegs(done, 'auto');
+    if (done) { if (!journeyAddLegs(done, 'auto') && liveStartBefore && typeof journeyClearLiveMapMarker === 'function') journeyClearLiveMapMarker(liveStartBefore); }
     else if (liveStartBefore && !journeyLiveDet.pts && typeof journeyClearLiveMapMarker === 'function') journeyClearLiveMapMarker(liveStartBefore);
     // Settle which map this journey belongs to at its start, not its finish:
     // the open map may be a different one by the time the journey ends.
@@ -4778,7 +4787,7 @@ function journeyLiveMap(create, manual) {
     if (!journeyLiveDet.pts || !journeyLiveDet.pts.length || !Array.isArray(maps)) return null;
     const start = journeyLiveDet.pts[0][0];
     let map = maps.find(m => m && m.journeyLiveStart && Math.abs(m.journeyLiveStart - start) < 120000) || null;
-    if (!map && create) {
+    if (!map && create && (manual || journeyFarEnough(journeyLiveDet.pts))) {   // no map until it is a real outing
         const live = { src: 'auto', start, end: start, pts: journeyLiveDet.pts, from: '' };
         map = journeyChooseExistingMap(live);
         if (!map) {
