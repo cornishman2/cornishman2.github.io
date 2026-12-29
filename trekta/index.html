@@ -1469,6 +1469,33 @@ function tkRouteStopsHtml(plan, route) {
     });
     return rows.length ? `<div class="mt-2" data-tk-route-stops>${rows.join('')}</div>` : '';
 }
+/* V2.060 "Drive this route": the start, stops and end of a planned route as Google Maps driving directions.
+   Points that only shape the line are left out. Google takes 9 stops between start and end, so longer routes are split. */
+const TK_DRIVE_MAX = 11;
+function tkDriveUrls(plan, route) {
+    if (!plan || !route || !(route.planned || route.gpxSource === 'route')) return [];
+    const pts = route.points || [], list = [];
+    tkStops(plan, pts).forEach(({ at, i }) => {
+        const c = at ? tkCoords(at) : pts[i];
+        if (!c || !isFinite(c.lat) || !isFinite(c.lon)) return;
+        const k = Number(c.lat).toFixed(6) + ',' + Number(c.lon).toFixed(6);
+        if (list[list.length - 1] !== k) list.push(k);
+    });
+    if (list.length < 2) return [];
+    const urls = [];
+    for (let a = 0; a < list.length - 1; a += TK_DRIVE_MAX - 1) {
+        const leg = list.slice(a, a + TK_DRIVE_MAX), mid = leg.slice(1, -1);
+        urls.push('https://www.google.com/maps/dir/?api=1&origin=' + encodeURIComponent(leg[0]) + '&destination=' + encodeURIComponent(leg[leg.length - 1])
+            + (mid.length ? '&waypoints=' + encodeURIComponent(mid.join('|')) : '') + '&travelmode=driving');
+    }
+    return urls;
+}
+function tkDriveRouteHtml(plan, route) {
+    const urls = tkDriveUrls(plan, route);
+    return urls.map((u, i) => `<a href="${escapeHtml(u)}" data-drive-route target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Driving directions in Google Maps, through the stops in order"
+        class="w-full mt-2 inline-flex items-center justify-center px-3 py-3 rounded-md text-sm font-semibold no-underline" style="background:#1d4ed8;color:#fff;text-decoration:none;">
+        <i class="fas fa-car mr-2"></i> Drive this route${urls.length > 1 ? ' · Part ' + (i + 1) + ' of ' + urls.length : ''}</a>`).join('');
+}
 /* saving a trip's route keeps the places in step; start and end are left alone */
 function tkRouteKeys(plan, pts, inner) {
     const out = new Map();
@@ -2017,7 +2044,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.059';         // change whenever you publish (also the header)
+const APP_VERSION = '2.060';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-29';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -2757,7 +2784,7 @@ const PLACE_TYPE_CATEGORIES = {
     'Nature & Landscape': ['Beach','Cliff Edge','Field','Forest / Wood','Hill / Summit','Lake / Reservoir','Mountain','Moorland','Quarry','River','Standing Stones','Stile','Stream','Trig Point','Valley','Viewpoint','Woods'],
     'Places of Interest': ['Castle / Ruins','Church / Chapel','Cinema','City Centre','Historic Site','Museum','Old Town','Park','Playground','Shopping Centre / Mall','Sports Field','Town Centre','Town Square','Visitor Attraction'],
     'Services': ['ATM','Bank','Dentist','Emergency Department','GP Surgery','Hospital','Information Point','Minor Injuries Unit','Pharmacy','Police Station','Public Toilet','Town Hall'],
-    'Transport': ['Airport','Bus Stop','Ferry Terminal','Free Parking','Long Stay Parking','Metro / Underground','Petrol Station','Short Stay Parking','Train Station'],
+    'Transport': ['Airport','Bus Stop','Ferry Terminal','Free Parking','Garage','Long Stay Parking','Metro / Underground','Petrol Station','Short Stay Parking','Train Station'],
 };
 
 // Reverse lookup: type -> category name
@@ -2804,7 +2831,7 @@ const PLACE_TYPE_ICONS = {
     // Transport
     'Airport': 'fa-plane', 'Bus Stop': 'fa-bus', 'Ferry Terminal': 'fa-ship',
     'Free Parking': 'fa-square-parking', 'Long Stay Parking': 'fa-square-parking',
-    'Petrol Station': 'fa-gas-pump', 'Short Stay Parking': 'fa-square-parking',
+    'Garage': 'fa-wrench', 'Petrol Station': 'fa-gas-pump', 'Short Stay Parking': 'fa-square-parking',
     'Train Station': 'fa-train', 'Metro / Underground': 'fa-train',
     // Food & Drink
     'Bakery': 'fa-bread-slice', 'Bar': 'fa-glass-martini-alt', 'Café': 'fa-coffee',
@@ -6299,6 +6326,8 @@ TOURS.routes = { title: 'Routes', mins: 3, icon: 'fa-draw-polygon', steps: [
       text: "Planned routes are listed in the Routes panel. Tap a card to expand it. Tick or untick it to show or hide it on the map. Arrows on the line show which way it goes." },
     { page: 'Compass', setup: () => { tourRouteSetup(); }, target: () => document.querySelector('[onclick="startFollowingRoute(\'__tr2\')"]'),
       text: "Tap Follow to follow the route. You can follow journeys in the same way, including journeys under Other Maps. It's drawn thick and orange, and Trekta tells you if you wander off it." },
+    { page: 'Compass', setup: () => { tourRouteSetup(); }, target: () => document.querySelector('[data-drive-route]'),
+      text: "Going by car? Drive this route opens Google Maps with your start, stops and end in order. Google chooses the roads, so it won't follow the exact line you drew." },
     { page: 'Compass', setup: () => { tourRouteSetup(); }, target: () => document.querySelector('[onclick="tkEditRoute(\'__tr2\')"]'),
       text: "Edit route goes straight to the map, with the list of stops under it, then its name and colour. Delete removes the route. A journey is different: it keeps its travelled line." }
 ] };
@@ -6878,6 +6907,7 @@ function renderHelpPage() {
         <p class="text-sm font-bold text-gray-700 mb-1">Routes and journeys</p>
         <div class="text-sm text-gray-700 space-y-1 mb-3">
           <div>To plan a route before you go, open <strong>Routes</strong>, expand <strong>Plan a route</strong>, tap <strong>Design planned route</strong>, then tap places or points on the map. Straight lines join them; drag a point to move it, or drag a middle <strong>+</strong> to bend a line. Under the map is the list of stops (<strong>S</strong> start, numbers, <strong>E</strong> end), with arrows to change the order and a cross to take one off, then the route’s name and colour. Arrows on the line show which way it goes. The toolbar is attached under the map on the normal screen, and along the bottom of the map in full screen; tap its points-and-distance button to hide or show the tools. Save puts the planned route in that map. It is not a journey. To change it later, expand its card in <strong>Routes</strong> and tap <strong>Edit route</strong>: that goes straight to the map and the list of stops. A journey keeps the line as travelled; its <strong>Edit name and colour</strong> button changes only those.</div>
+          <div><strong>Drive this route</strong> — on an open planned route; opens Google Maps with driving directions from the start, through the stops in order, to the end. Google chooses the roads: points that only bend the line are left out. A route with more than 9 stops between start and end is split into parts. Needs an internet connection.</div>
           <div>Open <strong>Journeys</strong>, expand <strong>Record a journey</strong> and tap <strong>Record journey</strong>. Set a name and optionally pick a colour. To change its colour later, tap its <i class="fas fa-pen"></i> in the Journeys list.</div>
           <div>Tap <strong>Stop recording</strong> to finish.</div>
           <div>Journeys are also recorded automatically while you travel with Trekta open, unless you are recording a journey yourself. If you refresh Trekta while an automatic journey is recording and you are still moving, the same journey carries on. Starting to record a journey yourself finishes the automatic journey first, so the two never merge. To end an automatic journey yourself, tap <strong>Finish journey now</strong> in More → Settings → Journeys or in Record a journey, or hold the Finish journey button on the pocket lock for 3 seconds. Otherwise it ends by itself after about 5 minutes without moving, and is then saved. A short walk on its own is kept from about 200 metres and 3 minutes, so a walk into the village is saved even though it is under a kilometre. Each finished journey appears in a map's Journeys panel. It goes into the open map when it starts near that map, otherwise into a recent nearby journey map from the same outing, otherwise into a new map named for the place and date.</div>
@@ -21441,7 +21471,7 @@ function renderRoutesPanel(openMap) {
                         <span class="route-card-meta text-gray-600">${escapeHtml(_extraMeta)}</span>
                         ${_elevHtml}
                         ${desc ? `<div class="text-sm text-gray-500">${escapeHtml(desc)}</div>` : ''}
-                        ${isJourneyLine ? '' : tkRouteStopsHtml(openMap, route)}
+                        ${isJourneyLine ? '' : tkRouteStopsHtml(openMap, route) + tkDriveRouteHtml(openMap, route)}
                     </div>
                     <div class="route-card-actions">
                                 ${pointsCount > 1 ? (String(followRouteId) === String(route.id) ? `
@@ -25119,6 +25149,7 @@ function osmTagsToTrektaType(t) {
         hospital: 'Hospital', clinic: 'GP Surgery', doctors: 'GP Surgery', dentist: 'Dentist', police: 'Police Station', toilets: 'Public Toilet',
         townhall: 'Town Hall', place_of_worship: 'Church / Chapel', cinema: 'Cinema', fuel: 'Petrol Station', ferry_terminal: 'Ferry Terminal' };
     if (a && am[a]) return am[a];
+    if (s === 'car_repair' || s === 'motorcycle_repair') return 'Garage';
     if (a === 'parking') return (t.fee === 'yes') ? 'Short Stay Parking' : 'Free Parking';
     const tm = { museum: 'Museum', hotel: 'Hotel', guest_house: 'Hotel', hostel: 'Hostel', camp_site: 'Campsite', information: 'Information Point', viewpoint: 'Viewpoint', attraction: 'Historic Site' };
     if (tr && tm[tr]) return tm[tr];
