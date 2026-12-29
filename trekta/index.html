@@ -1988,7 +1988,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.050';         // change whenever you publish (also the header)
+const APP_VERSION = '2.051';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-27';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -2145,7 +2145,10 @@ let routesPanelExpanded = true;
 let journeysPanelExpanded = true; // V2.012: Journeys is its own panel, with Record a journey inside it
 let gpsInfoExpanded   = true;
 
-let showUserPosition = true; // default: show user location on the map
+// V1.63: the Show/Hide position choice is remembered. Shown by default.
+let showUserPosition = true;
+try { showUserPosition = localStorage.getItem('trekta_show_position') !== '0'; } catch (e) {}
+function tkSaveShowPosition() { try { localStorage.setItem('trekta_show_position', showUserPosition ? '1' : '0'); } catch (e) {} }
 
 let compassMapIdForMap = null; // which map the Compass/Map is currently showing (set in renderCompassPage)
 
@@ -3404,7 +3407,7 @@ document.addEventListener('fullscreenchange', () => {
 function fsCentreOnMe() {
     const c = (typeof getBestLiveGpsCoordsOrNull === 'function' && getBestLiveGpsCoordsOrNull()) || smoothedUserCoords || currentUserCoords || null;
     if (!c || !isFinite(c.lat)) {
-        if (!showUserPosition) { showUserPosition = true; try { rerenderCompassIfActive(); } catch (e) {} }
+        if (!showUserPosition) { showUserPosition = true; tkSaveShowPosition(); try { rerenderCompassIfActive(); } catch (e) {} }
         showMessage('Waiting for GPS…', 'info');
         return;
     }
@@ -3760,13 +3763,17 @@ const MPH = 0.44704;
 // V1.928: the type is judged from the speed you travel at most of the time (not the top speed)
 const JOURNEY_SPEED_TYPES = [['Walk', 5], ['Run', 10], ['Bike ride', 20], ['Car or train', 100], ['Train', 250], ['Flight', Infinity]];   // under N mph
 const JOURNEY_TYPES = ['Walk', 'Run', 'Bike ride', 'Car', 'Bus', 'Car or train', 'Train', 'Flight', 'Boat'];
-const JOURNEY_TYPE_STYLE = {
-    'Walk': ['#16a34a', 'fa-walking'], 'Run': ['#ea580c', 'fa-running'], 'Bike ride': ['#0891b2', 'fa-bicycle'],
-    'Car': ['#dc2626', 'fa-car'], 'Bus': ['#db2777', 'fa-bus'], 'Car or train': ['#7c3aed', 'fa-road'],
-    'Train': ['#1d4ed8', 'fa-train'], 'Flight': ['#334155', 'fa-plane'], 'Boat': ['#92400e', 'fa-ship']
-};
 const JOURNEY_SLOW = ['Walk', 'Run', 'Bike ride'];
-function journeyStyle(mode) { return JOURNEY_TYPE_STYLE[mode] || JOURNEY_TYPE_STYLE['Car or train']; }
+/* V1.79 (Laurence): the travel type is guessed from speed and often wrong, so it is never
+   shown. Every journey is purple unless you pick a colour for it. */
+function journeyStyle() { return [JOURNEY_COLOUR, 'fa-route']; }
+function journeyColour(j) {
+    for (const m of (Array.isArray(maps) ? maps : [])) {
+        const r = (m.tracks || []).find(t => t && t.journeyRoute && String(t.journeyId) === String(j.id));
+        if (r && r.colorChosen && r.color) return r.color;
+    }
+    return JOURNEY_COLOUR;
+}
 function journeyTypeForSpeed(ms) { const mph = ms / MPH; for (const [m, lim] of JOURNEY_SPEED_TYPES) if (mph < lim) return m; return 'Flight'; }
 function journeyLegOk(mode, metres, ms, standalone) {
     // V2.029: a short walk on its own (into the village and stop) is a real
@@ -3778,15 +3785,13 @@ function journeyLegOk(mode, metres, ms, standalone) {
     if (mode === 'Walk') return metres >= 1000 && ms >= 10 * 60000;
     return metres >= 2000 && ms >= 3 * 60000;
 }
-// how long each kind of journey is kept (days; 0 = for ever). Car, bus and boat follow "Car or train".
-const JOURNEY_KEEP_GROUPS = [['Walk', 'Walks', 30], ['Run', 'Runs', 30], ['Bike ride', 'Bike rides', 30], ['Car or train', 'Car, bus and boat trips', 365], ['Train', 'Trains', 0], ['Flight', 'Flights', 0]];
-function journeyKeepGroup(mode) { return ['Car', 'Bus', 'Boat', 'Car or train'].includes(mode) ? 'Car or train' : (JOURNEY_KEEP_GROUPS.some(g => g[0] === mode) ? mode : 'Car or train'); }
-function journeyKeepSettings() { let s = {}; try { s = JSON.parse(localStorage.getItem('trekta_journey_keep') || '{}') || {}; } catch (e) {} const out = {}; JOURNEY_KEEP_GROUPS.forEach(([k, , d]) => { out[k] = (s[k] != null && isFinite(s[k])) ? Number(s[k]) : d; }); return out; }
-function journeySetKeep(group, days) { const s = journeyKeepSettings(); s[group] = Number(days); try { localStorage.setItem('trekta_journey_keep', JSON.stringify(s)); } catch (e) {} journeysPurge(); render(); }
+// how long journeys are kept (days; 0 = for ever). One setting for all journeys.
+function journeyKeepDays() { let d = 0; try { d = Number(localStorage.getItem('trekta_journey_keep_all')) || 0; } catch (e) {} return d; }
+function journeySetKeep(days) { try { localStorage.setItem('trekta_journey_keep_all', String(Number(days) || 0)); } catch (e) {} journeysPurge(); render(); }
 /** Remove journeys past their keep-for time (counted from when Trekta got them). Kept ones stay. */
 function journeysPurge() {
-    const keep = journeyKeepSettings(), now = Date.now(), before = journeys.length;
-    const removed = journeys.filter(j => { if (j.kept || String(j.id).startsWith('__tj')) return false; const d = keep[journeyKeepGroup(j.mode)]; return d && (j.added || j.end) < now - d * 86400000; });
+    const d = journeyKeepDays(), now = Date.now(), before = journeys.length;
+    const removed = journeys.filter(j => { if (j.kept || String(j.id).startsWith('__tj')) return false; return d && (j.added || j.end) < now - d * 86400000; });
     if (removed.length) {
         journeys = journeys.filter(j => !removed.includes(j));
         removed.forEach(j => journeyRemoveOwnMap(j));
@@ -3795,7 +3800,6 @@ function journeysPurge() {
     return before - journeys.length;
 }
 function journeyLockOn() { try { return localStorage.getItem('trekta_journey_lock') !== '0'; } catch (e) { return true; } }
-function journeyLockSlowOn() { try { return localStorage.getItem('trekta_journey_lock_slow') !== '0'; } catch (e) { return true; } }
 function journeySetLock(key, on) { try { localStorage.setItem(key, on ? '1' : '0'); } catch (e) {} pocketLastTouch = Date.now(); render(); }
 
 /** Window speed: distance travelled along the points over about a minute, in m/s. */
@@ -4039,8 +4043,7 @@ setInterval(() => {   // a journey ends after a while without moving, even if no
 /** Should the screen lock itself now because a journey is being recorded? */
 function journeyLockWanted() {
     if (!journeysAutoOn() || !journeyLiveDet.pts || !journeyLockOn()) return false;
-    const m = journeyTypeForSpeed(journeyLiveDet.liveSpeed());
-    return journeyLockSlowOn() || !JOURNEY_SLOW.includes(m);
+    return true;
 }
 function journeyLiveStats() {
     if (!journeyLiveDet.pts || journeyLiveDet.pts.length < 1) return null;
@@ -4254,7 +4257,7 @@ function journeysGeoJson() {
         if (drawnAsRoute.has(String(j.id))) return;   // V1.986: in its own map it is an ordinary route, drawn once
         if (!Array.isArray(j.pts) || j.pts.length < 2) return;
         let part = [[j.pts[0][2], j.pts[0][1]]];
-        const col = journeyStyle(j.mode)[0];
+        const col = journeyColour(j);
         const push = (gap, coords) => { if (coords.length > 1) feats.push({ type: 'Feature', properties: { gap, id: j.id, col }, geometry: { type: 'LineString', coordinates: coords } }); };
         for (let i = 1; i < j.pts.length; i++) {
             const a = j.pts[i - 1], b = j.pts[i];
@@ -4859,7 +4862,7 @@ function journeyMapSummaryText(map) {
     const hm = x => x.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const day = sDate.toLocaleDateString([], { day: 'numeric', month: 'short', year: sDate.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
     const route = j.from && j.to && j.from !== j.to ? j.from + ' \u2192 ' + j.to : (j.from || j.to || '');
-    return ['\uD83E\uDDED Journey', j.mode, day, hm(sDate) + '\u2013' + hm(eDate), j.km + ' km', dur, route,
+    return ['\uD83E\uDDED Journey', day, hm(sDate) + '\u2013' + hm(eDate), j.km + ' km', dur, route,
         j.parts ? 'part ' + j.part + ' of ' + j.parts : '',
         places ? places + (places === 1 ? ' place' : ' places') : '',
         map.folder && typeof mapLibQuery !== 'undefined' && mapLibQuery.trim() ? '\uD83D\uDCC1 ' + map.folder : ''
@@ -4897,7 +4900,7 @@ function journeysClearOlder(days) {
  * keeps tracking settings there. My Maps shows only maps; journeys themselves
  * are routes in their journey maps. */
 function journeySettingsHtml() {
-    const keep = journeyKeepSettings();
+    const keep = journeyKeepDays();
     const keepOpts = [[7, '1 week'], [30, '1 month'], [90, '3 months'], [365, '1 year'], [0, 'For ever']];
     const live = journeyLiveDet.pts ? journeyLiveStats() : null;
     return `
@@ -4905,7 +4908,7 @@ function journeySettingsHtml() {
             <div class="bg-white p-4 rounded-xl shadow-lg mb-6 border-l-4" style="border-left-color:${JOURNEY_COLOUR};">
               <h3 class="text-lg font-semibold text-gray-700 mb-2"><i class="fas fa-route mr-1" style="color:${JOURNEY_COLOUR}"></i> Journeys</h3>
               <p class="text-sm text-gray-600 mb-3">Walks, runs, bike rides, car and train trips and flights, recorded by themselves while Trekta is open with your location on. Each journey belongs to a map. It goes into the open map when it starts near that map, otherwise into a recent nearby journey map from the same outing, otherwise into a new map named for the place and date. Open the map and look in Journeys on the Map screen. Nearby journeys from other maps are under Other Maps.</p>
-              ${live ? `<div class="text-sm font-semibold mb-3" style="color:${journeyStyle(live.type)[0]}"><i class="fas fa-circle text-xs mr-1"></i> Recording a journey now: ${escapeHtml(live.type)}, ${(live.metres / 1000).toFixed(1)} km</div>
+              ${live ? `<div class="text-sm font-semibold mb-3" style="color:${journeyStyle(live.type)[0]}"><i class="fas fa-circle text-xs mr-1"></i> Recording a journey now: ${(live.metres / 1000).toFixed(1)} km</div>
               <button type="button" onclick="journeyFinishNowAndTell()" class="w-full py-3 rounded-xl font-bold text-white shadow bg-red-700 hover:bg-red-800 mb-4"><i class="fas fa-flag-checkered mr-2"></i>Finish journey now</button>` : ''}
               <div class="space-y-2 text-sm text-gray-800">
                     <label class="flex items-start gap-3 cursor-pointer"><input type="checkbox" class="mt-1 h-5 w-5" ${journeysAutoOn() ? 'checked' : ''} onchange="journeysSetAuto(this.checked)">
@@ -4915,13 +4918,10 @@ function journeySettingsHtml() {
                     <label class="flex items-start gap-3 cursor-pointer"><input type="checkbox" class="mt-1 h-5 w-5" ${journeyLockOn() ? 'checked' : ''} onchange="journeySetLock('trekta_journey_lock', this.checked)">
                         <span><span class="font-semibold text-gray-800">Pocket lock during journeys</span>
                         <span class="block text-sm text-gray-600">After 30 seconds without a touch and a 10-second countdown you can cancel. It keeps the screen awake so the journey isn't interrupted.</span></span></label>
-                    <label class="flex items-start gap-3 cursor-pointer ml-8"><input type="checkbox" class="mt-1 h-5 w-5" ${journeyLockSlowOn() ? 'checked' : ''} ${journeyLockOn() ? '' : 'disabled'} onchange="journeySetLock('trekta_journey_lock_slow', this.checked)">
-                        <span>…on walks, runs and bike rides too (uses more battery on long days out)</span></label>
-                    <div class="pt-2 font-semibold text-gray-700">Keep journeys for</div>
-                    ${JOURNEY_KEEP_GROUPS.map(([k, lbl]) => `<div class="flex items-center gap-2">
-                        <i class="fas ${journeyStyle(k)[1]} w-5 text-center" style="color:${journeyStyle(k)[0]}"></i><span class="flex-1">${lbl}</span>
-                        <select class="border border-gray-300 rounded-md px-2 py-1 text-sm bg-white" onchange="journeySetKeep('${k}', this.value)">
-                            ${keepOpts.map(([d, t]) => `<option value="${d}" ${keep[k] === d ? 'selected' : ''}>${t}</option>`).join('')}</select></div>`).join('')}
+                    <div class="flex items-center gap-2 pt-2">
+                        <span class="flex-1 font-semibold text-gray-700">Keep journeys for</span>
+                        <select class="border border-gray-300 rounded-md px-2 py-1 text-sm bg-white" onchange="journeySetKeep(this.value)">
+                            ${keepOpts.map(([d, t]) => `<option value="${d}" ${keep === d ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
                     <p class="text-xs text-gray-600">Counted from when the journey was recorded or imported. A journey you edit, or move into a folder, is kept for ever; so is one with a photo place on it.</p>
               </div>
               ${journeys.length ? `<div class="flex items-center gap-2 text-sm pt-3 mt-3 border-t border-gray-100">
@@ -6005,9 +6005,9 @@ TOURS.routes = { title: 'Routes & Journeys', mins: 3, icon: 'fa-route', steps: [
     { page: 'Compass', target: () => document.getElementById('map-layers-details'),
       text: "Map layers lets you show or hide routes, journeys, places and their labels." },
     { page: 'Settings', target: () => TOUR_H('h3', /^\s*Journeys\s*$/),
-      text: "Journeys are recorded by themselves whenever you travel with Trekta open: walks, runs, bike rides, car and train trips, and flights. Each kind has its own colour. Their settings are here in More, then Settings, as in Detekta." },
+      text: "Journeys are recorded by themselves whenever you travel with Trekta open: walks, runs, bike rides, car and train trips, and flights. They are drawn in purple unless you pick another colour. Their settings are here in More, then Settings, as in Detekta." },
     { page: 'Settings', target: () => TOUR_H('h3', /^\s*Journeys\s*$/),
-      text: "In the Journeys settings, choose how long each kind of journey is kept, and whether the pocket lock comes on during journeys." },
+      text: "In the Journeys settings, choose how long journeys are kept, and whether the pocket lock comes on during journeys." },
     { page: 'Home', target: () => tourVisible('nav .nav-btn[data-page="Compass"]'),
       text: "That's routes and journeys. Happy travels!" }
 ] };
@@ -6206,9 +6206,9 @@ TOURS.journeys = { title: 'Journeys', mins: 3, icon: 'fa-route', steps: [
       text: "Legs of one outing stay together as journeys in one map, instead of making a new map each time recording stops and starts." },
     { page: 'Home', target: () => { const b = document.querySelector('[onclick="toggleMapCard(\'__tjm1\')"]'); return b ? b.closest('.rounded-xl') : null; },
       text: "Open a journey map like any other map. On the Map screen, the journey is in the Journeys panel, under This Map. Journeys from nearby maps are under Other Maps, labelled with the map they come from. Tap a card to expand it. You can show or hide it, follow it, tidy it, edit it or delete it. If altitude was recorded, the expanded card shows the altitude figures and graph." },
-    { text: "A trip like walk, then train, is split into parts, shown as part 1 of 2, part 2 of 2. A journey you edit, or move into a folder, is kept for ever; the rest are tidied away after a while, so the list doesn't grow too long." },
+    { text: "A trip like walk, then train, is split into parts, shown as part 1 of 2, part 2 of 2. A journey you edit, or move into a folder, is kept for ever; the rest are kept for ever too, unless you choose a shorter time in Settings." },
     { page: 'Settings', target: () => TOUR_H('h3', /^\s*Journeys\s*$/),
-      text: "The Journeys settings, in More then Settings, let you switch automatic journeys on or off, and choose how long each kind is kept: for example walks for a month, and flights for ever. That's journeys." }
+      text: "The Journeys settings, in More then Settings, let you switch automatic journeys on or off, and choose how long journeys are kept. They are kept for ever unless you choose a shorter time. That's journeys." }
 ] };
 TOURS.routes = { title: 'Routes', mins: 3, icon: 'fa-draw-polygon', steps: [
     { text: "A route is planned before you go. It has no dates or times. A journey is different: it has been travelled, so it has real dates and times." },
@@ -6866,7 +6866,7 @@ function renderHelpPage() {
         <div class="text-sm text-gray-700 space-y-2">
           <div><strong>Colours</strong> — bold colours for outdoor reading, or softer colours if you prefer.</div>
           <div><strong>Your Profile</strong> — name, mobile and email. Name appears on photo stamps; mobile and email on shared place reports.</div>
-          <div><strong>Journeys</strong> — automatic journeys on or off, how long each kind is kept, and Finish journey now while one is recording.</div>
+          <div><strong>Journeys</strong> — automatic journeys on or off, how long they are kept, and Finish journey now while one is recording.</div>
           <div><strong>Photo Settings</strong> — maximum photo width to reduce storage use.</div>
           <div><strong>Pocket lock</strong> — optionally lock by itself after 30 seconds without a touch while recording.</div>
           <div><strong>Following a route or journey</strong> — how far off counts as “off route”, the beep and vibration switches, and a Test button.</div>
@@ -8316,6 +8316,7 @@ function buildEmptyStateHtml(icon, heading, message) {
 function routeDisplayColor(r) {
     if (!r) return '#2563eb';
     if (r.colorChosen && r.color) return r.color;
+    if (r.journeyRoute) return JOURNEY_COLOUR;
     return getRouteTypeColor(r.type) || r.color || '#2563eb';
 }
 function getRouteTypeColor(type) {
@@ -8853,7 +8854,7 @@ function pocketUpdateText() {
             const [col, ico] = journeyStyle(j.type);
             const jmap = (typeof journeyLiveMapName === 'function') ? journeyLiveMapName() : '';
             el.innerHTML = `<div style="display:flex;align-items:baseline;justify-content:center;gap:8px;flex-wrap:wrap;line-height:1.1;"><span style="font-size:24px;font-weight:800;line-height:1;">${clock}</span><span style="font-size:12px;color:#f3f4f6;">${escapeHtml(dateLine)}</span></div>
-                <div style="font-size:13px;font-weight:700;margin-top:3px;line-height:1.15;color:#ffffff;text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 6px rgba(0,0,0,.65);"><i class="fas ${ico}"></i> Recording journey · ${escapeHtml(j.type)}${jmap ? ' · ' + escapeHtml(jmap) : ''}${j.town ? ' · near ' + escapeHtml(j.town) : ''}</div>
+                <div style="font-size:13px;font-weight:700;margin-top:3px;line-height:1.15;color:#ffffff;text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 6px rgba(0,0,0,.65);"><i class="fas ${ico}"></i> Recording journey${jmap ? ' · ' + escapeHtml(jmap) : ''}${j.town ? ' · near ' + escapeHtml(j.town) : ''}</div>
                 <div style="display:flex;align-items:baseline;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:3px;line-height:1.1;"><span style="font-size:20px;font-weight:800;">${jdur}</span><span style="font-size:17px;font-weight:700;">${(j.metres / 1000).toFixed(1)} km</span><span style="font-size:13px;color:#e5e7eb;">${Math.round(j.mph)} mph · ${Math.round(j.kmh)} km/h</span></div>`;
             return;
         }
@@ -11598,6 +11599,17 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 window.addEventListener('pagehide', () => flushMapsSave());
 
 /** Called once at start-up: use the newest saved copy of the maps. */
+/* The demo map is gone for good: an untouched one already on the phone goes to
+   Recently deleted. One with your own places in it is left alone. */
+function tkRemoveDemo() {
+    (Array.isArray(maps) ? maps : []).filter(m => m && m.isDemo && (m.targets || []).every(t => !t || /^[pl]\d+$/.test(String(t.id)))).forEach(m => {
+        const folder = m.folder, was = m.status;
+        delete m.demoPhotos; delete m.demoPlaceDefs; delete m.demoFindDefs; delete m.demoRouteOffsets; delete m.demoPending;
+        m.isDemo = false; m.status = 'Active';
+        if (!mapMoveToBin(m.id)) { m.isDemo = true; m.status = was; return; }
+        if (folder === 'Demo' && !maps.some(x => x.folder === folder)) mapFolderSaveList(mapFolderNames().filter(f => f !== folder));
+    });
+}
 async function loadMapsFromDataDbAtStartup() {
     const waited = localStorage.getItem('trektaMapsInIdb') === '1';
     let readFailed = false;
@@ -11623,6 +11635,7 @@ async function loadMapsFromDataDbAtStartup() {
     _mapsIdbReady = true;
     try { journeysEnsureMaps(); } catch (_) {}
     try { tkMasterSync(); } catch (_) {}
+    if (!readFailed) { try { tkRemoveDemo(); tkMasterSync(); } catch (e) { console.warn('[demo]', e); } }
     // a new user starts with the Master map ready, not a demo map
     if (!readFailed && Array.isArray(maps) && !maps.length) { try { tkMasterEnsure(true); tkMasterSync(); } catch (e) { console.warn('[master at start]', e); } }
     try { localStorage.removeItem('trektaFavourites'); } catch (_) {}   // old, no longer used
@@ -16623,7 +16636,7 @@ function mapLibSorted(list) {
 function mapMatches(m, q) {
     const n = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const k = n(q);
-    const journeyBits = journeyMapJourneys(m).flatMap(j => [j.name, j.customName, j.mode, j.from, j.to, j.km + ' km',
+    const journeyBits = journeyMapJourneys(m).flatMap(j => [j.name, j.customName, j.from, j.to, j.km + ' km',
         new Date(j.start).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })]);
     return [m.name, m.description, m.folder].concat(m.aka || [], journeyBits).some(x => n(x).includes(k));
 }
@@ -21386,7 +21399,7 @@ function renderRoutesPanel(openMap) {
         const _otherSourceRoute = cardExpanded && Array.isArray(source.tracks)
             ? source.tracks.find(r => r && String(r.journeyId || '') === String(journey.id)) : null;
         const _otherAltHtml = _otherSourceRoute
-            ? altitudeCardHtml(_otherSourceRoute.points, journeyStyle(journey.mode)[0]) : '';
+            ? altitudeCardHtml(_otherSourceRoute.points, journeyColour(journey)) : '';
         return `
                 <div class="route-card border-b border-gray-100 last:border-b-0">
                     <div class="route-card-main py-1">
@@ -21395,7 +21408,7 @@ function renderRoutesPanel(openMap) {
                                 ${hiddenOtherJourneys.has(String(journey.id)) ? '' : 'checked'}
                                 onchange="toggleOtherJourneyVisibility('${String(journey.id).replace(/'/g, '')}', this.checked)"
                                 aria-label="Show on map">
-                            <span class="route-colour-dot" style="background:${journeyStyle(journey.mode)[0]}" aria-hidden="true"></span>
+                            <span class="route-colour-dot" style="background:${journeyColour(journey)}" aria-hidden="true"></span>
                             <div class="route-card-text route-card-toggle" onclick="toggleRouteCard('j:${String(journey.id).replace(/'/g, '')}')"
                                  role="button" aria-expanded="${cardExpanded}" title="${cardExpanded ? 'Collapse' : 'Expand'}">
                                 <span class="route-card-title text-gray-700">
@@ -21787,7 +21800,7 @@ if (!openMap) {
       );
     })()}
     <button type="button"
-            onclick="showUserPosition=!showUserPosition;rerenderCompassIfActive()"
+            onclick="showUserPosition=!showUserPosition;tkSaveShowPosition();rerenderCompassIfActive()"
             class="w-full py-2 rounded-lg text-sm font-semibold transition duration-150 ${showUserPosition ? 'bg-red-500 text-white hover:bg-red-600' : 'bg-green-600 text-white hover:bg-green-700'}">
       <i class="fas ${showUserPosition ? 'fa-eye-slash' : 'fa-eye'} mr-2"></i>
       ${showUserPosition ? 'Hide my position' : 'Show my position'}
@@ -24082,6 +24095,7 @@ function attachPageEventListeners() {
 if (gpsBtn) {
     gpsBtn.onclick = () => {
         showUserPosition = !showUserPosition;
+        tkSaveShowPosition();
         // Update button text immediately without waiting for re-render
         updateGpsBtnLook(gpsBtn);
         if (showUserPosition) {
