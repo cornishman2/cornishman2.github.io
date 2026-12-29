@@ -1988,7 +1988,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.052';         // change whenever you publish (also the header)
+const APP_VERSION = '2.053';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-27';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -15670,7 +15670,7 @@ function toggleMapCard(mapId) {
         if (map) {
             const nameEl = document.getElementById('inline-map-name-' + mapId);
             const descEl = document.getElementById('inline-map-desc-' + mapId);
-            if (nameEl || descEl || typeEl) {
+            if (nameEl || descEl) {
                 if (nameEl && nameEl.value.trim()) map.name = nameEl.value.trim();
                 if (descEl) map.description = descEl.value.trim();
                 map.dateLastChanged = Date.now();
