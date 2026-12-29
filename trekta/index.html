@@ -1988,7 +1988,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.049';         // change whenever you publish (also the header)
+const APP_VERSION = '2.050';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-27';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -6544,13 +6544,10 @@ function renderToursPage() {
 function tourWelcomeHtml() {
     let offered = true; try { offered = localStorage.getItem('trekta_tour_offered') === '1'; } catch (e) {}
     if (offered) return '';
-    return `<div class="rounded-xl p-4 mb-6 shadow text-white" style="background:linear-gradient(135deg,#15803d,#0f766e);">
-        <div class="text-lg font-bold"><i class="fas fa-hand-sparkles mr-1"></i> New to Trekta?</div>
-        <p class="text-sm mt-1" style="opacity:.95;">Take the short guided tour. Your phone reads it out as it shows you each button.</p>
-        <div class="flex gap-2 mt-3">
-            <button type="button" onclick="tourStart('start')" class="flex-1 py-2 rounded-lg font-bold" style="background:#fff;color:#15803d;"><i class="fas fa-play mr-1"></i> Start the tour</button>
-            <button type="button" onclick="try{localStorage.setItem('trekta_tour_offered','1')}catch(e){};showMessage('The tours are in More → Guided tours whenever you want them.','info');render()" class="px-4 py-2 rounded-lg font-semibold" style="background:rgba(255,255,255,.18);color:#fff;">Not now</button>
-        </div></div>`;
+    return `<div class="rounded-xl px-3 py-2 mb-4 shadow text-white flex items-center gap-2" style="background:linear-gradient(135deg,#15803d,#0f766e);">
+        <span class="flex-1 font-bold">New here?</span>
+        <button type="button" onclick="tourStart('start')" class="px-3 py-2 rounded-lg font-bold" style="background:#fff;color:#15803d;"><i class="fas fa-play mr-1"></i> Take the tour</button>
+        <button type="button" aria-label="Not now" onclick="try{localStorage.setItem('trekta_tour_offered','1')}catch(e){};showMessage('The tours are in More → Guided tours whenever you want them.','info');render()" class="px-3 py-2 rounded-lg font-bold" style="background:rgba(255,255,255,.18);color:#fff;"><i class="fas fa-times"></i></button></div>`;
 }
 
 // =====================
@@ -10167,6 +10164,7 @@ function renderSavedFilesPage() {
 // low on space, unless it has agreed to keep it permanently. Trekta checks both, and says so loudly.
 // ---------------------------------------------------------------------
 let photoSafety = { checked: false, persisted: null, missing: 0, total: 0, digs: [] };
+let photoSafetyMore = false;
 let photoSafetyHidden = false;   // "Hide for now" (this session only)
 // V3.12: PHOTO LOCK. Once photos have gone, or the phone refuses to save, taking photos is switched off
 // until a storage test passes (a test photo is written, read back and removed).
@@ -10268,10 +10266,11 @@ function photoSafetyMissingHtml(ps) {
 function photoSafetyPersistHtml(ps) {
     if (ps.persisted === false && !photoSafetyHidden) {
         return `
-        <div class="mb-4 p-3 rounded-xl border-2 border-amber-500 bg-amber-50">
-            <p class="font-bold text-amber-800 mb-1"><i class="fas fa-shield-alt mr-1"></i>Your photos are not protected yet</p>
-            <p class="text-sm text-gray-800 mb-2">If the phone runs low on space, its web browser can delete them without asking. To protect them, install Trekta as an app (Chrome menu ⋮ → Add to Home screen → Install), keep a few GB free, and back up your maps.</p>
-            <button type="button" onclick="photoSafetyHidden=true;render()" class="text-sm font-semibold text-amber-800 underline">Hide for now</button>
+        <div class="mb-4 px-3 py-2 rounded-xl border-2 border-amber-500 bg-amber-50">
+            <div class="flex items-center gap-2"><i class="fas fa-shield-alt text-amber-800"></i><span class="flex-1 text-sm font-bold text-amber-800">Photos not protected yet</span>
+                <button type="button" onclick="photoSafetyMore=!photoSafetyMore;render()" class="text-sm font-semibold text-amber-800 underline">${photoSafetyMore ? 'Close' : 'Tell me more'}</button></div>
+            ${photoSafetyMore ? `<p class="text-sm text-gray-800 my-2">If the phone runs low on space, its web browser can delete them without asking. To protect them, install Trekta as an app (Chrome menu ⋮ → Add to Home screen → Install), keep a few GB free, and back up your maps.</p>
+            <button type="button" onclick="photoSafetyHidden=true;render()" class="text-sm font-semibold text-amber-800 underline">Hide for now</button>` : ''}
         </div>`;
     }
     return '';
@@ -11601,6 +11600,7 @@ window.addEventListener('pagehide', () => flushMapsSave());
 /** Called once at start-up: use the newest saved copy of the maps. */
 async function loadMapsFromDataDbAtStartup() {
     const waited = localStorage.getItem('trektaMapsInIdb') === '1';
+    let readFailed = false;
     try {
         const rec = await dataDbGet('maps');
         const lsAt = Number(localStorage.getItem('trektaMapsSavedAt') || 0);
@@ -11617,12 +11617,14 @@ async function loadMapsFromDataDbAtStartup() {
         }
     } catch (e) {
         console.error('Could not read maps from IndexedDB:', e);
+        readFailed = true;
         _mapsDirty = true;
     }
     _mapsIdbReady = true;
     try { journeysEnsureMaps(); } catch (_) {}
     try { tkMasterSync(); } catch (_) {}
-    if (waited && (!Array.isArray(maps) || !maps.length)) { try { createDemoMapIfNeeded(); } catch (_) {} }
+    // a new user starts with the Master map ready, not a demo map
+    if (!readFailed && Array.isArray(maps) && !maps.length) { try { tkMasterEnsure(true); tkMasterSync(); } catch (e) { console.warn('[master at start]', e); } }
     try { localStorage.removeItem('trektaFavourites'); } catch (_) {}   // old, no longer used
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().then(() => checkPhotoSafety()); } catch (_) {}
     await flushMapsSave();
@@ -11759,281 +11761,6 @@ function loadDataFromLocalStorage() {
     }
 }
 
-// ── DEMO SURVEY ───────────────────────────────────────────────────────────────
-/**
- * Creates a demo map the first time the app runs (or after a reset).
- * Uses the device's live GPS when available, otherwise defers to the
- * first GPS fix via a one-shot watch.
- * The demo map is identified by the flag map.isDemo = true.
- */
-function createDemoMapIfNeeded() {
-    const DEMO_KEY = 'trekta_demo_created_v2';
-    // Always create if no maps exist at all (e.g. fresh install or cleared storage)
-    if (maps.length > 0 && localStorage.getItem(DEMO_KEY)) return;
-    if (maps.some(s => s.isDemo)) return;
-
-    // ── Photo generator ──────────────────────────────────────────────────────
-    // ── Flag photo for Places ────────────────────────────────────────────────
-    // Top half: sky + above-ground plants + Trekta flag.
-    // Bottom half: soil cross-section with a buried object whose shape matches the Category.
-    // `variant` (0–10) gives a unique flag position / plant combo.
-    // `category`     (number) determines what object is shown underground.
-    // ── Place scene photos ───────────────────────────────────────────────────
-    // Generates a simple outdoor scene photo for each place type
-    function makePlacePhoto(variant, placeType) {
-        const W = 320, H = 240;
-        const c = document.createElement('canvas');
-        c.width = W; c.height = H;
-        const ctx = c.getContext('2d');
-
-        // Sky colours by variant
-        const skies = ['#87CEEB','#6CA0DC','#B0C4DE','#87CEEB','#98B4CC','#7BA7BC','#5F9EA0','#6495ED'];
-        const sky = skies[variant % skies.length];
-        const skyGrad = ctx.createLinearGradient(0,0,0,H*0.55);
-        skyGrad.addColorStop(0, sky);
-        skyGrad.addColorStop(1, '#E0F0FF');
-        ctx.fillStyle = skyGrad;
-        ctx.fillRect(0,0,W,H*0.55);
-
-        // Ground
-        const grounds = ['#5a8a3a','#4a7a2a','#6a9a4a','#3a6a1a','#5a7a3a'];
-        ctx.fillStyle = grounds[variant % grounds.length];
-        ctx.fillRect(0,H*0.55,W,H*0.45);
-
-        // Simple hills on horizon
-        ctx.fillStyle = '#3a6a2a';
-        ctx.beginPath();
-        ctx.moveTo(0,H*0.55);
-        ctx.quadraticCurveTo(W*0.25,H*0.35,W*0.5,H*0.55);
-        ctx.quadraticCurveTo(W*0.75,H*0.38,W,H*0.5);
-        ctx.lineTo(W,H*0.55);
-        ctx.closePath();
-        ctx.fill();
-
-        // Feature based on place type
-        const cx = W/2, cy = H*0.45;
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 11px Arial';
-        ctx.textAlign = 'center';
-
-        if (placeType === 'Historic') {
-            // Simple tower/building
-            ctx.fillStyle = '#8B7355';
-            ctx.fillRect(cx-20, cy-45, 40, 50);
-            ctx.fillStyle = '#6B5335';
-            ctx.beginPath(); ctx.moveTo(cx-25,cy-45); ctx.lineTo(cx,cy-70); ctx.lineTo(cx+25,cy-45); ctx.closePath(); ctx.fill();
-            // Door
-            ctx.fillStyle = '#4a3020';
-            ctx.fillRect(cx-6,cy-15,12,15);
-        } else if (placeType === 'Scenic') {
-            // Mountain/viewpoint
-            ctx.fillStyle = '#7a9a5a';
-            ctx.beginPath(); ctx.moveTo(cx-60,cy+5); ctx.lineTo(cx,cy-55); ctx.lineTo(cx+60,cy+5); ctx.closePath(); ctx.fill();
-            ctx.fillStyle = '#ffffff';
-            ctx.beginPath(); ctx.moveTo(cx-15,cy-40); ctx.lineTo(cx,cy-55); ctx.lineTo(cx+15,cy-40); ctx.closePath(); ctx.fill();
-        } else if (placeType === 'Wildlife') {
-            // Tree
-            ctx.fillStyle = '#5a8a2a';
-            ctx.beginPath(); ctx.arc(cx,cy-35,30,0,Math.PI*2); ctx.fill();
-            ctx.fillStyle = '#8B6914';
-            ctx.fillRect(cx-6,cy-10,12,20);
-        } else if (placeType === 'Leisure') {
-            // Picnic table
-            ctx.fillStyle = '#8B6914';
-            ctx.fillRect(cx-25,cy-5,50,6);
-            ctx.fillRect(cx-30,cy+5,60,4);
-            ctx.fillRect(cx-20,cy+1,6,12);
-            ctx.fillRect(cx+14,cy+1,6,12);
-        } else if (placeType === 'Refreshments') {
-            // Simple café building
-            ctx.fillStyle = '#E8C880';
-            ctx.fillRect(cx-30,cy-30,60,35);
-            ctx.fillStyle = '#C8A020';
-            ctx.fillRect(cx-35,cy-35,70,8);
-            ctx.fillStyle = '#ffffff';
-            ctx.font = 'bold 10px Arial'; ctx.textAlign = 'center';
-            ctx.fillStyle = '#333';
-            ctx.fillText('CAFÉ', cx, cy-8);
-        } else {
-            // Generic marker
-            ctx.fillStyle = '#16a34a';
-            ctx.beginPath(); ctx.arc(cx,cy-20,18,0,Math.PI*2); ctx.fill();
-            ctx.fillStyle = '#ffffff';
-            ctx.font = 'bold 14px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-            ctx.fillText('?', cx, cy-20);
-        }
-
-        // Watermark
-        ctx.fillStyle = 'rgba(0,0,0,0.45)';
-        ctx.fillRect(0,H-24,W,24);
-        ctx.fillStyle = 'rgba(255,255,255,0.9)';
-        ctx.font = 'bold 10px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText('Trekta  |  Demo Place', W/2, H-12);
-        return c.toDataURL('image/jpeg', 0.82);
-    }
-
-    // ── Favourite scene photos ──────────────────────────────────────────────
-    function makeFavouritePhoto(label, color) {
-        const W = 240, H = 240;
-        const c = document.createElement('canvas');
-        c.width = W; c.height = H;
-        const ctx = c.getContext('2d');
-        const grad = ctx.createRadialGradient(W/2,H/2,10,W/2,H/2,W/1.4);
-        grad.addColorStop(0, color);
-        grad.addColorStop(1, '#1a3a1a');
-        ctx.fillStyle = grad;
-        ctx.fillRect(0,0,W,H);
-        // Star rating badge
-        ctx.fillStyle = 'rgba(255,255,255,0.15)';
-        ctx.beginPath(); ctx.arc(W/2,H/2-10,50,0,Math.PI*2); ctx.fill();
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 36px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText('⭐', W/2, H/2-10);
-        ctx.fillStyle = 'rgba(0,0,0,0.5)';
-        ctx.fillRect(0,H-36,W,36);
-        ctx.fillStyle = 'rgba(255,255,255,0.92)';
-        ctx.font = 'bold 11px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText('Trekta  |  ' + label, W/2, H-18);
-        return c.toDataURL('image/jpeg', 0.82);
-    }
-
-    const now = Date.now();
-    const sid = 'demo_' + now.toString(36);
-
-    const photos = {
-        scene0:  makePlacePhoto(0, 'Historic'),
-        scene1:  makePlacePhoto(1, 'Scenic'),
-        scene2:  makePlacePhoto(2, 'Wildlife'),
-        scene3:  makePlacePhoto(3, 'Leisure'),
-        scene4:  makePlacePhoto(4, 'Historic'),
-        scene5:  makePlacePhoto(5, 'Historic'),
-        scene6:  makePlacePhoto(6, 'Historic'),
-        scene7:  makePlacePhoto(7, 'Historic'),
-        scene8:  makePlacePhoto(0, 'Scenic'),
-        scene9:  makePlacePhoto(1, 'Refreshments'),
-        scene10: makePlacePhoto(2, 'Scenic'),
-        scene11: makePlacePhoto(3, 'Wildlife'),
-        fav1:    makeFavouritePhoto('Village Church', '#2d6a4f'),
-        fav2:    makeFavouritePhoto('Scenic Viewpoint', '#1e6091'),
-        fav3:    makeFavouritePhoto('Ancient Oak', '#386641'),
-        fav4:    makeFavouritePhoto('Old Mill Pond', '#0a5c36'),
-        fav5:    makeFavouritePhoto('Roman Milestone', '#6b4226'),
-        fav6:    makeFavouritePhoto('Market Cross', '#4a0e8f'),
-        fav7:    makeFavouritePhoto('Listed Farmhouse', '#7f4f24'),
-        fav8:    makeFavouritePhoto('Bronze Age Barrow', '#582f0e'),
-        fav9:    makeFavouritePhoto('Picnic Area', '#386641'),
-        fav10:   makeFavouritePhoto('Wildlife Hide', '#155d27'),
-        fav11:   makeFavouritePhoto('Riverside Café', '#6d3a00'),
-        fav12:   makeFavouritePhoto('Stepping Stones', '#023e8a'),
-    };
-
-    // ── Route 1: Village Walk (circular, ~800m) ───────────────────────────
-    // ── Route 2: Heritage Trail (linear, west to east) ───────────────────
-    // ── Route 3: Bike Ride (large loop south) ────────────────────────────
-    // All place dx/dy values are positioned ON their respective routes
-
-    const placeDefs = [
-        // --- Village Walk places ---
-        { id:'p1',  description:'Village Church — 13th century',         category:'', rating:'5', type:'Church / Chapel',  status:'Visited',     dx: 10, dy: 15,  placePhoto:'scene0', favPhoto:'fav1'  },
-        { id:'p2',  description:'Scenic Viewpoint — great panorama',     category:'', rating:'5', type:'Viewpoint',         status:'Visited',     dx:  5, dy: 70,  placePhoto:'scene1', favPhoto:'fav2'  },
-        { id:'p3',  description:'Ancient Oak Tree — 300 years old',      category:'', rating:'4', type:'Historic Site',     status:'Visited',     dx:-30, dy: 75,  placePhoto:'scene2', favPhoto:'fav3'  },
-        { id:'p4',  description:'Old Mill Pond — wildlife rich',         category:'', rating:'4', type:'Lake / Reservoir',  status:'Visited',     dx:-55, dy: 20,  placePhoto:'scene3', favPhoto:'fav4'  },
-        { id:'p5',  description:'Possible footpath — not yet explored',  category:'', rating:'',  type:'Something else',   status:'Not visited', dx:-10, dy:-15,  placePhoto:null,     favPhoto:null    },
-        // --- Heritage Trail places ---
-        { id:'p6',  description:'Roman Milestone — still in situ',       category:'', rating:'5', type:'Historic Site',     status:'Visited',     dx:-40, dy:-15,  placePhoto:'scene4', favPhoto:'fav5'  },
-        { id:'p7',  description:'Medieval Market Cross',                 category:'', rating:'5', type:'Historic Site',     status:'Visited',     dx:-10, dy:-10,  placePhoto:'scene5', favPhoto:'fav6'  },
-        { id:'p8',  description:'Listed Farmhouse — Grade II',           category:'', rating:'3', type:'Historic Site',     status:'Visited',     dx: 20, dy:-10,  placePhoto:'scene6', favPhoto:'fav7'  },
-        { id:'p9',  description:'Bronze Age Barrow — scheduled monument',category:'', rating:'4', type:'Historic Site',     status:'Visited',     dx: 50, dy:-10,  placePhoto:'scene7', favPhoto:'fav8'  },
-        { id:'p10', description:'Interesting feature — unvisited',       category:'', rating:'',  type:'Something else',   status:'Not visited', dx: 75, dy: -5,  placePhoto:null,     favPhoto:null    },
-        // --- Bike Ride places ---
-        { id:'p11', description:'Picnic Area — great stopping point',    category:'', rating:'4', type:'Forest / Wood',     status:'Visited',     dx: 40, dy:-20,  placePhoto:'scene8', favPhoto:'fav9'  },
-        { id:'p12', description:'Wildlife Hide — excellent bird watching',category:'',rating:'5', type:'Viewpoint',         status:'Visited',     dx: 65, dy:-55,  placePhoto:'scene9', favPhoto:'fav10' },
-        { id:'p13', description:'Riverside Café — great coffee!',        category:'', rating:'5', type:'Café',              status:'Visited',     dx: 10, dy:-72,  placePhoto:'scene10',favPhoto:'fav11' },
-        { id:'p14', description:'River Crossing — stepping stones',      category:'', rating:'4', type:'Bridge',            status:'Visited',     dx:-50, dy:-40,  placePhoto:'scene11',favPhoto:'fav12' },
-        // --- Landmarks ---
-        { id:'l1',  description:'Free Car Park',                         category:'', rating:'',  type:'Free Parking',     status:'Not visited', dx: -5, dy: -5,  placePhoto:null,     favPhoto:null    },
-        { id:'l2',  description:'Public Toilets',                        category:'', rating:'',  type:'Public Toilet',    status:'Not visited', dx:  8, dy: 12,  placePhoto:null,     favPhoto:null    },
-        { id:'l3',  description:'The Crown Inn',                         category:'', rating:'',  type:'Pub',              status:'Not visited', dx:-28, dy:  5,  placePhoto:null,     favPhoto:null    },
-        { id:'l4',  description:'Nettlecombe Station',                   category:'', rating:'',  type:'Train Station',    status:'Not visited', dx: 68, dy: -8,  placePhoto:null,     favPhoto:null    },
-    ];
-
-    const findDefs = [
-        // Walk route favourites
-        { tid:'p1',  ident:'Norman church with 13th century tower',       notes:'Bell tower dated 1248. Wonderful stained glass.',       rating:'5' },
-        { tid:'p2',  ident:'360° panoramic view over three counties',     notes:'Best visited at sunset. Bench available.',              rating:'5' },
-        { tid:'p3',  ident:'Ancient oak — estimated 300 years old',       notes:'Girth 6.2m. Featured in local history books.',          rating:'4' },
-        { tid:'p4',  ident:'Victorian mill pond — now a nature reserve',  notes:'Kingfishers regularly seen. No fishing.',               rating:'4' },
-        // Heritage trail favourites
-        { tid:'p6',  ident:'Roman milestone — 3rd century AD',            notes:'Latin inscription partially legible. Scheduled monument.', rating:'5' },
-        { tid:'p7',  ident:'14th century market cross — fully restored',  notes:'Listed Grade I. Market held here until 1820.',          rating:'5' },
-        { tid:'p8',  ident:'Grade II listed farmhouse c.1680',            notes:'Original mullion windows intact. Private property — view from road.', rating:'3' },
-        { tid:'p9',  ident:'Bronze Age round barrow — c.2000 BC',         notes:'Scheduled Ancient Monument. Do not disturb.',           rating:'4' },
-        // Bike ride favourites
-        { tid:'p11', ident:'Picnic area with river views',                notes:'Tables and benches. Good stop for lunch.',              rating:'4' },
-        { tid:'p12', ident:'RSPB wildlife hide — 8 species recorded',     notes:'Binoculars useful. Dawn visits recommended.',           rating:'5' },
-        { tid:'p13', ident:'The Riverside Café — excellent coffee',       notes:'Open 9-5 daily. Homemade cake. Cycle rack available.',  rating:'5' },
-        { tid:'p14', ident:'Ancient stepping stones — river crossing',    notes:'Passable in dry weather. Slippery when wet.',           rating:'4' },
-    ];
-
-    // Route offsets — all place dx/dy values sit on or very near these paths
-    const routeOffsets = {
-        // Village Walk: circular route going N then W then back
-        walk: [
-            [0,0],[5,-5],[-5,-10],[-10,-15],[-8,-8],[-5,0],
-            [0,5],[5,10],[10,15],[8,20],[5,35],[5,55],[5,70],
-            [-5,75],[-30,75],[-50,65],[-60,50],[-58,35],[-55,20],
-            [-50,10],[-40,0],[-25,-5],[-10,-8],[0,0]
-        ],
-        // Heritage Trail: linear W to E along bottom
-        heritage: [
-            [-70,-18],[-55,-17],[-40,-15],[-25,-13],
-            [-10,-10],[5,-9],[20,-10],[35,-11],
-            [50,-10],[65,-8],[75,-5]
-        ],
-        // Bike Ride: large loop going SE then SW
-        bike: [
-            [0,0],[10,-5],[20,-8],[30,-12],[40,-20],
-            [52,-35],[60,-48],[65,-55],[62,-65],
-            [50,-72],[30,-75],[10,-72],[-10,-68],
-            [-30,-58],[-45,-48],[-50,-40],[-50,-28],
-            [-40,-18],[-25,-10],[-10,-5],[0,0]
-        ],
-    };
-
-        const map = {
-        id: sid,
-        name: '🟢 Demo Map — Try Me!',
-        description: "Welcome to Trekta! This demo map shows what the app can do. Open it to explore the map, browse the places, routes and journeys — then delete it when you're ready to start your own map.",
-        mapType: 'General',
-        status: 'Active',
-        isDemo: true,
-        demoPending: true,          // coordinates not yet applied — waiting for GPS on first open
-        demoPhotos: photos,         // stored here until coordinates are applied
-        demoPlaceDefs: placeDefs,
-        demoFindDefs: findDefs,
-        demoRouteOffsets: routeOffsets,
-        dateCreated: now,
-        dateLastChanged: now,
-        permissionFrom: 'Demo Permission', permissionType: 'Written',
-        permissionDateGranted: '', permissionExpiry: '',
-        permissionNotes: 'This is demo data — no real permission required!',
-        areaType: 'Open Country', landUseCurrent: 'Mixed',
-        soilType: 'Mixed', groundRating: 'Good', mineralisationLevel: 'N/A',
-        weather: 'Sunny', recentRain: 'None', temperature: '18°C',
-        purpose: ['Leisure', 'Exercise'], expectedPeriod: 'N/A',
-        accessNotes: 'Park responsibly. Close all gates behind you.',
-        hazards: [],
-        overallProductivity: 'Excellent', wouldVisitAgain: 'Yes',
-        mapObservations: 'An excellent area for exploring. Many interesting features across the whole site.',
-        targets: [], tracks: [], finds: [],
-        photoData: '', photos: [],
-    };
-
-    maps.unshift(map);
-    saveMapsToLocalStorage();
-    localStorage.setItem(DEMO_KEY, '1');
-    console.log('Trekta demo map shell created — awaiting GPS on first open.');
-}
 
         /** Renders the current page content into the main container. */
         function render() {
@@ -14116,6 +13843,11 @@ const permissionNotes = (document.getElementById('map-permission-notes')?.value 
         mapPhotoRef: primaryRef,
         mapPhotoData: photoRefs.length > 0 ? '' : primaryDataUrl
     };
+
+    // optional folder: a typed new name wins over the list
+    const folder = ((form.querySelector('#new-map-folder-new') || {}).value || '').trim()
+        || ((form.querySelector('#new-map-folder-sel') || {}).value || '');
+    if (folder) { newMap.folder = folder; mapFolderSaveList(mapFolderNames().concat([folder])); }
 
     // 3. Add the new map to the start of the list
     maps.unshift(newMap);
@@ -16702,7 +16434,7 @@ function handlePlaceAction(element) {
 // save as ZIP, Recently deleted (30 days), search, sort and storage used.
 // =====================================================================
 let mapLibQuery = '', mapMenuOpenId = null, mapMenuMode = '', mapLibNewFolderOpen = false;
-let mapLibSort = (() => { try { return localStorage.getItem('trekta_map_sort') || 'used'; } catch (e) { return 'used'; } })();
+let mapLibSort = 'used';
 const MAP_BIN_KEY = 'trekta_map_bin_v1', MAP_BIN_DAYS = 30;
 function mapLibSetSort(v) { mapLibSort = v; try { localStorage.setItem('trekta_map_sort', v); } catch (e) {} render(); }
 function mapFolderNames() {
@@ -16915,9 +16647,11 @@ function mapMenuHtml(map) {
     if (!expandedMapIds.has(map.id) && map.status !== 'Open') return '';
     const mode = mapMenuOpenId === map.id ? mapMenuMode : '';
     const moreOpen = mapMoreOpen.has(map.id) || !!mode;
-    const moreHead = `<button type="button" onclick="event.stopPropagation();mapMoreToggle('${map.id}')" style="display:flex;align-items:center;width:100%;background:none;border:0;padding:0;text-align:left;">
-        <span style="flex:1;font-size:15px;font-weight:700;color:#374151;">More for this map</span><i class="fas fa-chevron-${moreOpen ? 'up' : 'down'}" style="color:#6b7280;"></i></button>`;
-    if (!moreOpen) return `<div onclick="event.stopPropagation()" style="margin-top:12px;padding:12px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0;">${moreHead}</div>`;   // V1.951: the menu sits at the bottom of the opened card
+    const moreHead = `<button type="button" onclick="event.stopPropagation();mapMoreToggle('${map.id}')" style="display:flex;align-items:center;gap:10px;width:100%;background:#f1f5f9;border:0!important;box-shadow:none!important;border-radius:0!important;margin:0;padding:14px 16px;text-align:left;">
+        <i class="fas fa-sliders-h" style="color:#475569;"></i><span style="flex:1;font-size:15px;font-weight:700;color:#374151;">More for this map</span><i class="fas fa-chevron-${moreOpen ? 'up' : 'down'}" style="color:#475569;"></i></button>`;
+    const moreBox = 'margin-top:12px;border-radius:14px;border:1px solid #cbd5e1;overflow:hidden;background:#fff;';
+    const item = (on, icon, label, col) => `<button type="button" onclick="${on}" style="display:flex;align-items:center;gap:14px;width:100%;padding:14px 16px;background:#fff;border:0!important;border-top:1px solid #e2e8f0!important;border-radius:0!important;box-shadow:none!important;margin:0;font-weight:600;font-size:16px;text-align:left;color:${col || '#1f2937'};"><i class="fas ${icon}" style="width:22px;text-align:center;color:${col || '#15803d'};"></i>${label}</button>`;
+    if (!moreOpen) return `<div onclick="event.stopPropagation()" style="${moreBox}">${moreHead}</div>`;   // V1.951: the menu sits at the bottom of the opened card
     const isOpen = map.status === 'Open';
     const btn = (on, icon, label, col) => `<button type="button" onclick="${on}" style="display:flex;align-items:center;gap:8px;justify-content:center;padding:10px 8px;border-radius:10px;border:1px solid ${col};color:${col};background:#fff;font-weight:700;font-size:14px;"><i class="fas ${icon}"></i>${label}</button>`;
     let body = '';
@@ -16952,46 +16686,28 @@ function mapMenuHtml(map) {
             <input id="map-folder-new-${map.id}" type="text" placeholder="…or type a new folder name" class="w-full border border-gray-300 rounded-md p-2 text-sm" style="margin-top:6px;">
             <div style="display:flex;gap:8px;margin-top:8px;">${btn(`mapMenuOpenId='${map.id}';mapMenuMode='';render()`, 'fa-arrow-left', 'Back', '#6b7280')}${btn(`mapMoveToFolder('${map.id}')`, 'fa-folder', 'Move', '#b45309')}</div>`;
     } else {
-        body = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-            ${btn(`mapMenuOpenId='${map.id}';mapMenuMode='rename';render()`, 'fa-pen', 'Rename', '#374151')}
-            ${btn(`mapMenuOpenId='${map.id}';mapMenuMode='duplicate';render()`, 'fa-copy', 'Duplicate', '#1d4ed8')}
-            ${btn(`mapMenuOpenId='${map.id}';mapMenuMode='folder';render()`, 'fa-folder', map.folder ? 'Change folder' : 'Move to folder', '#b45309')}
-            ${isOpen ? '' : (map.status === 'Archived' ? btn(`mapSetArchived('${map.id}', false)`, 'fa-box-open', 'Restore', '#0f766e') : btn(`mapSetArchived('${map.id}', true)`, 'fa-archive', 'Archive', '#0f766e'))}
-            ${btn(`mapSaveAsZip('${map.id}')`, 'fa-file-archive', 'Save as ZIP', '#0369a1')}
-            ${btn(`mapMenuOpenId='${map.id}';mapMenuMode='share';render()`, 'fa-share-alt', 'Share as ZIP', '#4f46e5')}
-            ${isOpen ? btn(`mapMenuOpenId='${map.id}';mapMenuMode='merge';render()`, 'fa-compress-arrows-alt', 'Merge maps into this one', '#0d9488') : ''}
-            ${isOpen ? '' : btn(`mapMenuOpenId='${map.id}';mapMenuMode='delete';render()`, 'fa-trash', 'Delete', '#dc2626')}
+        body = `<div>
+            ${item(`mapMenuOpenId='${map.id}';mapMenuMode='rename';render()`, 'fa-pen', 'Rename')}
+            ${item(`mapMenuOpenId='${map.id}';mapMenuMode='duplicate';render()`, 'fa-copy', 'Duplicate')}
+            ${item(`mapMenuOpenId='${map.id}';mapMenuMode='folder';render()`, 'fa-folder', map.folder ? 'Change folder' : 'Move to folder')}
+            ${isOpen ? '' : (map.status === 'Archived' ? item(`mapSetArchived('${map.id}', false)`, 'fa-box-open', 'Restore') : item(`mapSetArchived('${map.id}', true)`, 'fa-archive', 'Archive'))}
+            ${item(`mapSaveAsZip('${map.id}')`, 'fa-file-archive', 'Save as ZIP')}
+            ${item(`mapMenuOpenId='${map.id}';mapMenuMode='share';render()`, 'fa-share-alt', 'Share as ZIP')}
+            ${isOpen ? item(`mapMenuOpenId='${map.id}';mapMenuMode='merge';render()`, 'fa-compress-arrows-alt', 'Merge maps into this one') : ''}
+            ${isOpen ? '' : item(`mapMenuOpenId='${map.id}';mapMenuMode='delete';render()`, 'fa-trash', 'Delete', '#dc2626')}
             </div>
-            ${isOpen ? '<p style="font-size:12px;color:#6b7280;margin-top:6px;">Close the map to archive or delete it.</p>' : ''}
-            <p style="font-size:12px;color:#6b7280;margin-top:6px;"><strong>To free up space:</strong> Save as ZIP (keep the file on a computer or cloud drive), then Delete. The ZIP can be imported again any time.</p>`;
+            ${isOpen ? '<p style="font-size:13px;color:#64748b;margin:0;padding:10px 16px;border-top:1px solid #e2e8f0;">Close the map to archive or delete it.</p>' : ''}
+            <p style="font-size:13px;color:#64748b;margin:0;padding:10px 16px;border-top:1px solid #e2e8f0;"><strong>To free up space:</strong> Save as ZIP (keep the file on a computer or cloud drive), then Delete. The ZIP can be imported again any time.</p>`;
     }
-    return `<div onclick="event.stopPropagation()" style="margin-top:12px;padding:12px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0;">${moreHead}<div style="margin-top:10px;">${body}</div></div>`;
+    return `<div onclick="event.stopPropagation()" style="${moreBox}">${moreHead}<div style="${mode ? 'padding:12px;' : ''}">${body}</div></div>`;
 }
-/** My Maps: search, sort, folders, archive and Recently deleted. */
+/** My Maps: folders, archive, Create new folder and Recently deleted. Maps list last used first. */
 function renderMapLibraryHtml(activeMaps, archivedMaps, openMap) {
     const card = m => renderMapCard(m, false);
-    const q = mapLibQuery.trim();
     setTimeout(() => mapSizeCompute(maps.filter(m => m && m.status !== 'Open').concat(openMap ? [openMap] : [])), 50);
-    const toolbar = `
-    <div class="mb-3" style="display:flex;flex-direction:column;gap:12px;">
-        <div class="relative"><i class="fas fa-search" style="position:absolute;left:16px;top:50%;transform:translateY(-50%);color:#6b7280;font-size:18px;"></i>
-            <input id="map-lib-search" type="search" value="${escapeHtml(mapLibQuery)}" oninput="mapLibSearchInput(this)" placeholder="Search maps"
-                   class="w-full bg-white" style="padding:0 16px 0 46px;height:58px;border:2px solid #111;border-radius:14px;font-size:18px;"></div>
-        <select onchange="mapLibSetSort(this.value)" class="w-full bg-white" style="height:58px;padding:0 16px;border:2px solid #111;border-radius:14px;font-size:18px;" title="Sort">
-            <option value="used" ${mapLibSort === 'used' ? 'selected' : ''}>Sort by: last used</option>
-            <option value="name" ${mapLibSort === 'name' ? 'selected' : ''}>Sort by: name</option>
-            <option value="new" ${mapLibSort === 'new' ? 'selected' : ''}>Sort by: newest</option></select>
-        <button type="button" onclick="mapLibNewFolderOpen=!mapLibNewFolderOpen;render()" class="w-full font-bold" style="height:58px;border:2px solid #111;border-radius:14px;background:#fffbeb;color:#b45309;font-size:18px;"><i class="fas fa-folder-plus" style="margin-right:8px;"></i>Create new folder</button>
-    </div>
-    ${mapLibNewFolderOpen ? `<div class="flex gap-2 mb-3"><input id="map-lib-new-folder" type="text" placeholder="Folder name, e.g. Cornwall 2026" class="flex-1 border border-gray-300 rounded-lg p-2 text-sm">
-        <button type="button" onclick="mapFolderCreate()" class="rounded-lg text-white font-bold px-4" style="background:#b45309;">Make</button></div>` : ''}`;
-    if (q) {
-        const hits = mapLibSorted(activeMaps.concat(archivedMaps).filter(m => mapMatches(m, q)));
-        return toolbar + `<div class="text-sm text-gray-600 mb-2">${hits.length} map${hits.length === 1 ? '' : 's'} found</div><div class="space-y-4 mb-8">${hits.map(card).join('') || buildEmptyStateHtml('fa-search', 'Nothing found', 'Try another word.')}</div>`;
-    }
     const folders = mapFolderNames();
     const loose = mapLibSorted(activeMaps.filter(m => !m.folder || !folders.includes(m.folder)));
-    let html = toolbar;
+    let html = '';
     folders.forEach(f => {
         const inF = mapLibSorted(activeMaps.filter(m => m.folder === f)), open = mapFolderIsOpen(f), key = mapFolderKey(f);
         const editing = mapMenuOpenId === 'folder:' + f;
@@ -17019,6 +16735,9 @@ function renderMapLibraryHtml(activeMaps, archivedMaps, openMap) {
                 <span class="text-sm text-gray-600">${archivedMaps.length}</span><i class="fas ${open ? 'fa-chevron-up' : 'fa-chevron-down'} text-gray-400"></i></div>
             ${open ? `<div class="space-y-4 px-2 pb-3">${mapLibSorted(archivedMaps).map(card).join('')}</div>` : ''}</div>`;
     }
+    html += `<button type="button" onclick="mapLibNewFolderOpen=!mapLibNewFolderOpen;render()" class="w-full font-bold mb-3" style="height:58px;border:2px solid #111;border-radius:14px;background:#fffbeb;color:#b45309;font-size:18px;"><i class="fas fa-folder-plus" style="margin-right:8px;"></i>Create new folder</button>
+    ${mapLibNewFolderOpen ? `<div class="flex gap-2 mb-3"><input id="map-lib-new-folder" type="text" placeholder="Folder name, e.g. Cornwall 2026" class="flex-1 border border-gray-300 rounded-lg p-2 text-sm">
+        <button type="button" onclick="mapFolderCreate()" class="rounded-lg text-white font-bold px-4" style="background:#b45309;">Make</button></div>` : ''}`;
     const bin = mapBin();
     if (bin.length) {
         const open = mapFolderIsOpen('__bin');
@@ -17182,6 +16901,14 @@ function renderHomePage() {
                     </button>
                 </div>
 
+
+                <div class="mb-4">
+                    <label for="new-map-folder-sel" class="block text-sm font-medium text-gray-700">Folder</label>
+                    <select id="new-map-folder-sel" class="mt-1 block w-full border border-gray-300 rounded-md p-2 bg-white">
+                        <option value="">No folder</option>
+                        ${mapFolderNames().map(f => `<option value="${escapeHtml(f)}">${escapeHtml(f)}</option>`).join('')}</select>
+                    <input type="text" id="new-map-folder-new" placeholder="…or type a new folder name" class="mt-2 block w-full border border-gray-300 rounded-md p-2 text-sm">
+                </div>
 
                 <div class="flex gap-3 mt-6">
                     <button type="button" onclick="closeNewMapModal()"
@@ -22294,16 +22021,6 @@ return `
   <p class="text-xs text-gray-500 mt-2">Trekta stores your data only on your device. No accounts, no analytics, no advertising.</p>
 </div>
 
-<!-- Recreate Demo Map -->
-            <div class="mt-6 border-t border-gray-200 pt-5">
-                <h3 class="text-lg font-semibold text-gray-700 mb-2">Demo Map</h3>
-                <p class="text-sm text-gray-600 mb-3">If you have deleted the demo map and would like it back, tap the button below. It will reappear on the My Maps tab ready to open outdoors.</p>
-                <button id="recreate-demo-btn"
-                        class="w-full bg-indigo-600 text-white font-bold py-2 px-4 rounded-lg shadow-md hover:bg-indigo-700 transition duration-150">
-                    <i class="fas fa-play-circle mr-1"></i> Recreate Demo Map
-                </button>
-            </div>
-
 <!-- GPS Controls -->
             <div class="mt-6 bg-white p-4 rounded-xl shadow-lg border-l-4 border-green-500 mb-6">
                 <h4 class="text-lg font-semibold text-green-700 mb-2">
@@ -24469,23 +24186,6 @@ if (routeVisibilityToggles && routeVisibilityToggles.length > 0) {
     const resetBtn = document.getElementById('reset-all-data-btn');
     if (resetBtn) resetBtn.addEventListener('click', resetAllAppData);
 
-    const recreateDemoBtn = document.getElementById('recreate-demo-btn');
-    if (recreateDemoBtn) recreateDemoBtn.addEventListener('click', () => {
-        // Remove any existing demo map (broken or otherwise) and recreate fresh
-        const existingIdx = maps.findIndex(s => s.isDemo);
-        if (existingIdx !== -1) {
-            // Also remove its favourites
-            const existingId = maps[existingIdx].id;
-            favourites = favourites.filter(f => f.mapId !== existingId);
-            maps.splice(existingIdx, 1);
-        }
-        localStorage.removeItem('trekta_demo_created_v1');
-        localStorage.removeItem('trekta_demo_created_v2');
-        createDemoMapIfNeeded();
-        showMessage('Demo map recreated — find it on the My Maps tab.', 'success');
-        render();
-    });
-
     // 4. Photo Settings
     const maxWidthInput = document.getElementById('max-photo-width-input');
     const savePhotoBtn = document.getElementById('save-photo-settings-btn');
@@ -24662,7 +24362,6 @@ if (sortByDateBtn) {
         });
         
     loadDataFromLocalStorage();
-    if (localStorage.getItem('trektaMapsInIdb') !== '1') createDemoMapIfNeeded();
     attachNavDelegationOnce();   // your delegated nav handler
 
     
