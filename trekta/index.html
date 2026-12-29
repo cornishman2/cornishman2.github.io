@@ -2017,8 +2017,8 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.058';         // change whenever you publish (also the header)
-const APP_BUILD = '2026-12-27';      // optional, you can keep as a date string
+const APP_VERSION = '2.059';         // change whenever you publish (also the header)
+const APP_BUILD = '2026-12-29';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
         
@@ -3265,6 +3265,15 @@ async function copyText(text, what) {
 /** Google Maps link for a spot (Google's documented "Maps URLs" format; on Android it opens the Google Maps app). */
 function googleMapsUrl(lat, lon) {
     return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(Number(lat).toFixed(6) + ',' + Number(lon).toFixed(6));
+}
+/** V2.059: "Drive here" on a place: Google Maps driving directions from wherever you are now. Nothing for a place with no position. */
+function driveHereHtml(place) {
+    const c = parseLatLonStr(place && place.coordinates);
+    if (!c || !isFinite(c.lat) || !isFinite(c.lon)) return '';
+    const url = 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(Number(c.lat).toFixed(6) + ',' + Number(c.lon).toFixed(6)) + '&travelmode=driving';
+    return `<a href="${url}" data-drive-here target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Driving directions in Google Maps, from where you are now"
+        class="w-full mt-2 inline-flex items-center justify-center px-3 py-3 rounded-md text-sm font-semibold no-underline" style="background:#1d4ed8;color:#fff;text-decoration:none;">
+        <i class="fas fa-car mr-2"></i> Drive here</a>`;
 }
 /** Copy chips for a position: decimal lat, lon and, in Great Britain, the OS grid reference, plus a Google Maps button.
  *  V1.891: each is a full-width row, one under the other (as in Detekta). */
@@ -6018,7 +6027,7 @@ TOURS.places = { title: 'Places in depth', mins: 4, icon: 'fa-map-marker-alt', s
     { page: 'Places', setup: () => { placesFilterExpanded = true; }, target: () => { const b = document.querySelector('[onclick="placeSortMode=\'date\';render()"]'); return b ? b.parentElement : null; },
       text: "On the Places tab, the newest places are at the top. Under Search and Filter you can find a place by name, sort them by type instead, or show only some." },
     { page: 'Places', setup: () => { expandedPlaceIds.add('__tp1'); }, target: () => TOUR_PC('__tp1'),
-      text: "Tap a place to open it. Navigate, Centre Map and Favourite are there straight away. Everything else is in sections underneath - Details, Notes, Coordinates and More actions - so the card stays short. Tap a section to open it." },
+      text: "Tap a place to open it. Navigate, Centre Map, Favourite and Drive here are there straight away. Everything else is in sections underneath - Details, Notes, Coordinates and More actions - so the card stays short. Tap a section to open it." },
     { page: 'Places', setup: () => { expandedPlaceIds.add('__tp1'); placeCardOpenSections.add('__tp1:details'); }, target: () => { const b = TOUR_PC('__tp1') && TOUR_PC('__tp1').querySelector('[onclick^="setInlinePlaceStatus"]'); return b ? b.parentElement.parentElement : null; },
       text: "Set its status, such as Visited, Not visited or To return. You can also give it a rating out of five." },
     { page: 'Places', setup: () => { expandedPlaceIds.add('__tp1'); placeCardOpenSections.add('__tp1:notes'); }, target: () => document.getElementById('inline-notes-__tp1'),
@@ -6189,7 +6198,7 @@ TOURS.places = { title: 'Places in depth', mins: 4, icon: 'fa-map-marker-alt', s
     { page: 'Places', setup: () => { placesFilterExpanded = true; }, target: () => { const b = document.querySelector('[onclick="placeSortMode=\'date\';render()"]'); return b ? b.parentElement : null; },
       text: "On the Places tab, the newest places come first. Open Search and Filter to find a place by name, sort them by type instead, or show only some, such as places you still want to visit." },
     { page: 'Places', setup: () => { expandedPlaceIds.add('__tp1'); }, target: () => TOUR_PC('__tp1'),
-      text: "Tap a place to open it. The coloured stripe down its side shows its type at a glance. Navigate, Centre Map and Favourite are there straight away, and the rest is in sections underneath - Photos, Details, Notes, Coordinates and More actions. Tap a section to open it." },
+      text: "Tap a place to open it. The coloured stripe down its side shows its type at a glance. Navigate, Centre Map, Favourite and Drive here are there straight away, and the rest is in sections underneath - Photos, Details, Notes, Coordinates and More actions. Tap a section to open it." },
     { page: 'Places', setup: () => { expandedPlaceIds.add('__tp1'); placeCardOpenSections.add('__tp1:details'); }, target: () => { const b = TOUR_PC('__tp1') && TOUR_PC('__tp1').querySelector('[onclick^="setInlinePlaceStatus"]'); return b ? b.parentElement.parentElement : null; },
       text: "Tap a status, such as Visited, Not visited or To return, and tap a star rating. Later you can filter by these, for example to find every place you still want to revisit." },
     { page: 'Places', setup: () => { expandedPlaceIds.add('__tp1'); placeCardOpenSections.add('__tp1:notes'); }, target: () => document.getElementById('inline-notes-__tp1'),
@@ -6258,11 +6267,13 @@ TOURS.navigate = { title: 'Navigate & Google Maps', mins: 3, icon: 'fa-location-
       text: "A pink dashed line runs straight from you to the place. Walk so that you stay on the line. It works with no internet connection, so it's ideal across fields, on beaches and in the hills, but it doesn't know about roads, walls or rivers." },
     { page: 'Compass', target: () => { const b = document.querySelector('#nav-bar button[onclick*="clearNavigationPlace"]'); return b || document.getElementById('nav-bar') || tourVisible('#place-map-container'); },
       text: "When you've finished, tap the cross on the bar to stop navigating." },
-    { page: 'Places', setup: () => { try { clearNavigationPlace(); } catch (e) {} expandedPlaceIds.add('__tp3'); placeCardOpenSections.add('__tp3:coordinates'); }, target: () => TOUR_PC('__tp3') && TOUR_PC('__tp3').querySelector('a[href*="google.com/maps"]'),
-      text: "For directions along roads and paths, tap Google Maps on the place. Google Maps opens with the place marked on its map." },
+    { page: 'Places', setup: () => { try { clearNavigationPlace(); } catch (e) {} expandedPlaceIds.add('__tp3'); }, target: () => TOUR_PC('__tp3') && TOUR_PC('__tp3').querySelector('[data-drive-here]'),
+      text: "If you're driving, tap Drive here. Google Maps opens with driving directions from where you are now to the place." },
+    { page: 'Places', setup: () => { expandedPlaceIds.add('__tp3'); placeCardOpenSections.add('__tp3:coordinates'); }, target: () => TOUR_PC('__tp3') && TOUR_PC('__tp3').querySelector('a[href*="google.com/maps/search"]'),
+      text: "For walking or public transport, tap Google Maps in the Coordinates section. Google Maps opens with the place marked on its map." },
     { img: TOUR_GM_PICTURE,
-      text: "In Google Maps, tap Directions, choose driving, walking or public transport, then tap Start. When you get there, come back to Trekta. Google Maps needs an internet connection." },
-    { text: "Which should you use? Navigate for a straight line on foot, across open country, or with no internet connection. Google Maps for driving, or for finding the way along roads and paths. That's finding your way back." }
+      text: "In Google Maps, tap Directions, choose walking or public transport, then tap Start. When you get there, come back to Trekta. Google Maps needs an internet connection." },
+    { text: "Which should you use? Navigate for a straight line on foot, across open country, or with no internet connection. Drive here for driving, and Google Maps for finding the way along roads and paths. That's finding your way back." }
 ] };
 TOURS.journeys = { title: 'Journeys', mins: 3, icon: 'fa-route', steps: [
     { text: "Journeys are saved by themselves, without you pressing anything, whenever you travel with Trekta open and your location on: walks, runs, bike rides, car and train trips, and flights. It's like a diary of where you've been." },
@@ -6903,7 +6914,7 @@ function renderHelpPage() {
         <p class="text-sm text-gray-700 mb-3">Tap <strong>Log New Place</strong>. The place is saved where you are standing, named Place 1, Place 2, and so on in that map, and its card opens with the cursor in <strong>Name</strong>, so you can type a better name straight away. GPS coordinates and altitude are logged automatically.</p>
 
         <p class="text-sm font-bold text-gray-700 mb-1">Place cards</p>
-        <p class="text-sm text-gray-700 mb-3">Each place card shows the category icon, name, type, rating, and status badge. If the place has a photo, a small thumbnail appears in the top-right corner of the collapsed card. Tap to expand: Navigate, Centre Map and Favourite are there straight away, and Photos, Details, Notes, Coordinates and More actions are in sections underneath. Tap a section to open it.</p>
+        <p class="text-sm text-gray-700 mb-3">Each place card shows the category icon, name, type, rating, and status badge. If the place has a photo, a small thumbnail appears in the top-right corner of the collapsed card. Tap to expand: Navigate, Centre Map, Favourite and Drive here are there straight away, and Photos, Details, Notes, Coordinates and More actions are in sections underneath. Tap a section to open it.</p>
 
         <p class="text-sm font-bold text-gray-700 mb-1">Editing a place</p>
         <p class="text-sm text-gray-700 mb-3">Tap a place card to expand it, then open its <strong>Details</strong> section. Everything can be changed where you see it: Name, Type, Rating and Status in Details, and Notes in its own section. Each change saves itself, and a green <strong>Saved</strong> appears beside the box you changed. Changed your mind? <strong>Undo changes</strong> puts the place back as it was when you opened the card. Closing the card keeps the changes. If you clear the name, Trekta fills it in as the next Place number in that map.</p>
@@ -6913,7 +6924,8 @@ function renderHelpPage() {
 
         <p class="text-sm font-bold text-gray-700 mb-1">Place actions</p>
         <div class="text-sm text-gray-700 space-y-1 mb-2">
-          <div><strong>Navigate</strong> — opens the Map with a pink dashed line from your position to the place, and a bar showing the distance and direction (e.g. <em>85 m south-east</em>), worked out from GPS so it doesn't matter which way you hold the phone. It tells you when you've arrived; <strong>✕</strong> stops it. It's a straight line — use the Google Maps button for a route by road.</div>
+          <div><strong>Navigate</strong> — opens the Map with a pink dashed line from your position to the place, and a bar showing the distance and direction (e.g. <em>85 m south-east</em>), worked out from GPS so it doesn't matter which way you hold the phone. It tells you when you've arrived; <strong>✕</strong> stops it. It's a straight line — use <strong>Drive here</strong> for a route by road.</div>
+          <div><strong>Drive here</strong> — opens Google Maps with driving directions from where you are now to the place. Needs an internet connection. Not shown for a place with no position.</div>
           <div><strong>Centre Map</strong> — opens the Map zoomed in on this place, with a pulsing ring round its pin.</div>
           <div><strong>Show QR</strong> — in <strong>More actions</strong>; shows a QR code for the place location.</div>
           <div><strong>&#9825; Favourite</strong> — marks as favourite (&#9829; shown on map and card, larger pin).</div>
@@ -17696,6 +17708,8 @@ function renderPlaceCard(place, mapId) {
                         ${place.favourite ? '♥ Unfavourite' : '♡ Favourite'}
                     </button>
                 </div>
+
+                ${driveHereHtml(place)}
 
                 <div class="mt-2">${tkSelectHtml(place, mapId)}</div>
 
