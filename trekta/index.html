@@ -1342,16 +1342,27 @@ const tkTripExpanded = new Set();
 function tkPlan() { return (Array.isArray(maps) ? maps : []).find(m => m && m.status === 'Open' && !m.deleted) || null; }
 /* 0 not planned, -1 want to visit, 1.. trip number */
 function tkTripOf(t) { return t && !t.deleted && t.intendedDestination ? (Number(t.trip) || -1) : 0; }
+/* V2.055 (Laurence): a place can be on more than one trip. It stays ONE place:
+   trip holds its first trip number, alsoTrips any others. */
+function tkTripsOf(t) {
+    const first = tkTripOf(t); if (first <= 0) return first ? [-1] : [];
+    return [...new Set([first].concat((t.alsoTrips || []).map(Number).filter(n => n > 0)))].sort((a, b) => a - b);
+}
+function tkOn(t, n) { return tkTripsOf(t).includes(n); }
+function tkAddTrip(t, n) { const list = tkTripsOf(t).filter(x => x > 0); if (!list.includes(n)) list.push(n); tkSetTrips(t, list); }
+/* off one trip; off its only trip it becomes Want to visit */
+function tkLeaveTrip(t, n) { if (!tkOn(t, n)) return; const list = tkTripsOf(t).filter(x => x !== n && x > 0); if (list.length) tkSetTrips(t, list); else tkSetTrip(t, -1); }
+function tkSetTrips(t, list) { list = list.slice().sort((a, b) => a - b); tkSetTrip(t, list[0]); if (list.length > 1) t.alsoTrips = list.slice(1); }
 function tkTripName(n) { return n < 0 ? 'Want to visit' : 'Trip ' + n; }
-function tkTripNumbers(plan) { return [...new Set(((plan && plan.targets) || []).map(tkTripOf).filter(n => n > 0))].sort((a, b) => a - b); }
+function tkTripNumbers(plan) { return [...new Set(((plan && plan.targets) || []).flatMap(tkTripsOf).filter(n => n > 0))].sort((a, b) => a - b); }
 function tkTripGroups(plan) { const n = tkTripNumbers(plan); if (((plan && plan.targets) || []).some(t => tkTripOf(t) < 0)) n.push(-1); return n; }
 function tkName(t) { return (t && t.description) || 'Unnamed place'; }
 function tkCoords(t) { const c = t && parseLatLonStr(t.coordinates); return c && isFinite(c.lat) && isFinite(c.lon) ? { lat: Number(c.lat), lon: Number(c.lon) } : null; }
 function tkDist(a, b) { const r = Math.PI / 180, x = (b.lon - a.lon) * r * Math.cos((a.lat + b.lat) * r / 2), y = (b.lat - a.lat) * r; return Math.hypot(x, y) * 6371000; }
 function tkPlaces(plan) { return ((plan && plan.targets) || []).filter(t => t && !t.deleted && tkCoords(t)); }
 function tkById(plan, id) { return tkPlaces(plan).find(t => String(t.id) === String(id)) || null; }
-function tkTripPlaces(plan, n) { return ((plan && plan.targets) || []).filter(t => tkTripOf(t) === n); }
-function tkSetTrip(t, n) { t.intendedDestination = !!n; if (n) t.trip = n; else delete t.trip; t.dateLastChanged = Date.now(); }
+function tkTripPlaces(plan, n) { return ((plan && plan.targets) || []).filter(t => tkOn(t, n)); }
+function tkSetTrip(t, n) { t.intendedDestination = !!n; if (n) t.trip = n; else delete t.trip; delete t.alsoTrips; t.dateLastChanged = Date.now(); }
 function tkSave(plan) { if (plan) plan.dateLastChanged = Date.now(); saveMapsToLocalStorage(); }
 function tkRefresh() { try { if (currentPage === 'Compass') refreshCompassPanels(); } catch (e) {} try { refreshExploreRoutes(); } catch (e) {} tkDraw(); }
 function tkFit(list, most) {
@@ -1367,13 +1378,33 @@ function tkShowPlace(id) { const plan = tkPlan(), t = tkById(plan, id); if (t) c
 function tkSelectHtml(place, mapId) {
     const plan = maps.find(m => String(m.id) === String(mapId)); if (!plan) return '';
     if (plan.master) return tkMoveHtml(place);
-    const cur = tkTripOf(place), nums = tkTripNumbers(plan), next = nums.length ? nums[nums.length - 1] + 1 : 1;
-    return `<div><label class="block text-sm font-bold text-gray-800 mb-1">Plan to visit</label>
-        <select class="w-full rounded-md p-3 font-bold" style="border:2px solid ${cur ? '#92400e' : '#d1d5db'};background:${cur ? '#fef3c7' : '#fff'};font-size:16px;" onchange="tkChooseTrip('${place.id}','${mapId}',this.value)">
+    const on = tkTripsOf(place).filter(n => n > 0), cur = tkTripOf(place), nums = tkTripNumbers(plan), next = nums.length ? nums[nums.length - 1] + 1 : 1;
+    const box = 'class="w-full rounded-md p-3 font-bold" style="border:2px solid ' + (cur ? '#92400e' : '#d1d5db') + ';background:' + (cur ? '#fef3c7' : '#fff') + ';font-size:16px;"';
+    const trips = nums.filter(n => !on.includes(n)).map(n => `<option value="${n}">Trip ${n}</option>`).join('') + `<option value="${next}">New trip: Trip ${next}</option>`;
+    if (!on.length) return `<div><label class="block text-sm font-bold text-gray-800 mb-1">Plan to visit</label>
+        <select ${box} onchange="tkChooseTrip('${place.id}','${mapId}',this.value)">
         <option value="0" ${cur ? '' : 'selected'}>Not planned</option>
-        <option value="-1" ${cur < 0 ? 'selected' : ''}>★ Want to visit</option>
-        ${nums.map(n => `<option value="${n}" ${n === cur ? 'selected' : ''}>Trip ${n}</option>`).join('')}
-        <option value="${next}">New trip: Trip ${next}</option></select></div>`;
+        <option value="-1" ${cur < 0 ? 'selected' : ''}>★ Want to visit</option>${trips}</select></div>`;
+    return `<div><label class="block text-sm font-bold text-gray-800 mb-1">Plan to visit</label>${on.map(n => `
+        <div class="flex items-center gap-2 mb-2"><span class="flex-1 rounded-md p-3 font-bold text-gray-800" style="border:2px solid #92400e;background:#fef3c7;">Trip ${n}</span>
+        <button type="button" class="flex-none rounded-md px-3 py-3 font-bold text-sm border border-gray-300 bg-white text-gray-800" onclick="tkTakeOff('${place.id}','${mapId}',${n})" aria-label="Take off Trip ${n}">Take off</button></div>`).join('')}
+        <select ${box} aria-label="Add to another trip" onchange="tkAddAnother('${place.id}','${mapId}',this.value)">
+        <option value="0" selected>Add to another trip...</option>${trips}</select></div>`;
+}
+function tkCardChanged(plan, t, text) {
+    tkSave(plan); showMessage(text, 'success');
+    if (currentPage === 'Compass') refreshCompassPanels(); else render();
+    tkDraw();
+}
+function tkCardPlace(id, mapId) { const plan = maps.find(m => String(m.id) === String(mapId)); const t = plan && (plan.targets || []).find(x => String(x.id) === String(id)); return t ? { plan, t } : null; }
+function tkAddAnother(id, mapId, value) {
+    const f = tkCardPlace(id, mapId), n = Number(value) || 0; if (!f || n <= 0) return;
+    tkAddTrip(f.t, n); tkCardChanged(f.plan, f.t, tkName(f.t) + ' is on Trip ' + n + ' too.');
+}
+function tkTakeOff(id, mapId, n) {
+    const f = tkCardPlace(id, mapId); if (!f) return;
+    tkLeaveTrip(f.t, n); tkCardChanged(f.plan, f.t, tkName(f.t) + ' is off Trip ' + n + (tkTripOf(f.t) < 0 ? '. It is now Want to visit.' : '.'));
+    tkAskOffRoute(f.plan, n, [f.t]);
 }
 function tkChooseTrip(id, mapId, value) {
     const plan = maps.find(m => String(m.id) === String(mapId)); const t = plan && (plan.targets || []).find(x => String(x.id) === String(id)); if (!t) return;
@@ -1445,24 +1476,16 @@ function tkRouteKeys(plan, pts, inner) {
     return out;
 }
 function tkSyncTrip(plan, route, before) {
-    const res = { added: 0, removed: 0, move: [] }, trip = route.trip;
+    const res = { added: 0, removed: 0 }, trip = route.trip;
     if (!(trip > 0)) return res;
     const was = tkRouteKeys(plan, before, false), now = tkRouteKeys(plan, route.points, false);
     tkRouteKeys(plan, route.points, true).forEach((t, id) => {
-        const old = tkTripOf(t);
-        if (was.has(id) || old === trip) return;
-        if (old > 0) res.move.push({ t, old }); else { tkSetTrip(t, trip); res.added++; }
+        if (was.has(id) || tkOn(t, trip)) return;
+        tkAddTrip(t, trip); res.added++;
     });
-    was.forEach((t, id) => { if (!now.has(id) && tkTripOf(t) === trip) { tkSetTrip(t, -1); res.removed++; } });
+    was.forEach((t, id) => { if (!now.has(id) && tkOn(t, trip)) { tkLeaveTrip(t, trip); res.removed++; } });
     return res;
 }
-function tkAskMove(plan, trip, move) {
-    if (!move.length) return;
-    showConfirmationModal('Move to Trip ' + trip + '?',
-        move.map(x => escapeHtml(tkName(x.t)) + ' (on Trip ' + x.old + ')').join(', ') + '. A place can only be on one trip. Yes moves ' + (move.length === 1 ? 'it' : 'them') + '. Cancel keeps the old trip; the new route still goes there.',
-        () => { move.forEach(x => { tkSetTrip(x.t, trip); tkTripRoutes(plan, x.old).forEach(r => { if (tkInner(r, x.t)) tkDropFromRoute(plan, r, x.t); }); }); tkSave(plan); tkRefresh(); showMessage('Moved to Trip ' + trip + '.', 'success'); });
-}
-
 /* ---- Trips panel, above Routes and Journeys ---- */
 function tkTripsPanelHtml(plan) {
     const nums = tkTripNumbers(plan), shown = tkShownTrip();
@@ -1500,8 +1523,8 @@ function tkShowTrip(n) {
 }
 function tkDeleteTrip(n) {
     const plan = tkPlan(); if (!plan) return;
-    showConfirmationModal('Delete Trip ' + n + '?', 'Its places become Want to visit. Any saved route stays.', () => {
-        tkTripPlaces(plan, n).forEach(t => tkSetTrip(t, -1));
+    showConfirmationModal('Delete Trip ' + n + '?', 'Places on no other trip become Want to visit. Any saved route stays.', () => {
+        tkTripPlaces(plan, n).forEach(t => tkLeaveTrip(t, n));
         (plan.tracks || []).forEach(r => { if (r && r.trip === n) delete r.trip; });
         tkTripShown = null; tkTripExpanded.delete(n); tkSave(plan); tkRefresh(); showMessage('Trip ' + n + ' deleted.', 'success');
     });
@@ -1533,7 +1556,7 @@ function tkDraftCancel() { tkDraftEnd(); showMessage('Cancelled. Nothing was cha
 function tkDraftChange(id, add) {
     const d = tkDraft, t = d && tkById(tkPlan(), id); if (!t) return;
     d.undo.push(new Set(d.ids)); if (add) d.ids.add(String(id)); else d.ids.delete(String(id));
-    d.status = tkName(t) + (add ? ' added.' : ' taken off.' + (d.start.has(String(id)) ? ' It becomes Want to visit when you save.' : ''));
+    d.status = tkName(t) + (add ? ' added.' : ' taken off.' + (d.start.has(String(id)) && tkTripsOf(t).length < 2 ? ' It becomes Want to visit when you save.' : ''));
     tkDraftSync(); tkDraw();
 }
 function tkDraftUndo() { const d = tkDraft; if (!d || !d.undo.length) return; d.ids = d.undo.pop(); d.status = 'Undone.'; tkDraftSync(); tkDraw(); }
@@ -1568,16 +1591,13 @@ function tkDraftTap(mp, pt) {
     if (!t) return;
     const id = String(t.id);
     if (d.ids.has(id)) { tkDraftChange(id, false); return; }
-    const old = tkTripOf(t);
-    if (old > 0 && old !== d.n) showConfirmationModal('Move to Trip ' + d.n + '?', escapeHtml(tkName(t)) + ' is on Trip ' + old + '. A place can only be on one trip. Yes moves it when you save.', () => tkDraftChange(id, true));
-    else tkDraftChange(id, true);
+    tkDraftChange(id, true);
 }
 function tkDraftSave() {
     const d = tkDraft, plan = tkPlan(); if (!d || !plan || !d.ids.size) return;
-    const n = d.n, moved = {}, gone = [];
-    d.ids.forEach(id => { if (d.start.has(id)) return; const t = tkById(plan, id); if (!t) return; const old = tkTripOf(t); if (old > 0 && old !== n) (moved[old] = moved[old] || []).push(t); tkSetTrip(t, n); });
-    d.start.forEach(id => { if (d.ids.has(id)) return; const t = tkById(plan, id); if (t && tkTripOf(t) === n) { tkSetTrip(t, -1); gone.push(t); } });
-    Object.keys(moved).forEach(old => moved[old].forEach(t => tkTripRoutes(plan, Number(old)).forEach(r => { if (tkInner(r, t)) tkDropFromRoute(plan, r, t); })));
+    const n = d.n, gone = [];
+    d.ids.forEach(id => { if (d.start.has(id)) return; const t = tkById(plan, id); if (!t) return; tkAddTrip(t, n); });
+    d.start.forEach(id => { if (d.ids.has(id)) return; const t = tkById(plan, id); if (t && tkOn(t, n)) { tkLeaveTrip(t, n); gone.push(t); } });
     tkSave(plan); tripsPanelExpanded = true; tkTripExpanded.add(n); tkDraftEnd();
     showMessage('Trip ' + n + ' saved: ' + d.ids.size + ' place' + (d.ids.size === 1 ? '' : 's') + '.', 'success');
     if (gone.length) tkAskOffRoute(plan, n, gone);
@@ -1650,7 +1670,7 @@ function tkInsert(c, key) {
 }
 function tkPlaceHit(mp, point) {
     const n = plannedRouteDesign && plannedRouteDesign.trip;
-    const t = tkHit(mp, point, n ? x => tkTripOf(x) === n : null);
+    const t = tkHit(mp, point, n ? x => tkOn(x, n) : null);
     return t ? { c: tkCoords(t), key: String(t.id) } : null;
 }
 function tkDesignTap(mp, e) {
@@ -1707,16 +1727,25 @@ function tkArrows(ctx, mp) {
 function tkBadges(ctx, mp) {
     const plan = tkPlan(); if (!plan || (!showMapPlaces && !tkDraft)) return 0;
     const shownPlaces = plan.master ? tkPlaces(plan).concat(tkOtherPlaces()) : tkPlaces(plan);
-    if (plannedRouteDesign && plannedRouteDesign.trip) return 0;   // the route's own order numbers show instead
+    /* V2.058 (Laurence): planning a trip's route, its places not yet on the route show T1 (or T2...);
+       once added, the route's own S, 1, 2, E shows instead. */
+    const routeTrip = (plannedRouteDesign && plannedRouteDesign.trip) || 0;
+    const onRoute = new Set(routeTrip ? tkDesignStops().map(x => x.at && String(x.at.id)) : []);
     const only = tkShownTrip(); let count = 0;
     shownPlaces.forEach(t => {
-        let n = tkTripOf(t);
-        if (tkDraft) { if (tkDraft.ids.has(String(t.id))) n = tkDraft.n; else if (n === tkDraft.n) n = 0; }
-        else if (only && n !== only) n = 0;
-        if (!n) return;
+        let list = tkTripsOf(t);
+        if (tkDraft) {
+            list = list.filter(x => x !== tkDraft.n);
+            if (tkDraft.ids.has(String(t.id))) list = list.filter(x => x > 0).concat(tkDraft.n).sort((a, b) => a - b);
+        } else if (only && !routeTrip) list = list.includes(only) ? [only] : [];
+        if (routeTrip) list = list.includes(routeTrip) && !onRoute.has(String(t.id)) ? [routeTrip] : [];
+        if (!list.length) return;
+        const label = routeTrip ? 'T' + routeTrip : list[0] < 0 ? '★' : list.join(',');
         const c = tkCoords(t), v = mp.project([c.lon, c.lat]), x = v.x + 13, y = v.y - 15, done = t.status === 'Visited';
-        ctx.beginPath(); ctx.arc(x, y, 10, 0, Math.PI * 2); ctx.fillStyle = done ? '#16a34a' : '#f59e0b'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#451a03'; ctx.stroke();
-        ctx.fillStyle = done ? '#ffffff' : '#451a03'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(n < 0 ? '★' : String(n), x, y + 1); count++;
+        ctx.font = 'bold 13px sans-serif';
+        const half = Math.max(0, (ctx.measureText(label).width - 10) / 2);
+        ctx.beginPath(); ctx.arc(x - half, y, 10, Math.PI / 2, Math.PI * 1.5); ctx.arc(x + half, y, 10, -Math.PI / 2, Math.PI / 2); ctx.closePath(); ctx.fillStyle = done ? '#16a34a' : '#f59e0b'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#451a03'; ctx.stroke();
+        ctx.fillStyle = done ? '#ffffff' : '#451a03'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, x, y + 1); count++;
     });
     return count;
 }
@@ -1988,7 +2017,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.056';         // change whenever you publish (also the header)
+const APP_VERSION = '2.058';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-27';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -6186,13 +6215,13 @@ function tourTripSetup() {
 TOURS.trips = { title: 'Trips and the Master map', mins: 3, icon: 'fa-star', steps: [
     { text: "A trip is a group of places you plan to see together, such as one day of a holiday. This tour shows how to make one, plan its route, and see everything on the Master map." },
     { page: 'Places', setup: () => { expandedPlaceIds.add('__tp1'); }, target: () => { const x = TOUR_PC('__tp1') && TOUR_PC('__tp1').querySelector('select[onchange^="tkChooseTrip"]'); return x ? x.parentElement : null; },
-      text: "Open a place and use Plan to visit. Choose Want to visit if you have not decided on a day, or put it on Trip 1, Trip 2, and so on. A place can be on one trip only." },
+      text: "Open a place and use Plan to visit. Choose Want to visit if you have not decided on a day, or put it on Trip 1, Trip 2, and so on. A place can be on more than one trip: use Add to another trip, and Take off to remove it." },
     { page: 'Compass', setup: () => { tripsPanelExpanded = true; }, target: () => document.querySelector('[onclick="tkDraftStart()"]'),
       text: "You can also choose a whole trip on the map. In the Trips panel, tap New trip, tap each place you want, then tap Save. Tap a place again to take it off." },
     { page: 'Compass', setup: () => { tourTripSetup(); }, target: () => document.querySelector('[data-tk-trip="1"]'),
       text: "Each trip is listed with its places, and the same trip number shows beside them on the map. Open a trip to show only its places, or to edit or delete it." },
     { page: 'Compass', setup: () => { tourTripSetup(); }, target: () => document.querySelector('[onclick="tkPlanTripRoute(1)"]'),
-      text: "Tap Plan route on a trip, then tap the places in the order you will visit them. S is the start and E is the end. The start and end get no trip number, so one hotel can finish one day and begin the next." },
+      text: "Tap Plan route on a trip, then tap the places in the order you will visit them. Places still to add are marked T1. S is the start and E is the end. The start and end get no trip number, so one hotel can finish one day and begin the next." },
     { page: 'Home', target: () => document.querySelector('[data-tk-master-card]'),
       text: "The Master map puts all your maps together. Tap here to see it, then tap a box or a place, and Open map. That's trips and the Master map." }
 ] };
@@ -6793,7 +6822,7 @@ function renderHelpPage() {
 
       <div class="bg-white rounded-xl shadow border border-gray-100 p-4">
         <h3 class="text-lg font-bold text-primary mb-2 flex items-center gap-2"><i class="fas fa-star"></i> Trips</h3>
-        <p class="text-sm text-gray-700 mb-2">A trip is a group of places to see together, such as one day of a holiday. On a place card, <strong>Plan to visit</strong> offers Not planned, Want to visit, or a trip number. A place can be on one trip only.</p><p class="text-sm text-gray-700 mb-2">Or on the Map tab, open <strong>Trips</strong>, tap <strong>New trip</strong>, tap the places, then <strong>Save</strong>. Nothing changes until you save.</p><p class="text-sm text-gray-700 mb-2">Open a trip to show only its places on the map, edit it, plan a route for it, or delete it. Deleting a trip keeps its places, as Want to visit.</p><p class="text-sm text-gray-700 mb-2">In a route, <strong>S</strong> is the start and <strong>E</strong> the end, and neither gets a trip number, so one hotel can finish Day 1 and begin Day 2. Places added in between join the trip when you save the route.</p>
+        <p class="text-sm text-gray-700 mb-2">A trip is a group of places to see together, such as one day of a holiday. On a place card, <strong>Plan to visit</strong> offers Not planned, Want to visit, or a trip number. A place can be on more than one trip: use Add to another trip, and Take off to remove it.</p><p class="text-sm text-gray-700 mb-2">Or on the Map tab, open <strong>Trips</strong>, tap <strong>New trip</strong>, tap the places, then <strong>Save</strong>. Nothing changes until you save.</p><p class="text-sm text-gray-700 mb-2">Open a trip to show only its places on the map, edit it, plan a route for it, or delete it. Deleting a trip keeps its places, as Want to visit.</p><p class="text-sm text-gray-700 mb-2">In a route, <strong>S</strong> is the start and <strong>E</strong> the end, and neither gets a trip number, so one hotel can finish Day 1 and begin Day 2. While you plan it, places on the trip that are not yet on the route are marked <strong>T1</strong>, <strong>T2</strong> and so on. Places added in between join the trip when you save the route.</p>
       </div>
 
       <!-- MAP PAGE -->
@@ -17627,10 +17656,10 @@ function renderPlaceCard(place, mapId) {
                     </span>
                     <div class="min-w-0">
                         <h3 class="text-lg font-bold text-gray-800 truncate">
-                            ${place.favourite ? '<span class="text-red-500 mr-1">♥</span>' : ''}${tkTripOf(place) ? `<span class="mr-1" style="color:#b45309;">${tkTripOf(place) < 0 ? '★' : 'Trip ' + tkTripOf(place) + ' ·'}</span>` : ''}<span data-place-title>${escapeHtml(place.description || 'Unnamed Place')}</span>
+                            ${place.favourite ? '<span class="text-red-500 mr-1">♥</span>' : ''}${tkTripOf(place) && tkTripsOf(place).length === 1 ? `<span class="mr-1" style="color:#b45309;">${tkTripOf(place) < 0 ? '★' : 'Trip ' + tkTripOf(place) + ' ·'}</span>` : ''}<span data-place-title>${escapeHtml(place.description || 'Unnamed Place')}</span>
                         </h3>
                         <p class="text-xs text-gray-500">
-                            <span data-place-type-text>${escapeHtml(place.type || 'Unknown')}</span> · ${place.rating ? '★'.repeat(Number(place.rating)) : 'No rating'}
+                            ${tkTripsOf(place).length > 1 ? `<span class="font-bold" style="color:#b45309;">Trips ${tkTripsOf(place).join(', ')}</span> · ` : ''}<span data-place-type-text>${escapeHtml(place.type || 'Unknown')}</span> · ${place.rating ? '★'.repeat(Number(place.rating)) : 'No rating'}
                             ${placesFilter.mapId === 'All' && place._mapName ? ' · <span class="text-primary">' + place._mapName + '</span>' : ''}
                         </p>
                     </div>
@@ -20573,8 +20602,7 @@ function savePlannedRouteDesign() {
     routesPanelExpanded = true;
     saveMapsToLocalStorage();
     showMessage(`Planned route “${name}” saved in this map (${dist}). It is a plan, not a journey.`
-        + (tripSync.added ? ` ${tripSync.added} added to Trip ${route.trip}.` : '') + (tripSync.removed ? ` ${tripSync.removed} now Want to visit.` : ''), 'success');
-    tkAskMove(map, route.trip, tripSync.move);
+        + (tripSync.added ? ` ${tripSync.added} added to Trip ${route.trip}.` : '') + (tripSync.removed ? ` ${tripSync.removed} taken off Trip ${route.trip}.` : ''), 'success');
     refreshCompassPanels();
 }
 function confirmPlannedRouteSelection(kind, index, dragging) {
