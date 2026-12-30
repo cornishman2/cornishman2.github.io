@@ -2044,7 +2044,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.063';         // change whenever you publish (also the header)
+const APP_VERSION = '2.064';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-30';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -2779,7 +2779,7 @@ document.addEventListener('focusin', e => autoGrowTextarea(e.target));
 // Canonical place type -> category, used to build grouped dropdowns anywhere
 const PLACE_TYPE_CATEGORIES = {
     'Access & Navigation': ['Bridge','Dead End','Gate','One Way'],
-    'Accommodation': ['Camping Barn','Campsite','Holiday Park','Home','Hostel','Hotel','House'],   // V1.914: Home and House
+    'Accommodation': ['B&B / Guest House','Camping Barn','Campsite','Holiday Park','Home','Hostel','Hotel','House'],   // V1.914: Home and House
     'Food & Drink': ['Bakery','Bar','Café','Fast Food','Pub','Restaurant','Shop','Supermarket'],
     'Nature & Landscape': ['Beach','Cliff Edge','Field','Forest / Wood','Hill / Summit','Lake / Reservoir','Mountain','Moorland','Quarry','River','Standing Stones','Stile','Stream','Trig Point','Valley','Viewpoint','Woods'],
     'Places of Interest': ['Castle / Ruins','Church / Chapel','Cinema','City Centre','Historic Site','Museum','Old Town','Park','Playground','Shopping Centre / Mall','Sports Field','Town Centre','Town Square','Visitor Attraction'],
@@ -2838,7 +2838,7 @@ const PLACE_TYPE_ICONS = {
     'Fast Food': 'fa-hamburger', 'Pub': 'fa-beer', 'Restaurant': 'fa-utensils',
     'Shop': 'fa-store', 'Supermarket': 'fa-shopping-cart',
     // Accommodation
-    'Camping Barn': 'fa-campground', 'Campsite': 'fa-campground', 'Holiday Park': 'fa-caravan',
+    'Camping Barn': 'fa-campground', 'Campsite': 'fa-campground', 'Holiday Park': 'fa-caravan', 'B&B / Guest House': 'fa-concierge-bell',
     'Hostel': 'fa-bed', 'Hotel': 'fa-hotel', 'Home': 'fa-home', 'House': 'fa-house-user',
     // Services
     'ATM': 'fa-money-bill', 'Bank': 'fa-university',
@@ -25147,7 +25147,7 @@ function osmTagsToTrektaType(t) {
     if (a && am[a]) return am[a];
     if (s === 'car_repair' || s === 'motorcycle_repair') return 'Garage';
     if (a === 'parking') return (t.fee === 'yes') ? 'Short Stay Parking' : 'Free Parking';
-    const tm = { museum: 'Museum', hotel: 'Hotel', guest_house: 'Hotel', hostel: 'Hostel', camp_site: 'Campsite', information: 'Information Point', viewpoint: 'Viewpoint', attraction: 'Historic Site' };
+    const tm = { museum: 'Museum', hotel: 'Hotel', guest_house: 'B&B / Guest House', hostel: 'Hostel', camp_site: 'Campsite', information: 'Information Point', viewpoint: 'Viewpoint', attraction: 'Historic Site' };
     if (tr && tm[tr]) return tm[tr];
     if (hi) return (hi === 'castle' || hi === 'ruins' || hi === 'fort') ? 'Castle / Ruins' : 'Historic Site';
     const lm = { park: 'Park', playground: 'Playground', pitch: 'Sports Field', sports_centre: 'Sports Field', stadium: 'Sports Field' };
