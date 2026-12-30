@@ -2044,7 +2044,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.062';         // change whenever you publish (also the header)
+const APP_VERSION = '2.063';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-30';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -2779,7 +2779,7 @@ document.addEventListener('focusin', e => autoGrowTextarea(e.target));
 // Canonical place type -> category, used to build grouped dropdowns anywhere
 const PLACE_TYPE_CATEGORIES = {
     'Access & Navigation': ['Bridge','Dead End','Gate','One Way'],
-    'Accommodation': ['Camping Barn','Campsite','Home','Hostel','Hotel','House'],   // V1.914: Home and House
+    'Accommodation': ['Camping Barn','Campsite','Holiday Park','Home','Hostel','Hotel','House'],   // V1.914: Home and House
     'Food & Drink': ['Bakery','Bar','Café','Fast Food','Pub','Restaurant','Shop','Supermarket'],
     'Nature & Landscape': ['Beach','Cliff Edge','Field','Forest / Wood','Hill / Summit','Lake / Reservoir','Mountain','Moorland','Quarry','River','Standing Stones','Stile','Stream','Trig Point','Valley','Viewpoint','Woods'],
     'Places of Interest': ['Castle / Ruins','Church / Chapel','Cinema','City Centre','Historic Site','Museum','Old Town','Park','Playground','Shopping Centre / Mall','Sports Field','Town Centre','Town Square','Visitor Attraction'],
@@ -2838,7 +2838,7 @@ const PLACE_TYPE_ICONS = {
     'Fast Food': 'fa-hamburger', 'Pub': 'fa-beer', 'Restaurant': 'fa-utensils',
     'Shop': 'fa-store', 'Supermarket': 'fa-shopping-cart',
     // Accommodation
-    'Camping Barn': 'fa-campground', 'Campsite': 'fa-campground',
+    'Camping Barn': 'fa-campground', 'Campsite': 'fa-campground', 'Holiday Park': 'fa-caravan',
     'Hostel': 'fa-bed', 'Hotel': 'fa-hotel', 'Home': 'fa-home', 'House': 'fa-house-user',
     // Services
     'ATM': 'fa-money-bill', 'Bank': 'fa-university',
