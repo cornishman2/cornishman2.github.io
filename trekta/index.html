@@ -1469,7 +1469,7 @@ function tkRouteStopsHtml(plan, route) {
     });
     return rows.length ? `<div class="mt-2" data-tk-route-stops>${rows.join('')}</div>` : '';
 }
-/* V2.060 "Drive this route": the start, stops and end of a planned route as Google Maps driving directions.
+/* "Google Maps this route" (V2.060, renamed V2.062): the start, stops and end of a planned route as Google Maps driving directions.
    Points that only shape the line are left out. Google takes 9 stops between start and end, so longer routes are split. */
 const TK_DRIVE_MAX = 11;
 function tkDriveUrls(plan, route) {
@@ -1492,9 +1492,9 @@ function tkDriveUrls(plan, route) {
 }
 function tkDriveRouteHtml(plan, route) {
     const urls = tkDriveUrls(plan, route);
-    return urls.map((u, i) => `<a href="${escapeHtml(u)}" data-drive-route target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Driving directions in Google Maps, through the stops in order"
+    return urls.map((u, i) => `<a href="${escapeHtml(u)}" data-drive-route target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Directions in Google Maps, through the stops in order"
         class="w-full mt-2 inline-flex items-center justify-center px-3 py-3 rounded-md text-sm font-semibold no-underline" style="background:#1d4ed8;color:#fff;text-decoration:none;">
-        <i class="fas fa-car mr-2"></i> Drive this route${urls.length > 1 ? ' · Part ' + (i + 1) + ' of ' + urls.length : ''}</a>`).join('');
+        <i class="fas fa-directions mr-2"></i> Google Maps this route${urls.length > 1 ? ' · Part ' + (i + 1) + ' of ' + urls.length : ''}</a>`).join('');
 }
 /* saving a trip's route keeps the places in step; start and end are left alone */
 function tkRouteKeys(plan, pts, inner) {
@@ -2044,8 +2044,8 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.060';         // change whenever you publish (also the header)
-const APP_BUILD = '2026-12-29';      // optional, you can keep as a date string
+const APP_VERSION = '2.062';         // change whenever you publish (also the header)
+const APP_BUILD = '2026-12-30';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
         
@@ -3293,14 +3293,14 @@ async function copyText(text, what) {
 function googleMapsUrl(lat, lon) {
     return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(Number(lat).toFixed(6) + ',' + Number(lon).toFixed(6));
 }
-/** V2.059: "Drive here" on a place: Google Maps driving directions from wherever you are now. Nothing for a place with no position. */
+/** "Google Maps to here" on a place (V2.059, renamed V2.062): Google Maps directions from wherever you are now. Nothing for a place with no position. */
 function driveHereHtml(place) {
     const c = parseLatLonStr(place && place.coordinates);
     if (!c || !isFinite(c.lat) || !isFinite(c.lon)) return '';
     const url = 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(Number(c.lat).toFixed(6) + ',' + Number(c.lon).toFixed(6)) + '&travelmode=driving';
-    return `<a href="${url}" data-drive-here target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Driving directions in Google Maps, from where you are now"
+    return `<a href="${url}" data-drive-here target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Directions in Google Maps, from where you are now"
         class="w-full mt-2 inline-flex items-center justify-center px-3 py-3 rounded-md text-sm font-semibold no-underline" style="background:#1d4ed8;color:#fff;text-decoration:none;">
-        <i class="fas fa-car mr-2"></i> Drive here</a>`;
+        <i class="fas fa-directions mr-2"></i> Google Maps to here</a>`;
 }
 /** Copy chips for a position: decimal lat, lon and, in Great Britain, the OS grid reference, plus a Google Maps button.
  *  V1.891: each is a full-width row, one under the other (as in Detekta). */
@@ -6054,7 +6054,7 @@ TOURS.places = { title: 'Places in depth', mins: 4, icon: 'fa-map-marker-alt', s
     { page: 'Places', setup: () => { placesFilterExpanded = true; }, target: () => { const b = document.querySelector('[onclick="placeSortMode=\'date\';render()"]'); return b ? b.parentElement : null; },
       text: "On the Places tab, the newest places are at the top. Under Search and Filter you can find a place by name, sort them by type instead, or show only some." },
     { page: 'Places', setup: () => { expandedPlaceIds.add('__tp1'); }, target: () => TOUR_PC('__tp1'),
-      text: "Tap a place to open it. Navigate, Centre Map, Favourite and Drive here are there straight away. Everything else is in sections underneath - Details, Notes, Coordinates and More actions - so the card stays short. Tap a section to open it." },
+      text: "Tap a place to open it. Navigate, Centre Map, Favourite and Google Maps to here are there straight away. Everything else is in sections underneath - Details, Notes, Coordinates and More actions - so the card stays short. Tap a section to open it." },
     { page: 'Places', setup: () => { expandedPlaceIds.add('__tp1'); placeCardOpenSections.add('__tp1:details'); }, target: () => { const b = TOUR_PC('__tp1') && TOUR_PC('__tp1').querySelector('[onclick^="setInlinePlaceStatus"]'); return b ? b.parentElement.parentElement : null; },
       text: "Set its status, such as Visited, Not visited or To return. You can also give it a rating out of five." },
     { page: 'Places', setup: () => { expandedPlaceIds.add('__tp1'); placeCardOpenSections.add('__tp1:notes'); }, target: () => document.getElementById('inline-notes-__tp1'),
@@ -6225,7 +6225,7 @@ TOURS.places = { title: 'Places in depth', mins: 4, icon: 'fa-map-marker-alt', s
     { page: 'Places', setup: () => { placesFilterExpanded = true; }, target: () => { const b = document.querySelector('[onclick="placeSortMode=\'date\';render()"]'); return b ? b.parentElement : null; },
       text: "On the Places tab, the newest places come first. Open Search and Filter to find a place by name, sort them by type instead, or show only some, such as places you still want to visit." },
     { page: 'Places', setup: () => { expandedPlaceIds.add('__tp1'); }, target: () => TOUR_PC('__tp1'),
-      text: "Tap a place to open it. The coloured stripe down its side shows its type at a glance. Navigate, Centre Map, Favourite and Drive here are there straight away, and the rest is in sections underneath - Photos, Details, Notes, Coordinates and More actions. Tap a section to open it." },
+      text: "Tap a place to open it. The coloured stripe down its side shows its type at a glance. Navigate, Centre Map, Favourite and Google Maps to here are there straight away, and the rest is in sections underneath - Photos, Details, Notes, Coordinates and More actions. Tap a section to open it." },
     { page: 'Places', setup: () => { expandedPlaceIds.add('__tp1'); placeCardOpenSections.add('__tp1:details'); }, target: () => { const b = TOUR_PC('__tp1') && TOUR_PC('__tp1').querySelector('[onclick^="setInlinePlaceStatus"]'); return b ? b.parentElement.parentElement : null; },
       text: "Tap a status, such as Visited, Not visited or To return, and tap a star rating. Later you can filter by these, for example to find every place you still want to revisit." },
     { page: 'Places', setup: () => { expandedPlaceIds.add('__tp1'); placeCardOpenSections.add('__tp1:notes'); }, target: () => document.getElementById('inline-notes-__tp1'),
@@ -6295,12 +6295,8 @@ TOURS.navigate = { title: 'Navigate & Google Maps', mins: 3, icon: 'fa-location-
     { page: 'Compass', target: () => { const b = document.querySelector('#nav-bar button[onclick*="clearNavigationPlace"]'); return b || document.getElementById('nav-bar') || tourVisible('#place-map-container'); },
       text: "When you've finished, tap the cross on the bar to stop navigating." },
     { page: 'Places', setup: () => { try { clearNavigationPlace(); } catch (e) {} expandedPlaceIds.add('__tp3'); }, target: () => TOUR_PC('__tp3') && TOUR_PC('__tp3').querySelector('[data-drive-here]'),
-      text: "If you're driving, tap Drive here. Google Maps opens with driving directions from where you are now to the place." },
-    { page: 'Places', setup: () => { expandedPlaceIds.add('__tp3'); placeCardOpenSections.add('__tp3:coordinates'); }, target: () => TOUR_PC('__tp3') && TOUR_PC('__tp3').querySelector('a[href*="google.com/maps/search"]'),
-      text: "For walking or public transport, tap Google Maps in the Coordinates section. Google Maps opens with the place marked on its map." },
-    { img: TOUR_GM_PICTURE,
-      text: "In Google Maps, tap Directions, choose walking or public transport, then tap Start. When you get there, come back to Trekta. Google Maps needs an internet connection." },
-    { text: "Which should you use? Navigate for a straight line on foot, across open country, or with no internet connection. Drive here for driving, and Google Maps for finding the way along roads and paths. That's finding your way back." }
+      text: "For roads and paths, tap Google Maps to here. It needs an internet connection. In Google Maps you can choose driving, walking, cycling or public transport." },
+    { text: "Which should you use? Navigate for a straight line on foot, across open country, or with no internet connection. Google Maps to here for finding the way along roads and paths. That's finding your way back." }
 ] };
 TOURS.journeys = { title: 'Journeys', mins: 3, icon: 'fa-route', steps: [
     { text: "Journeys are saved by themselves, without you pressing anything, whenever you travel with Trekta open and your location on: walks, runs, bike rides, car and train trips, and flights. It's like a diary of where you've been." },
@@ -6327,7 +6323,7 @@ TOURS.routes = { title: 'Routes', mins: 3, icon: 'fa-draw-polygon', steps: [
     { page: 'Compass', setup: () => { tourRouteSetup(); }, target: () => document.querySelector('[onclick="startFollowingRoute(\'__tr2\')"]'),
       text: "Tap Follow to follow the route. You can follow journeys in the same way, including journeys under Other Maps. It's drawn thick and orange, and Trekta tells you if you wander off it." },
     { page: 'Compass', setup: () => { tourRouteSetup(); }, target: () => document.querySelector('[data-drive-route]'),
-      text: "Going by car? Drive this route opens Google Maps with your start, stops and end in order. Google chooses the roads, so it won't follow the exact line you drew." },
+      text: "Google Maps this route opens Google Maps with your start, stops and end in order. It starts with driving, and you can change to walking or cycling there. Google chooses the roads, so it won't follow the exact line you drew." },
     { page: 'Compass', setup: () => { tourRouteSetup(); }, target: () => document.querySelector('[onclick="tkEditRoute(\'__tr2\')"]'),
       text: "Edit route goes straight to the map, with the list of stops under it, then its name and colour. Delete removes the route. A journey is different: it keeps its travelled line." }
 ] };
@@ -6907,7 +6903,7 @@ function renderHelpPage() {
         <p class="text-sm font-bold text-gray-700 mb-1">Routes and journeys</p>
         <div class="text-sm text-gray-700 space-y-1 mb-3">
           <div>To plan a route before you go, open <strong>Routes</strong>, expand <strong>Plan a route</strong>, tap <strong>Design planned route</strong>, then tap places or points on the map. Straight lines join them; drag a point to move it, or drag a middle <strong>+</strong> to bend a line. Under the map is the list of stops (<strong>S</strong> start, numbers, <strong>E</strong> end), with arrows to change the order and a cross to take one off, then the route’s name and colour. Arrows on the line show which way it goes. The toolbar is attached under the map on the normal screen, and along the bottom of the map in full screen; tap its points-and-distance button to hide or show the tools. Save puts the planned route in that map. It is not a journey. To change it later, expand its card in <strong>Routes</strong> and tap <strong>Edit route</strong>: that goes straight to the map and the list of stops. A journey keeps the line as travelled; its <strong>Edit name and colour</strong> button changes only those.</div>
-          <div><strong>Drive this route</strong> — on an open planned route; opens Google Maps with driving directions from the start, through the stops in order, to the end. Google chooses the roads: points that only bend the line are left out. A route with more than 9 stops between start and end is split into parts. Needs an internet connection.</div>
+          <div><strong>Google Maps this route</strong> — on an open planned route; opens Google Maps with directions from the start, through the stops in order, to the end. It starts with driving; tap walking or cycling in Google Maps to change it. Google chooses the roads: points that only bend the line are left out. A route with more than 9 stops between start and end is split into parts. Needs an internet connection.</div>
           <div>Open <strong>Journeys</strong>, expand <strong>Record a journey</strong> and tap <strong>Record journey</strong>. Set a name and optionally pick a colour. To change its colour later, tap its <i class="fas fa-pen"></i> in the Journeys list.</div>
           <div>Tap <strong>Stop recording</strong> to finish.</div>
           <div>Journeys are also recorded automatically while you travel with Trekta open, unless you are recording a journey yourself. If you refresh Trekta while an automatic journey is recording and you are still moving, the same journey carries on. Starting to record a journey yourself finishes the automatic journey first, so the two never merge. To end an automatic journey yourself, tap <strong>Finish journey now</strong> in More → Settings → Journeys or in Record a journey, or hold the Finish journey button on the pocket lock for 3 seconds. Otherwise it ends by itself after about 5 minutes without moving, and is then saved. A short walk on its own is kept from about 200 metres and 3 minutes, so a walk into the village is saved even though it is under a kilometre. Each finished journey appears in a map's Journeys panel. It goes into the open map when it starts near that map, otherwise into a recent nearby journey map from the same outing, otherwise into a new map named for the place and date.</div>
@@ -6944,7 +6940,7 @@ function renderHelpPage() {
         <p class="text-sm text-gray-700 mb-3">Tap <strong>Log New Place</strong>. The place is saved where you are standing, named Place 1, Place 2, and so on in that map, and its card opens with the cursor in <strong>Name</strong>, so you can type a better name straight away. GPS coordinates and altitude are logged automatically.</p>
 
         <p class="text-sm font-bold text-gray-700 mb-1">Place cards</p>
-        <p class="text-sm text-gray-700 mb-3">Each place card shows the category icon, name, type, rating, and status badge. If the place has a photo, a small thumbnail appears in the top-right corner of the collapsed card. Tap to expand: Navigate, Centre Map, Favourite and Drive here are there straight away, and Photos, Details, Notes, Coordinates and More actions are in sections underneath. Tap a section to open it.</p>
+        <p class="text-sm text-gray-700 mb-3">Each place card shows the category icon, name, type, rating, and status badge. If the place has a photo, a small thumbnail appears in the top-right corner of the collapsed card. Tap to expand: Navigate, Centre Map, Favourite and Google Maps to here are there straight away, and Photos, Details, Notes, Coordinates and More actions are in sections underneath. Tap a section to open it.</p>
 
         <p class="text-sm font-bold text-gray-700 mb-1">Editing a place</p>
         <p class="text-sm text-gray-700 mb-3">Tap a place card to expand it, then open its <strong>Details</strong> section. Everything can be changed where you see it: Name, Type, Rating and Status in Details, and Notes in its own section. Each change saves itself, and a green <strong>Saved</strong> appears beside the box you changed. Changed your mind? <strong>Undo changes</strong> puts the place back as it was when you opened the card. Closing the card keeps the changes. If you clear the name, Trekta fills it in as the next Place number in that map.</p>
@@ -6954,8 +6950,8 @@ function renderHelpPage() {
 
         <p class="text-sm font-bold text-gray-700 mb-1">Place actions</p>
         <div class="text-sm text-gray-700 space-y-1 mb-2">
-          <div><strong>Navigate</strong> — opens the Map with a pink dashed line from your position to the place, and a bar showing the distance and direction (e.g. <em>85 m south-east</em>), worked out from GPS so it doesn't matter which way you hold the phone. It tells you when you've arrived; <strong>✕</strong> stops it. It's a straight line — use <strong>Drive here</strong> for a route by road.</div>
-          <div><strong>Drive here</strong> — opens Google Maps with driving directions from where you are now to the place. Needs an internet connection. Not shown for a place with no position.</div>
+          <div><strong>Navigate</strong> — opens the Map with a pink dashed line from your position to the place, and a bar showing the distance and direction (e.g. <em>85 m south-east</em>), worked out from GPS so it doesn't matter which way you hold the phone. It tells you when you've arrived; <strong>✕</strong> stops it. It's a straight line — use <strong>Google Maps to here</strong> for a route by road or path.</div>
+          <div><strong>Google Maps to here</strong> — opens Google Maps with directions from where you are now to the place. It starts with driving; tap walking, cycling or public transport in Google Maps to change it. Needs an internet connection. Not shown for a place with no position.</div>
           <div><strong>Centre Map</strong> — opens the Map zoomed in on this place, with a pulsing ring round its pin.</div>
           <div><strong>Show QR</strong> — in <strong>More actions</strong>; shows a QR code for the place location.</div>
           <div><strong>&#9825; Favourite</strong> — marks as favourite (&#9829; shown on map and card, larger pin).</div>
