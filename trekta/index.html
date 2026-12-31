@@ -2047,7 +2047,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.076';         // change whenever you publish (also the header)
+const APP_VERSION = '2.077';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-30';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -2785,7 +2785,7 @@ const PLACE_TYPE_CATEGORIES = {
     'Accommodation': ['B&B / Guest House','Camping Barn','Campsite','Holiday Park','Home','Hostel','Hotel','House'],   // V1.914: Home and House
     'Food & Drink': ['Bakery','Bar','Café','Fast Food','Pub','Restaurant','Shop','Supermarket'],
     'Nature & Landscape': ['Beach','Cliff Edge','Field','Forest / Wood','Hill / Summit','Lake / Reservoir','Mountain','Moorland','Quarry','River','Standing Stones','Stile','Stream','Trig Point','Valley','Viewpoint','Woods'],
-    'Places of Interest': ['Castle / Ruins','Church / Chapel','Cinema','City Centre','Historic Site','Museum','Old Town','Park','Playground','Shopping Centre / Mall','Sports Field','Town Centre','Town Square','Visitor Attraction'],
+    'Places of Interest': ['Castle / Ruins','Church / Chapel','Cinema','City Centre','Gym','Historic Site','Leisure Centre','Museum','Old Town','Park','Play Area','Playground','Shopping Centre / Mall','Soft Play','Sports Field','Swimming Pool','Town Centre','Town Square','Visitor Attraction'],
     'Services': ['ATM','Bank','Dentist','Emergency Department','GP Surgery','Hospital','Information Point','Minor Injuries Unit','Pharmacy','Police Station','Public Toilet','Town Hall'],
     'Transport': ['Airport','Bus Stop','Ferry Terminal','Free Parking','Garage','Long Stay Parking','Metro / Underground','Petrol Station','Short Stay Parking','Train Station'],
 };
@@ -2857,6 +2857,8 @@ const PLACE_TYPE_ICONS = {
     'City Centre': 'fa-city', 'Old Town': 'fa-city',
     'Park': 'fa-tree', 'Playground': 'fa-child',
     'Shopping Centre / Mall': 'fa-shopping-bag', 'Sports Field': 'fa-futbol',
+    'Swimming Pool': 'fa-swimmer', 'Leisure Centre': 'fa-running', 'Gym': 'fa-dumbbell',
+    'Play Area': 'fa-smile', 'Soft Play': 'fa-shapes',
     'Standing Stones': 'fa-monument',
     'Town Centre': 'fa-city', 'Town Square': 'fa-city', 'Visitor Attraction': 'fa-ticket',
     // Nature & Landscape
@@ -6938,7 +6940,7 @@ function renderHelpPage() {
         <p class="text-sm text-gray-700 mb-3">Lists all places for the open map. Use <strong>Search &amp; Filter</strong> to find a place by name, filter by type, status, favourites or map, and sort by date or type.</p>
 
         <p class="text-sm font-bold text-gray-700 mb-1">Place types</p>
-        <p class="text-sm text-gray-700 mb-3">Types are organised into 7 categories: <strong>Access &amp; Navigation</strong> (Bridge, Gate, Stile…), <strong>Accommodation</strong> (Campsite, Hotel…), <strong>Food &amp; Drink</strong> (Pub, Café, Restaurant…), <strong>Nature &amp; Landscape</strong> (Beach, Mountain, Viewpoint, Quarry, Woods…), <strong>Places of Interest</strong> (Castle, Cinema, Park, Standing Stones…), <strong>Services</strong> (Hospital, Dentist, GP Surgery, Pharmacy…), <strong>Transport</strong> (Train Station, Bus Stop, Parking…).</p>
+        <p class="text-sm text-gray-700 mb-3">Types are organised into 7 categories: <strong>Access &amp; Navigation</strong> (Bridge, Gate, Stile…), <strong>Accommodation</strong> (Campsite, Hotel…), <strong>Food &amp; Drink</strong> (Pub, Café, Restaurant…), <strong>Nature &amp; Landscape</strong> (Beach, Mountain, Viewpoint, Quarry, Woods…), <strong>Places of Interest</strong> (Castle, Cinema, Leisure Centre, Swimming Pool, Playground, Soft Play…), <strong>Services</strong> (Hospital, Dentist, GP Surgery, Pharmacy…), <strong>Transport</strong> (Train Station, Bus Stop, Parking…).</p>
 
         <p class="text-sm font-bold text-gray-700 mb-1">Logging a place</p>
         <p class="text-sm text-gray-700 mb-3">Tap <strong>Log New Place</strong>. The place is saved where you are standing, named Place 1, Place 2, and so on in that map, and its card opens with the cursor in <strong>Name</strong>, so you can type a better name straight away. GPS coordinates and altitude are logged automatically.</p>
@@ -18521,7 +18523,7 @@ const FA_UNICODE = {
     'fa-shield-alt': 'f3ed', 'fa-restroom': 'f7bd', 'fa-landmark': 'f66f',
     'fa-chess-rook': 'f447', 'fa-place-of-worship': 'f67f', 'fa-film': 'f008',
     'fa-monument': 'f5a6', 'fa-city': 'f64f', 'fa-shopping-bag': 'f290',
-    'fa-child': 'f1ae', 'fa-futbol': 'f1e3', 'fa-umbrella-beach': 'f5ca',
+    'fa-child': 'f1ae', 'fa-futbol': 'f1e3', 'fa-swimmer': 'f5c4', 'fa-running': 'f70c', 'fa-dumbbell': 'f44b', 'fa-smile': 'f118', 'fa-shapes': 'f61f', 'fa-umbrella-beach': 'f5ca',
     'fa-mountain': 'f6fc', 'fa-tree': 'f1bb', 'fa-water': 'f773',
     'fa-seedling': 'f4d8', 'fa-binoculars': 'f1e5', 'fa-paw': 'f1b0',
     'fa-grip-lines': 'f7a4', 'fa-ban': 'f05e', 'fa-door-closed': 'f52a',
@@ -25561,7 +25563,8 @@ function osmTagsToTrektaType(t) {
     const tm = { museum: 'Museum', hotel: 'Hotel', guest_house: 'B&B / Guest House', hostel: 'Hostel', camp_site: 'Campsite', information: 'Information Point', viewpoint: 'Viewpoint', attraction: 'Historic Site' };
     if (tr && tm[tr]) return tm[tr];
     if (hi) return (hi === 'castle' || hi === 'ruins' || hi === 'fort') ? 'Castle / Ruins' : 'Historic Site';
-    const lm = { park: 'Park', playground: 'Playground', pitch: 'Sports Field', sports_centre: 'Sports Field', stadium: 'Sports Field' };
+    const lm = { park: 'Park', playground: 'Playground', pitch: 'Sports Field', stadium: 'Sports Field', swimming_pool: 'Swimming Pool', water_park: 'Swimming Pool', fitness_centre: 'Gym', indoor_play: 'Soft Play',
+        sports_centre: t.sport === 'swimming' ? 'Swimming Pool' : t.sport === 'fitness' ? 'Gym' : 'Leisure Centre' };
     if (le && lm[le]) return lm[le];
     if (s) return s === 'supermarket' ? 'Supermarket' : s === 'bakery' ? 'Bakery' : s === 'mall' ? 'Shopping Centre / Mall' : 'Shop';
     const nm = { beach: 'Beach', peak: 'Hill / Summit', cliff: 'Cliff Edge' };
