@@ -302,6 +302,8 @@ return maplibregl$1;
   #places-list .pc-section > summary .pc-sec-chev { margin-left: auto; color: #9ca3af; transition: transform .15s ease; flex-shrink: 0; }
   #places-list .pc-section[open] > summary .pc-sec-chev { transform: rotate(180deg); }
   #places-list .pc-section-body { padding: 0 12px 12px; }
+  #places-list .pc-photos { margin-bottom: 12px; }
+  #places-list .pc-photos .pc-section { margin-top: 0; }
   html.hc #places-list .pc-section { border: 2px solid #000; }
   #places-list .pc-cancel { background: transparent; color: #4b5563; border: none; text-decoration: underline; text-underline-offset: 3px; }
   html.hc #places-list { background: #fff; }
@@ -596,7 +598,7 @@ return maplibregl$1;
                     >
                     <button
                         type="button"
-                        onclick="deleteCurrentGalleryPhoto()"
+                        onclick="photoAsk(this.parentElement,deleteCurrentGalleryPhoto,'',true)"
                         class="absolute bottom-2 right-2 bg-black bg-opacity-60 text-white rounded-full w-9 h-9 flex items-center justify-center hover:bg-opacity-90"
                         title="Delete photo"
                     >
@@ -2044,7 +2046,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.064';         // change whenever you publish (also the header)
+const APP_VERSION = '2.067';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-30';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -6054,13 +6056,13 @@ TOURS.places = { title: 'Places in depth', mins: 4, icon: 'fa-map-marker-alt', s
     { page: 'Places', setup: () => { placesFilterExpanded = true; }, target: () => { const b = document.querySelector('[onclick="placeSortMode=\'date\';render()"]'); return b ? b.parentElement : null; },
       text: "On the Places tab, the newest places are at the top. Under Search and Filter you can find a place by name, sort them by type instead, or show only some." },
     { page: 'Places', setup: () => { expandedPlaceIds.add('__tp1'); }, target: () => TOUR_PC('__tp1'),
-      text: "Tap a place to open it. Navigate, Centre Map, Favourite and Google Maps to here are there straight away. Everything else is in sections underneath - Details, Notes, Coordinates and More actions - so the card stays short. Tap a section to open it." },
+      text: "Tap a place to open it. Its photos come first, then Navigate, Centre Map, Favourite and Google Maps to here. Everything else is in sections underneath - Details, Notes, Coordinates and More actions - so the card stays short. Tap a section to open it." },
     { page: 'Places', setup: () => { expandedPlaceIds.add('__tp1'); placeCardOpenSections.add('__tp1:details'); }, target: () => { const b = TOUR_PC('__tp1') && TOUR_PC('__tp1').querySelector('[onclick^="setInlinePlaceStatus"]'); return b ? b.parentElement.parentElement : null; },
       text: "Set its status, such as Visited, Not visited or To return. You can also give it a rating out of five." },
     { page: 'Places', setup: () => { expandedPlaceIds.add('__tp1'); placeCardOpenSections.add('__tp1:notes'); }, target: () => document.getElementById('inline-notes-__tp1'),
       text: "Everything on the card can be changed where you see it: name, type, rating, status and notes. Each change saves itself, and a green Saved appears beside it. Changed your mind? Undo changes puts the place back as it was when you opened it." },
     { page: 'Places', setup: () => { expandedPlaceIds.add('__tp1'); placeCardOpenSections.add('__tp1:photos'); }, target: () => TOUR_PC('__tp1') && TOUR_PC('__tp1').querySelector('[onclick*="inline-photo-input"]'),
-      text: "Add Photo adds more pictures at any time. Tap a photo to see it full size." },
+      text: "Add Photo adds more pictures at any time. Swipe to see the others, or tap a photo to see it full size." },
     { page: 'Places', target: () => TOUR_PC('__tp1') && TOUR_PC('__tp1').querySelector('[data-action="navigate"]'),
       text: "Navigate takes you back there. The Map shows a dashed line from you to the place, with the distance and direction to walk." },
     { page: 'Places', setup: () => { expandedPlaceIds.add('__tp1'); placeCardOpenSections.add('__tp1:actions'); }, target: () => TOUR_PC('__tp1') && TOUR_PC('__tp1').querySelector('[onclick^="openInlinePlaceQr"]'),
@@ -6225,13 +6227,13 @@ TOURS.places = { title: 'Places in depth', mins: 4, icon: 'fa-map-marker-alt', s
     { page: 'Places', setup: () => { placesFilterExpanded = true; }, target: () => { const b = document.querySelector('[onclick="placeSortMode=\'date\';render()"]'); return b ? b.parentElement : null; },
       text: "On the Places tab, the newest places come first. Open Search and Filter to find a place by name, sort them by type instead, or show only some, such as places you still want to visit." },
     { page: 'Places', setup: () => { expandedPlaceIds.add('__tp1'); }, target: () => TOUR_PC('__tp1'),
-      text: "Tap a place to open it. The coloured stripe down its side shows its type at a glance. Navigate, Centre Map, Favourite and Google Maps to here are there straight away, and the rest is in sections underneath - Photos, Details, Notes, Coordinates and More actions. Tap a section to open it." },
+      text: "Tap a place to open it. The coloured stripe down its side shows its type at a glance. Its photos come first, then Navigate, Centre Map, Favourite and Google Maps to here. The rest is in sections underneath - Details, Notes, Coordinates and More actions. Tap a section to open it." },
     { page: 'Places', setup: () => { expandedPlaceIds.add('__tp1'); placeCardOpenSections.add('__tp1:details'); }, target: () => { const b = TOUR_PC('__tp1') && TOUR_PC('__tp1').querySelector('[onclick^="setInlinePlaceStatus"]'); return b ? b.parentElement.parentElement : null; },
       text: "Tap a status, such as Visited, Not visited or To return, and tap a star rating. Later you can filter by these, for example to find every place you still want to revisit." },
     { page: 'Places', setup: () => { expandedPlaceIds.add('__tp1'); placeCardOpenSections.add('__tp1:notes'); }, target: () => document.getElementById('inline-notes-__tp1'),
       text: "Type notes here: opening times, who you met, what to bring next time. Every box on the card saves itself, and a green Saved appears beside it. Undo changes puts the place back as it was when you opened it." },
     { page: 'Places', setup: () => { expandedPlaceIds.add('__tp1'); placeCardOpenSections.add('__tp1:photos'); }, target: () => TOUR_PC('__tp1') && TOUR_PC('__tp1').querySelector('[onclick*="inline-photo-input"]'),
-      text: "Tap Add Photo to add more pictures at any time. Tap a photo to see it full size." },
+      text: "Tap Add Photo to add more pictures at any time. Swipe to see the others, or tap a photo to see it full size." },
     { page: 'Places', setup: () => { expandedPlaceIds.add('__tp1'); placeCardOpenSections.add('__tp1:actions'); }, target: () => TOUR_PC('__tp1') && TOUR_PC('__tp1').querySelector('[onclick^="openInlinePlaceQr"]'),
       text: "Tap Show QR and a friend can scan it with their phone to add this place straight into their own Trekta. That's places covered." }
 ] };
@@ -6940,13 +6942,13 @@ function renderHelpPage() {
         <p class="text-sm text-gray-700 mb-3">Tap <strong>Log New Place</strong>. The place is saved where you are standing, named Place 1, Place 2, and so on in that map, and its card opens with the cursor in <strong>Name</strong>, so you can type a better name straight away. GPS coordinates and altitude are logged automatically.</p>
 
         <p class="text-sm font-bold text-gray-700 mb-1">Place cards</p>
-        <p class="text-sm text-gray-700 mb-3">Each place card shows the category icon, name, type, rating, and status badge. If the place has a photo, a small thumbnail appears in the top-right corner of the collapsed card. Tap to expand: Navigate, Centre Map, Favourite and Google Maps to here are there straight away, and Photos, Details, Notes, Coordinates and More actions are in sections underneath. Tap a section to open it.</p>
+        <p class="text-sm text-gray-700 mb-3">Each place card shows the category icon, name, type, rating, and status badge. If the place has a photo, a small thumbnail appears in the top-right corner of the collapsed card. Tap to expand: its photos come first, then Navigate, Centre Map, Favourite and Google Maps to here. Details, Notes, Coordinates and More actions are in sections underneath. Tap a section to open it.</p>
 
         <p class="text-sm font-bold text-gray-700 mb-1">Editing a place</p>
         <p class="text-sm text-gray-700 mb-3">Tap a place card to expand it, then open its <strong>Details</strong> section. Everything can be changed where you see it: Name, Type, Rating and Status in Details, and Notes in its own section. Each change saves itself, and a green <strong>Saved</strong> appears beside the box you changed. Changed your mind? <strong>Undo changes</strong> puts the place back as it was when you opened the card. Closing the card keeps the changes. If you clear the name, Trekta fills it in as the next Place number in that map.</p>
 
         <p class="text-sm font-bold text-gray-700 mb-1">Photos</p>
-        <p class="text-sm text-gray-700 mb-3">Open the <strong>Photos</strong> section on the card. A single photo displays full-width. Multiple photos appear as a 3-column grid. Tap a photo to see it full screen. Each photo has a dustbin to delete it. Tap <strong>Add Photo</strong> to add more.</p>
+        <p class="text-sm text-gray-700 mb-3">Photos are at the top of an open card, shown large, one at a time. Swipe or tap the arrows to see the others, and tap a photo to see it full screen. Each photo has a dustbin to delete it (it asks first). Tap <strong>Add Photo</strong> to add more. Tap the <strong>Photos</strong> heading to fold them away. A place with no photos shows a closed Photos row: tap it to add one.</p>
 
         <p class="text-sm font-bold text-gray-700 mb-1">Place actions</p>
         <div class="text-sm text-gray-700 space-y-1 mb-2">
@@ -14411,7 +14413,7 @@ const newPlace = {
 
         
 // Now async, so it can talk to IndexedDB
-async function openPlacePhotoGallery(placeId, mapId) {
+async function openPlacePhotoGallery(placeId, mapId, startIndex = 0) {
     const map = maps.find(s => s.id === mapId);
     if (!map) {
         showMessage('Map not found for this place.', 'error');
@@ -14450,7 +14452,7 @@ let photos = [];
             currentGalleryPhotoRefs = okRefs;
             currentGalleryPlaceId = placeId;
             currentGalleryMapId = mapId;
-            openPhotoGallery(photos, 0);
+            openPhotoGallery(photos, Math.max(0, okRefs.indexOf(place.photos[startIndex])));   // V2.065: the photo tapped
             return;
         } else {
             // Old style: already data URLs, just copy them
@@ -14472,7 +14474,7 @@ let photos = [];
     currentGalleryPhotoRefs = Array.isArray(place.photos) ? place.photos.slice() : [];
     currentGalleryPlaceId = placeId;
     currentGalleryMapId = mapId;
-    openPhotoGallery(photos, 0);
+    openPhotoGallery(photos, Math.min(startIndex, photos.length - 1));
 }
 function openPhotoGallery(photos, startIndex) {
     if (!Array.isArray(photos) || !photos.length) return;
@@ -14665,6 +14667,37 @@ async function openMapPhotoGallery(mapId) {
     openPhotoGallery(photos, 0);
 }
 
+/* A red Delete strip in the page (as when deleting a map), instead of a pop-up. "at" is what the
+   strip goes under; with over=true it sits on the bottom of the full-screen picture. */
+function photoAskClose() {
+    document.querySelectorAll('[data-photo-ask]').forEach(e => e.remove());
+    document.querySelectorAll('[data-photo-asked]').forEach(e => { e.style.outline = ''; e.removeAttribute('data-photo-asked'); });
+}
+function photoAsk(at, yes, text, over) {
+    photoAskClose();
+    if (!at) return;
+    const box = document.createElement('div');
+    box.setAttribute('data-photo-ask', '');
+    box.setAttribute('role', 'group');
+    box.className = 'p-3 bg-red-50 border border-red-200 rounded-lg';
+    box.style.cssText = over ? 'position:absolute;left:8px;right:8px;bottom:8px;z-index:5;' : 'margin-top:8px;scroll-margin-bottom:100px;';
+    box.innerHTML = '<p class="text-sm text-gray-700 mb-3" style="font-weight:600;text-align:center;">' + (text || 'Delete this photo?') + '</p>'
+        + '<div class="flex gap-3">'
+        + '<button type="button" data-ask="no" style="border:1px solid #6b7280;" class="flex-1 py-2 rounded-lg bg-gray-200 text-gray-700 font-semibold text-sm hover:bg-gray-300">Cancel</button>'
+        + '<button type="button" data-ask="yes" class="flex-1 py-2 rounded-lg bg-red-600 text-white font-semibold text-sm hover:bg-red-700 shadow">Delete</button></div>';
+    ['click', 'touchstart', 'touchend'].forEach(k => box.addEventListener(k, e => e.stopPropagation(), { passive: true }));
+    box.querySelector('[data-ask=no]').onclick = photoAskClose;
+    box.querySelector('[data-ask=yes]').onclick = () => { photoAskClose(); yes(); };
+    if (over) at.appendChild(box); else at.insertAdjacentElement('afterend', box);
+    try { box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {}
+}
+/* a dustbin in a row of small pictures: outline the one it means, strip under the whole row */
+function photoAskBin(btn, yes) {
+    const cell = btn.parentElement, grid = cell.parentElement && cell.parentElement.classList.contains('grid') ? cell.parentElement : null;
+    photoAsk(grid || cell, yes, grid ? 'Delete the photo outlined in red?' : '');
+    if (grid) { const im = cell.querySelector('img'); if (im) { im.style.outline = '4px solid #dc2626'; im.setAttribute('data-photo-asked', ''); } }
+}
+
 async function deleteMapPhoto(mapId, index) {
     const map = maps.find(m => m.id === mapId);
     if (!map) return;
@@ -14715,6 +14748,7 @@ async function handleInlinePlacePhoto(event, placeId, mapId) {
         if (!Array.isArray(place.photos)) place.photos = [];
         place.photos.push(ref);
         if (!place.placePhotoRef) place.placePhotoRef = ref;
+        placePhotoIdx[placeId] = place.photos.length - 1;   // V2.065: show the new one
         // Clear legacy demo photo so it can't reappear as a fallback
         place.placePhotoData = '';
         place.photoDataUrl   = '';
@@ -14815,6 +14849,7 @@ async function deleteCurrentGalleryPhoto() {
 function showGalleryPhoto(delta) {
     if (!currentGalleryPhotos.length) return;
     if (typeof delta !== 'number' || delta === 0) return;
+    photoAskClose();
 
     const nextIndex = (currentGalleryIndex + delta + currentGalleryPhotos.length) % currentGalleryPhotos.length;
     currentGalleryIndex = nextIndex;
@@ -14884,6 +14919,7 @@ function ensureGalleryCopyPress() {
 }
 
 function closePhotoGallery() {
+    photoAskClose();
     closeModal('photo-gallery-modal');
 }
 
@@ -15765,12 +15801,56 @@ function toggleMapCard(mapId) {
 function placeCardSectionOpen(placeId, section) {
     return placeCardOpenSections.has(placeId + ':' + section);
 }
+/* V2.065: a place's photos, one at a time and large, as in Daze Out. Swipe or the arrows move
+   through them; tapping opens the full-screen gallery at that photo. */
+let placePhotosOpen = true;          // folding Photos away folds it on every place with photos, until reopened
+const placePhotoIdx = {};            // place id -> the photo showing
+let _placePhotoX = null;
+function placePhotoRefs(place) {
+    return Array.isArray(place.photos) && place.photos.length ? place.photos
+        : (place.placePhotoRef ? [place.placePhotoRef] : ((place.placePhotoData || place.photoDataUrl) ? [place.placePhotoData || place.photoDataUrl] : []));
+}
+function placePhotoStageHtml(place, mapId) {
+    const refs = placePhotoRefs(place), n = refs.length;
+    if (!n) return '';
+    const i = placePhotoIdx[place.id] = Math.min(Math.max(placePhotoIdx[place.id] || 0, 0), n - 1), ref = String(refs[i]);
+    const ids = '&quot;' + place.id + '&quot;,&quot;' + mapId + '&quot;';
+    const round = 'position:absolute;border-radius:9999px;color:#fff;display:flex;align-items:center;justify-content:center;';
+    const arrow = (d, side, name) => '<button type="button" aria-label="' + name + ' photo" onclick="event.stopPropagation();placePhotoStep(' + ids + ',' + d + ')"'
+        + ' style="' + round + side + ':8px;top:50%;margin-top:-20px;width:40px;height:40px;background:rgba(0,0,0,.55);font-size:16px;"><i class="fas fa-chevron-' + side + '"></i></button>';
+    return '<div class="relative" data-photo-stage="' + place.id + '" style="margin-top:4px;touch-action:pan-y;"'
+        + (n > 1 ? ' ontouchstart="_placePhotoX=event.touches.length===1?event.touches[0].clientX:null" ontouchend="placePhotoSwipe(event,' + ids + ')"' : '') + '>'
+        + '<img ' + (isIndexedDbPhotoRef(ref) ? 'src="" data-photo-ref="' + ref + '" data-photo-kind="place" data-place-id="' + place.id + '" data-map-id="' + mapId + '"' : 'src="' + ref + '"')
+        + ' onload="if(this.src.indexOf(&quot;blob:&quot;)===0)window.URL.revokeObjectURL(this.src)" alt="Photo ' + (i + 1) + ' of ' + n + '" class="w-full rounded-lg border border-gray-200 cursor-pointer object-cover" style="height:240px;display:block;background:#f3f4f6;"'
+        + ' onclick="openPlacePhotoGallery(' + ids + ',' + i + ')">'
+        + '<button type="button" onclick="event.stopPropagation();photoAskBin(this,()=>deletePlacePhoto(' + ids + ',' + i + '))" title="Delete photo" aria-label="Delete this photo"'
+        + ' style="' + round + 'bottom:8px;right:8px;width:34px;height:34px;background:rgba(0,0,0,.6);font-size:14px;"><i class="fas fa-trash-alt"></i></button>'
+        + (n > 1 ? '<span data-photo-count style="position:absolute;bottom:8px;left:8px;background:rgba(0,0,0,.6);color:#fff;border-radius:9999px;padding:2px 10px;font-size:13px;font-weight:700;">' + (i + 1) + ' of ' + n + '</span>'
+            + arrow(-1, 'left', 'Previous') + arrow(1, 'right', 'Next') : '')
+        + '</div>';
+}
+function placePhotoStep(placeId, mapId, d) {
+    const map = maps.find(m => m.id === mapId), place = map && (map.targets || []).find(t => t.id === placeId);
+    const el = document.querySelector('[data-photo-stage="' + placeId + '"]');
+    const n = place ? placePhotoRefs(place).length : 0;
+    if (!el || n < 2) return;
+    photoAskClose();
+    placePhotoIdx[placeId] = ((placePhotoIdx[placeId] || 0) + d + n) % n;
+    el.outerHTML = placePhotoStageHtml(place, mapId);
+    initialiseCardThumbnails();
+}
+function placePhotoSwipe(ev, placeId, mapId) {
+    if (_placePhotoX === null) return;
+    const dx = ev.changedTouches[0].clientX - _placePhotoX; _placePhotoX = null;
+    if (Math.abs(dx) > 40) { if (ev.cancelable) ev.preventDefault(); placePhotoStep(placeId, mapId, dx < 0 ? 1 : -1); }
+}
 function placeCardSectionToggle(el) {
+    if (el.dataset.section === 'photos' && el.querySelector('[data-photo-stage]')) { if (el.dataset.placeId !== '__tp1') placePhotosOpen = el.open; return; }
     const key = el.dataset.placeId + ':' + el.dataset.section;
     if (el.open) placeCardOpenSections.add(key); else placeCardOpenSections.delete(key);
 }
 function placeCardSection(place, section, icon, title, note, bodyHtml, forceOpen) {
-    const open = forceOpen || placeCardSectionOpen(place.id, section);
+    const open = forceOpen || (section === 'photos' && placePhotoRefs(place).length ? (placePhotosOpen || place.id === '__tp1') : placeCardSectionOpen(place.id, section));
     return '<details class="pc-section" data-place-id="' + place.id + '" data-section="' + section + '"'
         + (open ? ' open' : '') + ' ontoggle="placeCardSectionToggle(this)">'
         + '<summary><i class="fas ' + icon + ' pc-sec-icon"></i><span>' + title + '</span>'
@@ -17231,7 +17311,7 @@ function renderMapCard(map, isOpen = false) {
             + ' style="max-height:220px;"'
             + ' onclick="openMapPhotoGallery(&quot;' + map.id + '&quot;)">'
             + '<button type="button"'
-            + ' onclick="event.stopPropagation();deleteMapPhoto(&quot;' + map.id + '&quot;,0)"'
+            + ' onclick="event.stopPropagation();photoAskBin(this,()=>deleteMapPhoto(&quot;' + map.id + '&quot;,0))"'
             + ' class="absolute bottom-2 right-2 bg-black bg-opacity-60 text-white rounded-full w-7 h-7 flex items-center justify-center text-sm"'
             + ' title="Delete photo"><i class="fas fa-trash-alt"></i></button>'
             + '</div>';
@@ -17245,7 +17325,7 @@ function renderMapCard(map, isOpen = false) {
                     + ' class="w-full h-32 object-cover rounded-lg border border-gray-200 cursor-pointer"'
                     + ' onclick="openMapPhotoGallery(&quot;' + map.id + '&quot;)">'
                     + '<button type="button"'
-                    + ' onclick="event.stopPropagation();deleteMapPhoto(&quot;' + map.id + '&quot;,' + idx + ')"'
+                    + ' onclick="event.stopPropagation();photoAskBin(this,()=>deleteMapPhoto(&quot;' + map.id + '&quot;,' + idx + '))"'
                     + ' class="absolute top-1 right-1 bg-black bg-opacity-60 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs"'
                     + ' title="Delete photo"><i class="fas fa-trash-alt"></i></button>'
                     + '</div>';
@@ -17628,42 +17708,7 @@ function renderPlaceCard(place, mapId) {
         ? place.photos
         : (place.placePhotoRef ? [place.placePhotoRef] : (place.placePhotoData ? [place.placePhotoData] : []));
 
-    let photoHtml = '';
-    if (_allPhotoRefs.length === 1) {
-        // Single photo — display large
-        const ref = _allPhotoRefs[0];
-        const isDataUrl = ref.startsWith('data:');
-        const imgAttrs = isDataUrl
-            ? 'src="' + ref + '"'
-            : 'src="" data-photo-ref="' + ref + '" data-photo-kind="place" data-place-id="' + place.id + '" data-map-id="' + mapId + '"';
-        photoHtml = '<div class="mt-3 relative">'
-            + '<img ' + imgAttrs + ''
-            + ' alt="Photo"'
-            + ' class="w-full rounded-lg border border-gray-200 cursor-pointer object-cover"'
-            + ' style="max-height:240px;"'
-            + ' onclick="openPlacePhotoGallery(&quot;' + place.id + '&quot;,&quot;' + mapId + '&quot;)">'
-            + '<button type="button"'
-            + ' onclick="event.stopPropagation();deletePlacePhoto(&quot;' + place.id + '&quot;,&quot;' + mapId + '&quot;,0)"'
-            + ' class="absolute bottom-2 right-2 bg-black bg-opacity-60 text-white rounded-full w-7 h-7 flex items-center justify-center text-sm"'
-            + ' title="Delete photo"><i class="fas fa-trash-alt"></i></button>'
-            + '</div>';
-    } else if (_allPhotoRefs.length > 1) {
-        // Multiple photos — 3-column grid
-        const _photoItems = _allPhotoRefs.map(function(ref, idx) {
-            return '<div class="relative">'
-                + '<img src="" data-photo-ref="' + ref + '" data-photo-kind="place"'
-                + ' data-place-id="' + place.id + '" data-map-id="' + mapId + '"'
-                + ' alt="Photo ' + (idx+1) + '"'
-                + ' class="w-full h-32 object-cover rounded-lg border border-gray-200 cursor-pointer"'
-                + ' onclick="openPlacePhotoGallery(&quot;' + place.id + '&quot;,&quot;' + mapId + '&quot;)">'
-                + '<button type="button"'
-                + ' onclick="event.stopPropagation();deletePlacePhoto(&quot;' + place.id + '&quot;,&quot;' + mapId + '&quot;,' + idx + ')"'
-                + ' class="absolute top-1 right-1 bg-black bg-opacity-60 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs"'
-                + ' title="Delete photo"><i class="fas fa-trash-alt"></i></button>'
-                + '</div>';
-        }).join('');
-        photoHtml = '<div class="mt-3 grid grid-cols-3 gap-2">' + _photoItems + '</div>';
-    }
+    const photoHtml = placePhotoStageHtml(place, mapId);
 
     const categoryText   = place.category ?? 'N/A';
     const ratingText = place.rating ?? 'Unknown';
@@ -17716,6 +17761,25 @@ function renderPlaceCard(place, mapId) {
             ${isExpanded ? `
             <div class="pc-body px-4 pb-4 pt-3">
 
+                <!-- V2.065: photos first, the picture shown large straight away (as Daze Out) -->
+                <div class="pc-photos">
+                ${placeCardSection(place, 'photos', 'fa-camera', 'Photos', photosCount ? photosCount + (photosCount === 1 ? ' photo' : ' photos') : 'No photos yet', `
+                ${photoHtml}
+
+                <!-- Add Photo -->
+                <div class="mt-2">
+                    <input type="file" id="inline-photo-input-${place.id}" accept="image/*;capture=camera" class="hidden"
+                           onchange="handleInlinePlacePhoto(event, &quot;${place.id}&quot;, &quot;${mapId}&quot;)">
+                    <button type="button"
+                            onclick="(function(){var el=document.getElementById('inline-photo-input-${place.id}');el.value='';el.click();})()"
+                            class="w-full py-3 rounded-lg text-sm font-bold" style="background:#d97706;color:#fff;">
+                        <i class="fas fa-camera mr-1"></i> Add Photo
+                    </button>
+                </div>
+
+                `)}
+                </div>
+
                 <!-- Essentials, always visible (V1.992) -->
                 <div class="grid grid-cols-3 gap-2">
                     <button type="button"
@@ -17743,22 +17807,6 @@ function renderPlaceCard(place, mapId) {
                     class="w-full mt-2 inline-flex items-center justify-center px-3 py-3 rounded-md bg-amber-500 text-white text-sm font-semibold">
                     <i class="fas fa-undo mr-2"></i> Undo changes
                 </button>
-
-                ${placeCardSection(place, 'photos', 'fa-camera', 'Photos', photosCount ? photosCount + (photosCount === 1 ? ' photo' : ' photos') : '', `
-                ${photoHtml}
-
-                <!-- Add Photo -->
-                <div class="mt-2">
-                    <input type="file" id="inline-photo-input-${place.id}" accept="image/*;capture=camera" class="hidden"
-                           onchange="handleInlinePlacePhoto(event, &quot;${place.id}&quot;, &quot;${mapId}&quot;)">
-                    <button type="button"
-                            onclick="(function(){var el=document.getElementById('inline-photo-input-${place.id}');el.value='';el.click();})()"
-                            class="pc-outline w-full py-2 rounded-lg text-sm font-semibold">
-                        <i class="fas fa-camera mr-1"></i> Add Photo
-                    </button>
-                </div>
-
-                `)}
 
                 ${placeCardSection(place, 'details', 'fa-pen', 'Details', '', `
                 <!-- Inline edit fields -->
@@ -22301,7 +22349,7 @@ async function openUnattachedPhotosPanel() {
         html += '<p class="text-sm text-gray-700 mt-3">Every photo stored on this phone is attached to a place or map. Nothing to recover.</p>';
     } else {
         html += '<p class="text-sm text-gray-700 mt-2 mb-3">These photos are stored on this phone but not attached to anything. For each one, choose where it belongs and tap <strong>Attach</strong>. The list of places starts with the places logged closest in time to the photo.</p>'
-            + '<button type="button" onclick="deleteAllUnattachedPhotos()" class="w-full mb-3 py-2 rounded-lg bg-red-50 text-red-700 border border-red-200 font-semibold text-sm"><i class="fas fa-trash-alt mr-1"></i> Delete all ' + list.length + ' unattached photos…</button>';
+            + '<button type="button" onclick="photoAsk(this,deleteAllUnattachedPhotos,&quot;Delete all ' + list.length + ' permanently? Look through them first: they cannot be recovered.&quot;)" class="w-full mb-3 py-2 rounded-lg bg-red-50 text-red-700 border border-red-200 font-semibold text-sm"><i class="fas fa-trash-alt mr-1"></i> Delete all ' + list.length + ' unattached photos…</button>';
         list.forEach(rec => {
             let url = '';
             try { if (rec.blob) { url = URL.createObjectURL(rec.blob); _unattachedUrls.push(url); } } catch (_) {}
@@ -22318,7 +22366,7 @@ async function openUnattachedPhotosPanel() {
                 + (targets.length ? '<select id="ua-sel-' + rec.id + '" class="w-full mt-2 p-2 border border-gray-300 rounded-lg text-sm">' + opts + '</select>' : '<p class="text-sm text-gray-600 mt-2">There are no places or maps to attach it to.</p>')
                 + '<div style="display:flex;gap:8px;margin-top:8px">'
                 + (targets.length ? '<button type="button" onclick="attachUnattachedPhoto(' + rec.id + ')" class="flex-1 py-2 rounded-lg bg-indigo-600 text-white font-semibold text-sm"><i class="fas fa-link mr-1"></i> Attach</button>' : '')
-                + '<button type="button" onclick="deleteUnattachedPhoto(' + rec.id + ')" class="flex-1 py-2 rounded-lg bg-gray-200 text-gray-800 font-semibold text-sm"><i class="fas fa-trash-alt mr-1"></i> Delete</button>'
+                + '<button type="button" onclick="photoAsk(this.parentElement,()=>deleteUnattachedPhoto(' + rec.id + '),&quot;Delete this photo permanently?&quot;)" class="flex-1 py-2 rounded-lg bg-gray-200 text-gray-800 font-semibold text-sm"><i class="fas fa-trash-alt mr-1"></i> Delete</button>'
                 + '</div></div>';
         });
     }
@@ -22364,14 +22412,12 @@ async function attachUnattachedPhoto(id) {
     showMessage('Photo attached to ' + name + '.', 'success');
 }
 async function deleteUnattachedPhoto(id) {
-    if (!confirm('Delete this photo permanently?')) return;
     if (collectAllPhotoIdsInUse().has(id)) { showMessage('That photo is now in use, so it was kept.', 'info'); return; }
     try { await deletePhotoBlob(id); _uaRowDone(id, 'Deleted'); } catch (e) { showMessage('Delete failed.', 'error'); }
 }
 async function deleteAllUnattachedPhotos() {
     const list = await listUnattachedPhotos();
     if (!list.length) return;
-    if (!confirm('Permanently delete all ' + list.length + ' unattached photos?\n\nLook through them first - once deleted they cannot be recovered.')) return;
     let n = 0;
     for (const r of list) { try { await deletePhotoBlob(r.id); n++; } catch (_) {} }
     showMessage(n + ' unattached photos deleted.', 'success');
