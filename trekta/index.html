@@ -2047,7 +2047,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.075';         // change whenever you publish (also the header)
+const APP_VERSION = '2.076';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-30';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -6963,7 +6963,7 @@ function renderHelpPage() {
           <div><strong>Show QR</strong> — in <strong>More actions</strong>; shows a QR code for the place location.</div>
           <div><strong>&#9825; Favourite</strong> — marks as favourite (&#9829; shown on map and card, larger pin).</div>
           <div><strong>Share</strong> — in <strong>More actions</strong>; generates a standalone HTML report.</div>
-          <div><strong>Delete</strong> — in <strong>More actions</strong>; immediately and permanently removes the place.</div>
+          <div><strong>Delete</strong> — in <strong>More actions</strong>; asks first, then permanently removes the place, with its notes and photos.</div>
         </div>
       </div>
 
@@ -18261,7 +18261,7 @@ function renderPlaceCard(place, mapId) {
                             <i class="fas fa-share-alt mr-1"></i> Share
                         </button>
                         <button type="button"
-                            onclick="confirmInlinePlaceDelete('${place.id}', '${mapId}')"
+                            onclick="photoAsk(this.parentElement,()=>confirmInlinePlaceDelete('${place.id}','${mapId}'),'Delete this place, with its notes and photos?')"
                             class="w-full inline-flex items-center justify-center px-3 py-3 rounded-md bg-red-600 text-white hover:bg-red-700 text-xs sm:text-sm font-semibold">
                             <i class="fas fa-trash mr-1"></i> Delete
                         </button>
