@@ -1962,7 +1962,8 @@ if ('serviceWorker' in navigator) {
         (typeof plannedRouteDesign !== 'undefined' && plannedRouteDesign) ||
         (typeof isAnyRouteRecording === 'function' && isAnyRouteRecording()) ||
         (typeof journeyLiveDet !== 'undefined' && journeyLiveDet && journeyLiveDet.pts) ||
-        (typeof pocketLocked !== 'undefined' && pocketLocked)
+        (typeof pocketLocked !== 'undefined' && pocketLocked) ||
+        (typeof photoCam !== 'undefined' && photoCam) || (typeof appCam !== 'undefined' && appCam) || (typeof galleryAdding !== 'undefined' && galleryAdding)
       );
     } catch (e) { return false; }
   }
@@ -2046,7 +2047,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.068';         // change whenever you publish (also the header)
+const APP_VERSION = '2.072';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-30';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -8621,6 +8622,8 @@ async function fileToResizedDataUrl(file) {
     const maxW = getMaxPhotoWidth();
     const resized = await resizeDataUrlToMaxWidth(dataUrl, maxW);
 
+    if (galleryAdding) return resized;       // from the gallery: taken at some other time and place
+
     // Build stamp text
     const now      = new Date();
     const dt       = now.toLocaleDateString('en-GB', { day:'2-digit', month:'2-digit', year:'2-digit' })
@@ -8987,7 +8990,7 @@ function pocketBlock(e) {
     const onPad = e.target && e.target.closest && e.target.closest('#pocket-unlock');
     const onFinish = e.target && e.target.closest && e.target.closest('#pocket-finish');
     const onCam = e.target && e.target.closest && e.target.closest('#pocket-camera');
-    if (e.target && e.target.id === 'pocket-photo-input') return;   // let the camera picker open
+    if (e.target && (e.target.id === 'pocket-photo-input' || (e.target.closest && e.target.closest('#app-camera')))) return;   // let the camera work
     if (onCam) {
         if (e.cancelable) e.preventDefault();
         e.stopPropagation();
@@ -9714,12 +9717,14 @@ function bkArmAllowOnNextTap() {
     if (bkAllowArmed || bkAskedThisSession || bkState !== 'prompt' || !bkPending) return;
     bkAllowArmed = true;
     const ask = e => {
-        const t = e && e.target;
-        if (t && t.closest && t.closest('input[type=file]')) return; // do not fight the camera/file picker
-        document.removeEventListener('click', ask, true);
-        document.removeEventListener('keydown', ask, true);
-        bkAllowArmed = false;
-        bkEnsureAllowed().then(ok => { if (ok) bkCopyPending(); });
+        // wait until the tap has done its work: if it opened the camera or a file box, ask on a later tap
+        setTimeout(() => {
+            if (!bkAllowArmed || photoCam || Date.now() - lastFileTap < 1500) return;
+            document.removeEventListener('click', ask, true);
+            document.removeEventListener('keydown', ask, true);
+            bkAllowArmed = false;
+            bkEnsureAllowed().then(ok => { if (ok) bkCopyPending(); });
+        }, 0);
     };
     document.addEventListener('click', ask, true);
     document.addEventListener('keydown', ask, true);
@@ -10298,6 +10303,272 @@ document.addEventListener('click', e => {
     e.preventDefault(); e.stopPropagation();
     showMessage('Photos are switched off: the phone could not keep them. Free some space, then tap Test photo storage on the My Maps page.', 'error');
 }, true);
+// ---- TAKING A PHOTO. While the phone's camera app is in front, Android may close this app to free
+// memory, and the photo then has nowhere to come back to. So: maps in the background are closed
+// first, no update is loaded meanwhile, and if the app was closed anyway it says so on restart. ----
+const PHOTO_CAM_KEY = 'trekta_camera';
+let photoCam = null, lastFileTap = 0;
+document.addEventListener('click', e => {
+    const t = e.target && e.target.closest ? e.target.closest('input[type=file]') : null;
+    if (!t) return;
+    lastFileTap = Date.now();
+    if (!/image/.test(String(t.getAttribute('accept') || '')) || photoLocked()) return;
+    if (t._phonePicker) return;                       // Gallery, or the phone's own camera, chosen in our camera
+    if (appCamUsable()) { e.preventDefault(); e.stopPropagation(); photoCamBegin(t); appCamOpen(t); return; }
+    photoCamBegin(t);
+}, true);
+function photoCamBegin(t) {
+    photoCamEnd();
+    const c = photoCam = Object.assign({ at: Date.now() }, photoCamPlace(t));
+    if (c.name) c.n = photoCamCount(c);
+    try { localStorage.setItem(PHOTO_CAM_KEY, JSON.stringify(c)); } catch (x) {}
+    freeBackgroundMaps();
+}
+document.addEventListener('change', e => photoCamChanged(e.target), true);
+function photoCamChanged(t) {
+    const c = photoCam;
+    if (!c || c.got || !t || t.type !== 'file') return;
+    if (!t.files || !t.files.length) { photoCamEnd(); return; }
+    c.got = true;
+    const until = Date.now() + 30000;       // finished when the photo is on its place, or after 30 seconds
+    const wait = () => { if (photoCam !== c) return; if ((c.name && photoCamCount(c) > c.n) || Date.now() > until || (!c.name && Date.now() > until - 24000)) photoCamEnd(); else setTimeout(wait, 500); };
+    setTimeout(wait, 500);
+}
+document.addEventListener('cancel', e => { if (photoCam && e.target && e.target.type === 'file') photoCamEnd(); }, true);
+// back here with the app still running and nothing chosen: forget it after a while
+document.addEventListener('visibilitychange', () => { const c = photoCam; if (c && document.visibilityState === 'visible') setTimeout(() => { if (photoCam === c && !c.got && !appCam && document.visibilityState === 'visible') photoCamEnd(); }, 60000); });
+function photoCamEnd() { photoCam = null; try { localStorage.removeItem(PHOTO_CAM_KEY); } catch (e) {} }
+// ---- OUR OWN CAMERA (V2.070). The phone's camera app puts Trekta in the background, where Android
+// may close it and lose the photo. This one runs inside the page, so Trekta stays in front. Every
+// photo button opens it; the picture is handed to that button's own file box, exactly as if the phone's
+// camera had sent it, so sizing, the stamp and saving are unchanged. ----
+let appCam = null;
+function appCamUsable() { return !!(window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.DataTransfer); }
+function appCamOpen(input) {
+    if (appCam) return;
+    const el = document.createElement('div');
+    el.id = 'app-camera'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Camera');
+    const side = 'min-width:92px;padding:14px 10px;border-radius:12px;background:#374151;color:#fff;font-weight:700;font-size:16px;border:none;';
+    const wide = 'flex:1;padding:16px 10px;border-radius:12px;color:#fff;font-weight:800;font-size:17px;border:none;';
+    el.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:#000;color:#fff;display:flex;flex-direction:column;touch-action:none;';
+    el.innerHTML = '<div style="position:relative;flex:1;min-height:0;">'
+        + '<video data-cam="live" playsinline muted autoplay style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;"></video>'
+        + '<img data-cam="shot" alt="The photo you took" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:none;">'
+        + '<div data-cam="msg" role="status" style="position:absolute;left:20px;right:20px;top:50%;transform:translateY(-50%);text-align:center;font-size:17px;line-height:1.5;">Starting the camera…</div>'
+        + '<button type="button" data-cam="light" style="' + side + 'position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;display:none;"><i class="fas fa-lightbulb" style="margin-right:6px;"></i>Light</button></div>'
+        + '<div data-cam="bar-live" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 14px calc(18px + env(safe-area-inset-bottom));">'
+        + '<button type="button" data-cam="cancel" style="' + side + '">Cancel</button>'
+        + '<button type="button" data-cam="snap" aria-label="Take the photo" disabled style="width:76px;height:76px;flex:none;border-radius:50%;background:#fff;border:6px solid #9ca3af;opacity:.35;"></button>'
+        + '<button type="button" data-cam="gallery" style="' + side + '">Gallery</button></div>'
+        + '<div data-cam="bar-shot" style="display:none;gap:12px;padding:14px 14px calc(18px + env(safe-area-inset-bottom));">'
+        + '<button type="button" data-cam="again" style="' + wide + 'background:#374151;">Take again</button>'
+        + '<button type="button" data-cam="use" style="' + wide + 'background:#16a34a;">Use photo</button></div>'
+        + '<div data-cam="bar-fail" style="display:none;gap:8px;padding:0 14px calc(18px + env(safe-area-inset-bottom));"><button type="button" data-cam="phone" style="' + wide + 'background:#d97706;">Use the phone&#39;s camera</button></div>';
+    document.body.appendChild(el);
+    const q = n => el.querySelector('[data-cam=' + n + ']');
+    const cam = appCam = { el, q, input, stream: null, url: '', blob: null, light: false, overflow: document.body.style.overflow, seq: 0 };
+    document.body.style.overflow = 'hidden';
+    try { history.pushState({ appCam: 1 }, ''); cam.back = true; } catch (e) {}
+    q('cancel').onclick = () => appCamClose(true);
+    q('snap').onclick = appCamSnap;
+    q('again').onclick = appCamAgain;
+    q('use').onclick = appCamUse;
+    q('light').onclick = appCamLight;
+    q('gallery').onclick = appCamGallery;
+    q('phone').onclick = appCamPhone;
+    appCamStart();
+}
+function appCamStop() {
+    const cam = appCam; if (!cam) return;
+    cam.seq++; clearTimeout(cam.idle);
+    if (cam.stream) cam.stream.getTracks().forEach(t => { t.onended = null; t.stop(); });
+    cam.stream = null; cam.light = false;
+    const v = cam.q('live'); try { v.pause(); } catch (e) {} v.srcObject = null;
+    appCamReady(false); cam.q('light').style.display = 'none';
+}
+function appCamReady(on) { const b = appCam.q('snap'); b.disabled = !on; b.style.opacity = on ? '1' : '.35'; }
+function appCamSay(t) { const m = appCam.q('msg'); m.textContent = t; m.style.display = t ? 'block' : 'none'; }
+async function appCamStart() {
+    const cam = appCam; if (!cam) return;
+    appCamStop(); const seq = cam.seq;
+    cam.q('bar-fail').style.display = 'none'; appCamSay('Starting the camera…');
+    const want = Math.max(1920, Math.round(getMaxPhotoWidth() * 4 / 3));   // enough for Max Photo Width held upright
+    let stream = null;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: want }, height: { ideal: Math.round(want * 3 / 4) } } }); }
+    catch (e) {
+        if (appCam !== cam || cam.seq !== seq) return;
+        console.warn('Camera did not start', e);
+        appCamSay(e && e.name === 'NotAllowedError' ? 'Trekta is not allowed to use the camera. To allow it, tap the padlock or settings icon by the web address, or open the phone\'s Settings for this app, then Permissions, then Camera.' : 'The camera could not be started. Another app may be using it.');
+        cam.q('bar-fail').style.display = 'flex'; return;
+    }
+    if (appCam !== cam || cam.seq !== seq) { stream.getTracks().forEach(t => t.stop()); return; }   // closed meanwhile
+    cam.stream = stream;
+    const v = cam.q('live'), track = stream.getVideoTracks()[0];
+    v.onloadeddata = () => { if (appCam === cam && cam.stream === stream) { appCamSay(''); appCamReady(true); } };
+    v.srcObject = stream; v.play().catch(() => {});
+    if (track) {
+        track.onended = () => { if (appCam === cam && cam.stream === stream && document.visibilityState === 'visible') appCamStart(); };
+        try { if (track.getCapabilities && track.getCapabilities().torch) cam.q('light').style.display = 'block'; } catch (e) {}
+    }
+    cam.idle = setTimeout(() => { if (appCam === cam && cam.stream === stream) appCamClose(true); }, 180000);   // never left running
+}
+async function appCamLight() {
+    const cam = appCam, track = cam && cam.stream && cam.stream.getVideoTracks()[0]; if (!track) return;
+    try { await track.applyConstraints({ advanced: [{ torch: !cam.light }] }); cam.light = !cam.light; cam.q('light').style.background = cam.light ? '#d97706' : '#374151'; } catch (e) { cam.q('light').style.display = 'none'; }
+}
+async function appCamSnap() {
+    const cam = appCam, v = cam && cam.q('live'); if (!v || !v.videoWidth || cam.q('snap').disabled) return;
+    appCamReady(false);
+    const k = document.createElement('canvas'); k.width = v.videoWidth; k.height = v.videoHeight;
+    k.getContext('2d').drawImage(v, 0, 0);
+    const blob = await new Promise(res => k.toBlob(res, 'image/jpeg', 0.95));
+    k.width = k.height = 1;
+    if (appCam !== cam) return;
+    if (!blob) { appCamReady(true); showMessage('That did not work. Please try again.', 'error'); return; }
+    appCamStop();
+    cam.blob = blob; cam.url = URL.createObjectURL(blob);
+    const im = cam.q('shot'); im.src = cam.url; im.style.display = 'block';
+    cam.q('live').style.display = 'none'; appCamSay('');
+    cam.q('bar-live').style.display = 'none'; cam.q('bar-shot').style.display = 'flex';
+}
+function appCamAgain() {
+    const cam = appCam; if (!cam) return;
+    if (cam.url) URL.revokeObjectURL(cam.url); cam.url = ''; cam.blob = null;
+    cam.q('shot').style.display = 'none'; cam.q('shot').removeAttribute('src'); cam.q('live').style.display = '';
+    cam.q('bar-shot').style.display = 'none'; cam.q('bar-live').style.display = 'flex';
+    appCamStart();
+}
+function appCamUse() {
+    const cam = appCam; if (!cam || !cam.blob) return;
+    const input = cam.input, files = new DataTransfer();
+    files.items.add(new File([cam.blob], 'photo-' + Date.now() + '.jpg', { type: 'image/jpeg', lastModified: Date.now() }));
+    appCamClose(false);
+    input.files = files.files;
+    photoCamChanged(input);
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+}
+/** The phone's own camera, if ours cannot start. */
+function appCamPhone() {
+    const cam = appCam; if (!cam) return;
+    const input = cam.input, capture = input.getAttribute('capture');
+    appCamClose(false);
+    if (capture === null) input.setAttribute('capture', 'environment');
+    input._phonePicker = true;
+    try { input.value = ''; input.click(); } finally {
+        input._phonePicker = false;
+        if (capture === null) setTimeout(() => input.removeAttribute('capture'), 1000);
+    }
+}
+// ---- GALLERY: choose several photos at once (V2.071). They go to the same photo button one at a time,
+// each finished before the next starts, so ten need no more memory than one. No stamp: it would give
+// the time and place of adding them, not of taking them. ----
+const ONE_PHOTO_INPUTS = ['quick-form-photo-input', 'quick-photo-place-input', 'pocket-photo-input'];   // each makes one place
+let galleryAdding = false;
+function appCamGallery() {
+    const cam = appCam; if (!cam || galleryAdding) return;
+    const input = cam.input, pick = document.createElement('input');
+    appCamClose(false);
+    document.getElementById('gallery-pick')?.remove();
+    pick.type = 'file'; pick.accept = 'image/*'; pick.id = 'gallery-pick'; pick.style.display = 'none';
+    pick.multiple = !ONE_PHOTO_INPUTS.includes(input.id);
+    pick._phonePicker = true;
+    pick.onchange = () => { const files = [...(pick.files || [])]; pick.remove(); if (files.length) galleryAdd(input, files); else photoCamEnd(); };
+    pick.oncancel = () => { pick.remove(); photoCamEnd(); };
+    document.body.appendChild(pick);
+    pick.click();
+}
+async function galleryAdd(input, files) {
+    if (galleryAdding) return; galleryAdding = true;
+    if (photoCam) photoCam.got = true;
+    const many = files.length > 1, bar = document.createElement('div');
+    bar.id = 'gallery-progress'; bar.setAttribute('role', 'status');
+    bar.style.cssText = 'position:fixed;left:16px;right:16px;bottom:calc(88px + env(safe-area-inset-bottom));z-index:200000;background:#1f2937;color:#fff;padding:14px;border-radius:12px;font-size:16px;font-weight:700;text-align:center;box-shadow:0 4px 16px rgba(0,0,0,.35);';
+    if (many) document.body.appendChild(bar);
+    let run = null; try { run = new Function('event', 'return (' + input.getAttribute('onchange') + ')'); } catch (e) {}
+    // some photo buttons remember their place only until the first photo arrives
+    const forMap = _mapPhotoPendingId, forPlace = _placeCardPhotoPending, forFav = _findCardPhotoPending;
+    const say = showMessage; let added = 0, failed = 0, why = '';
+    for (let i = 0; i < files.length; i++) {
+        bar.textContent = 'Adding photo ' + (i + 1) + ' of ' + files.length + '…';
+        if (photoLocked()) { failed += files.length - i; break; }
+        let bad = false;
+        if (many) showMessage = (m, t) => { if (t === 'error') { bad = true; why = m; } else if (t === 'warning') say(m, t); };
+        try {
+            const dt = new DataTransfer(); dt.items.add(files[i]); input.files = dt.files;
+            _mapPhotoPendingId = forMap; _placeCardPhotoPending = forPlace; _findCardPhotoPending = forFav;
+            if (run) await run.call(input, { type: 'change', target: input, currentTarget: input, preventDefault() {}, stopPropagation() {} });
+            else { input.dispatchEvent(new Event('change', { bubbles: true })); await new Promise(res => setTimeout(res, 2500)); }
+        } catch (e) { console.warn('Gallery photo failed', e); bad = true; if (!many) say('That photo could not be added.', 'error'); }
+        finally { showMessage = say; }
+        if (bad) failed++; else added++;
+        await new Promise(res => setTimeout(res, 50));
+    }
+    bar.remove(); galleryAdding = false; photoCamEnd();
+    if (many && (currentPage === 'Places' || currentPage === 'Home')) render();      // the finished batch, counts and all
+    if (many) say(failed ? added + ' of ' + files.length + ' photos added. ' + failed + ' could not be added' + (why ? ': ' + why : '.') : added + ' photos added.', failed ? 'error' : 'success');
+}
+let appCamBackSkip = false;
+function appCamClose(cancelled, viaBack) {
+    const cam = appCam; if (!cam) return;
+    appCamStop();
+    if (cam.url) URL.revokeObjectURL(cam.url);
+    cam.el.remove(); document.body.style.overflow = cam.overflow; appCam = null;
+    if (cancelled) photoCamEnd();
+    if (cam.back && !viaBack) { appCamBackSkip = true; try { history.back(); } catch (e) { appCamBackSkip = false; } }
+}
+// the phone's Back closes the camera and nothing else
+window.addEventListener('popstate', e => {
+    if (appCam) { e.stopImmediatePropagation(); appCamClose(true, true); }
+    else if (appCamBackSkip) { appCamBackSkip = false; e.stopImmediatePropagation(); }
+}, true);
+document.addEventListener('visibilitychange', () => {
+    if (!appCam || appCam.blob) return;
+    if (document.visibilityState === 'hidden') appCamStop(); else appCamStart();
+});
+/** The Explore map stays loaded after leaving Explore. Close it; it opens again in the same position. */
+function freeBackgroundMaps() {
+    try {
+        if (currentPage === 'Explore' || typeof exploreMap === 'undefined' || !exploreMap) return;
+        const c = exploreMap.getCenter(); saveExploreView(c.lat, c.lng, exploreMap.getZoom());
+        if (exploreUserMarker) { exploreUserMarker.remove(); exploreUserMarker = null; }
+        const old = exploreMap; exploreMap = null;
+        old.remove();
+        if (exploreHolder) exploreHolder.remove(); exploreHolder = null;
+    } catch (e) { console.warn('Could not close the Explore map', e); }
+}
+async function photoCamRestart() {
+    let c = null; try { c = JSON.parse(localStorage.getItem(PHOTO_CAM_KEY) || 'null'); } catch (e) {}
+    if (!c) return;
+    try { localStorage.removeItem(PHOTO_CAM_KEY); } catch (e) {}
+    if (Date.now() - c.at > 20 * 60000) return;
+    for (let i = 0; i < 60 && !photoCamReady(); i++) await new Promise(r => setTimeout(r, 250));
+    if (c.name && photoCamCount(c) > c.n) return;      // it was saved after all
+    try { if (c.name) photoCamShow(c); } catch (e) { console.warn(e); }
+    document.getElementById('photo-lost')?.remove();
+    const el = document.createElement('div'); el.id = 'photo-lost'; el.setAttribute('role', 'alert');
+    el.style.cssText = 'position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));z-index:10000;background:#fff;color:#1f2937;border:3px solid #dc2626;padding:12px;border-radius:12px;font-size:15px;box-shadow:0 4px 16px rgba(0,0,0,.35);';
+    el.innerHTML = '<p style="font-weight:800;color:#b91c1c;margin-bottom:4px;">Your photo was not received</p><p style="margin-bottom:10px;">The phone closed Trekta while the camera was open, to free some memory.'
+        + (c.name ? ' Please take the photo of <strong>' + escapeHtml(c.name) + '</strong> again.' : ' Please take it again.') + '</p><button type="button" style="width:100%;padding:10px;border-radius:10px;background:#dc2626;color:#fff;font-weight:700;">OK</button>';
+    el.querySelector('button').onclick = () => el.remove();
+    document.body.appendChild(el);
+}
+window.addEventListener('load', () => setTimeout(photoCamRestart, 1200));
+function photoCamPlace(input) {
+    const m = /^inline-photo-input-(.+)$/.exec(input.id || ''); if (!m) return {};
+    const map = (maps || []).find(d => d && (d.targets || []).some(t => t && String(t.id) === m[1]));
+    const p = map && map.targets.find(t => String(t.id) === m[1]);
+    return p ? { mapId: String(map.id), placeId: m[1], name: p.description || 'this place' } : {};
+}
+function photoCamCount(c) {
+    const map = (maps || []).find(d => d && String(d.id) === c.mapId), p = map && (map.targets || []).find(t => t && String(t.id) === c.placeId);
+    return p ? placePhotoRefs(p).length : 0;
+}
+function photoCamReady() { return _mapsIdbReady; }
+function photoCamShow(c) {
+    const map = maps.find(d => String(d.id) === c.mapId); if (!map || map.status !== 'Open') return;
+    expandedPlaceIds.add(c.placeId); placeCardOpenSections.add(c.placeId + ':photos'); currentPage = 'Places'; render();
+    setTimeout(() => { const el = [...document.querySelectorAll('[data-place-card-id]')].find(x => x.dataset.placeCardId === c.placeId); if (el) el.scrollIntoView({ block: 'start' }); }, 300);
+}
 let photoTestRunning = false;
 async function testPhotoStorage() {
     if (photoTestRunning) return; photoTestRunning = true; render();
@@ -14749,6 +15020,7 @@ async function handleInlinePlacePhoto(event, placeId, mapId) {
         place.photos.push(ref);
         if (!place.placePhotoRef) place.placePhotoRef = ref;
         placePhotoIdx[placeId] = place.photos.length - 1;   // V2.065: show the new one
+        placePhotosOpen = true;      // V2.072: adding a photo keeps Photos open, even if it was folded away before
         // Clear legacy demo photo so it can't reappear as a fallback
         place.placePhotoData = '';
         place.photoDataUrl   = '';
@@ -15821,7 +16093,7 @@ function placePhotoStageHtml(place, mapId) {
     return '<div class="relative" data-photo-stage="' + place.id + '" style="margin-top:4px;touch-action:pan-y;"'
         + (n > 1 ? ' ontouchstart="_placePhotoX=event.touches.length===1?event.touches[0].clientX:null" ontouchend="placePhotoSwipe(event,' + ids + ')"' : '') + '>'
         + '<img ' + (isIndexedDbPhotoRef(ref) ? 'src="" data-photo-ref="' + ref + '" data-photo-kind="place" data-place-id="' + place.id + '" data-map-id="' + mapId + '"' : 'src="' + ref + '"')
-        + ' onload="if(this.src.indexOf(&quot;blob:&quot;)===0)window.URL.revokeObjectURL(this.src)" alt="Photo ' + (i + 1) + ' of ' + n + '" class="w-full rounded-lg border border-gray-200 cursor-pointer object-cover" style="height:240px;display:block;background:#f3f4f6;"'
+        + ' onload="placePhotoLoaded(this)" alt="Photo ' + (i + 1) + ' of ' + n + '" class="w-full rounded-lg border border-gray-200 cursor-pointer object-cover" style="height:240px;display:block;background:#f3f4f6;"'
         + ' onclick="openPlacePhotoGallery(' + ids + ',' + i + ')">'
         + '<button type="button" onclick="event.stopPropagation();photoAskBin(this,()=>deletePlacePhoto(' + ids + ',' + i + '))" title="Delete photo" aria-label="Delete this photo"'
         + ' style="' + round + 'bottom:8px;right:8px;width:34px;height:34px;background:rgba(0,0,0,.6);font-size:14px;"><i class="fas fa-trash-alt"></i></button>'
@@ -15829,6 +16101,9 @@ function placePhotoStageHtml(place, mapId) {
             + arrow(-1, 'left', 'Previous') + arrow(1, 'right', 'Next') : '')
         + '</div>';
 }
+/* Give the picture's memory back once it is surely drawn. Not at once: if the card is redrawn at that
+   moment this is already the next picture's address, and that one would come up blank. */
+function placePhotoLoaded(img) { const u = img.src; if (u.indexOf('blob:') === 0) setTimeout(() => window.URL.revokeObjectURL(u), 10000); }
 function placePhotoStep(placeId, mapId, d) {
     const map = maps.find(m => m.id === mapId), place = map && (map.targets || []).find(t => t.id === placeId);
     const el = document.querySelector('[data-photo-stage="' + placeId + '"]');
@@ -25660,7 +25935,7 @@ async function handleQuickPhotoPlaceSelected(event) {
                        : null;
         const name     = (typeof userProfile !== 'undefined' && userProfile.name     && userProfile.name     !== "A. Person")        ? userProfile.name     : null;
         const device = null;
-        photoData = await stampDataUrlTrekta(photoData, { name, device, datetime: dt, coords });
+        if (!galleryAdding) photoData = await stampDataUrlTrekta(photoData, { name, device, datetime: dt, coords });
     } catch(err) {
         try { URL.revokeObjectURL(blobUrl); } catch(e) {}
         showMessage('Photo could not be processed.', 'error');
