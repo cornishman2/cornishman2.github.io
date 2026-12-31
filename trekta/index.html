@@ -2047,7 +2047,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.074';         // change whenever you publish (also the header)
+const APP_VERSION = '2.075';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-30';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -6122,7 +6122,7 @@ TOURS.sharing = { title: 'Sharing & Reports', mins: 2, icon: 'fa-share-alt', ste
     { page: 'Export', target: () => TOUR_H('h4', /Export Open Map as GPX/),
       text: "GPX saves your places and routes for other mapping apps and GPS devices." },
     { page: 'Export', target: () => TOUR_H('h4', /Import Map \(ZIP or JSON\)/),
-      text: "Import brings a map back in from a ZIP file. Further down, Import GPX brings in routes from other apps." },
+      text: "Import brings a map back in from a ZIP file. Tap Choose file, check the name, then tap Import. It arrives closed, on the My Maps tab. Further down, Import GPX brings in routes from other apps." },
     { page: 'Home', setup: () => { expandedMapIds.add('__tour'); mapMoreOpen.add('__tour'); }, target: () => document.querySelector('[onclick^="mapMenuOpenId=\'__tour\';mapMenuMode=\'share\'"]'),
       text: "On My Maps, open a map's card: Share as ZIP, at the bottom in More for this map, sends a map to a friend by WhatsApp, email or any other app, and they open it in their own Trekta. Each place can also be shared by its QR code." }
 ] };
@@ -6371,7 +6371,7 @@ TOURS.sharing = { title: 'Sharing & Reports', mins: 3, icon: 'fa-share-alt', ste
     { page: 'Export', target: () => TOUR_H('h4', /Export Open Map as GPX/),
       text: "GPX saves your places and routes in a format that other mapping apps and GPS devices understand.", say: "G P X saves your places and routes in a format that other mapping apps and G P S devices understand." },
     { page: 'Export', target: () => TOUR_H('h4', /Import Map \(ZIP or JSON\)/),
-      text: "Import brings a map back in from a ZIP file, for example on a new phone. Further down, Import GPX brings in routes from other apps.", say: "Import brings a map back in from a zip file, for example on a new phone. Further down, Import G P X brings in routes from other apps." },
+      text: "Import brings a map back in from a ZIP file, for example on a new phone. Tap Choose file, check the name, then tap Import. It arrives closed, on the My Maps tab. Further down, Import GPX brings in routes from other apps.", say: "Import brings a map back in from a zip file, for example on a new phone. Tap Choose file, check the name, then tap Import. It arrives closed, on the My Maps tab. Further down, Import G P X brings in routes from other apps." },
     { page: 'Home', setup: () => { expandedMapIds.add('__tour'); mapMoreOpen.add('__tour'); }, target: () => document.querySelector('[onclick^="mapMenuOpenId=\'__tour\';mapMenuMode=\'share\'"]'),
       text: "On My Maps, open a map's card: Share as ZIP, at the bottom in More for this map, sends a map to a friend by WhatsApp, email or any other app, and they open it in their own Trekta. That's sharing.", say: "On My Maps, open a map's card: Share as zip, at the bottom in More for this map, sends a map to a friend by WhatsApp, email or any other app, and they open it in their own Trekta. That's sharing." }
 ] };
@@ -6847,10 +6847,11 @@ function renderHelpPage() {
         <p class="text-sm font-bold text-gray-700 mb-1">Map actions</p>
         <div class="text-sm text-gray-700 space-y-1 mb-2">
           <div><strong>Close</strong> — saves any edits and closes the map (stays in your list).</div>
-          <div><strong>Add Photo to Map</strong> — attaches photos shown as a grid with dustbin to delete.</div>
-          <div><strong>Export as ZIP</strong> — packages the map and all photos for backup.</div>
-          <div><strong>Share as ZIP</strong> — shares via your device share sheet.</div>
-          <div><strong>Merge Maps</strong> — copies places and routes from other maps into this one.</div>
+          <div><strong>Add Photo to Map</strong> — adds photos, shown as a grid. Tap the dustbin on one, then the red Delete button, to remove it.</div>
+          <div><strong>Save as ZIP</strong> — in More for this map; packages the map and all photos for backup.</div>
+          <div><strong>Share as ZIP</strong> — in More for this map; sends it by WhatsApp, email or any other app.</div>
+          <div><strong>Merge maps into this one</strong> — in More for this map, on the open map; copies places and routes from other maps.</div>
+          <div>Close the map first if you want to archive or delete it.</div>
         </div>
       </div>
 
@@ -6896,7 +6897,7 @@ function renderHelpPage() {
         <p class="text-sm font-bold text-gray-700 mb-1">Quick Log a Place</p>
         <div class="text-sm text-gray-700 space-y-1 mb-3">
           <div><strong>Name</strong> — optional. If you leave it blank, Trekta calls it Place 1, Place 2, and so on in that map.</div>
-          <div><strong>Photo</strong> — opens the camera. The photo is held ready and the button turns green. The place is not saved yet.</div>
+          <div><strong>Photo</strong> — opens the camera, where <strong>Gallery</strong> uses a photo you already have. The photo is held ready and the button turns green. The place is not saved yet.</div>
           <div><strong>Save place</strong> — saves the place, with the photo if you took one. On the Map it saves at your GPS position and marks it Visited. In Explore it saves at the red cross and marks it Not visited.</div>
           <div>Type, rating, status and notes can be changed later on the place card.</div>
           <div>Tap <i class="fas fa-chevron-up"></i> in its heading to shrink Quick Log to a thin bar when it is in the way; tap the bar to open it again. Trekta remembers which way you left it.</div>
@@ -6949,7 +6950,10 @@ function renderHelpPage() {
         <p class="text-sm text-gray-700 mb-3">Tap a place card to expand it, then open its <strong>Details</strong> section. Everything can be changed where you see it: Name, Type, Rating and Status in Details, and Notes in its own section. Each change saves itself, and a green <strong>Saved</strong> appears beside the box you changed. Changed your mind? <strong>Undo changes</strong> puts the place back as it was when you opened the card. Closing the card keeps the changes. If you clear the name, Trekta fills it in as the next Place number in that map.</p>
 
         <p class="text-sm font-bold text-gray-700 mb-1">Photos</p>
-        <p class="text-sm text-gray-700 mb-3">Photos are at the top of an open card, shown large, one at a time. Swipe or tap the arrows to see the others, and tap a photo to see it full screen. Each photo has a dustbin to delete it (it asks first). Tap <strong>Add Photo</strong> to add more. Tap the <strong>Photos</strong> heading to fold them away. A place with no photos shows a closed Photos row: tap it to add one.</p>
+        <p class="text-sm text-gray-700 mb-3">Photos are at the top of an open card, shown large, one at a time. Swipe or tap the arrows to see the others, and tap a photo to see it full screen. Each photo has a dustbin: tap it, then the red Delete button, to remove the photo. Tap <strong>Add Photo</strong> to add more. Tap the <strong>Photos</strong> heading to fold them away. A place with no photos shows a closed Photos row: tap it to add one.</p>
+
+        <p class="text-sm font-bold text-gray-700 mb-1">Taking photos</p>
+        <p class="text-sm text-gray-700 mb-3"><strong>Photo</strong> in Quick Log, or <strong>Add Photo</strong> on a card, opens Trekta's own camera. Tap the round white button, then <strong>Use photo</strong>, or <strong>Take again</strong>. <strong>Light</strong> turns on the phone's light, if it has one. <strong>Gallery</strong> uses photos already on the phone instead: you can pick several at once when adding to a place or a map, or one from Quick Log. Gallery photos do not get the name, date and position stamp. If the camera will not start, tap <strong>Use the phone's camera</strong>. Photos are made smaller to save space (Settings → Photo Settings).</p>
 
         <p class="text-sm font-bold text-gray-700 mb-1">Place actions</p>
         <div class="text-sm text-gray-700 space-y-1 mb-2">
@@ -6969,9 +6973,9 @@ function renderHelpPage() {
         <div class="text-sm text-gray-700 space-y-2">
           <div><strong>Export as ZIP</strong> — packages map, places, routes and photos. Recommended backup method.</div>
           <div><strong>Export as GPX</strong> — standard GPX format for Google Maps, OsmAnd etc.</div>
-          <div><strong>Import Map (ZIP or JSON)</strong> — restores a previously exported map, for example on a new phone. Tap <strong>Choose file</strong>, check the name, then tap <strong>Import</strong>. It arrives closed, on the My Maps tab.</div>
+          <div><strong>Import Map (ZIP or JSON)</strong> — restores a previously exported map, for example on a new phone. Tap <strong>Choose file</strong>, check the name, then tap <strong>Import</strong>. It arrives closed, on the My Maps tab. If that map is already on this phone, it comes in as a separate copy with “(imported)” after its name, and nothing is overwritten.</div>
           <div><strong>Backing up when you close a map</strong> — if a map has changes that haven't been backed up, Trekta asks <em>Back up before closing?</em> (Back up then close / Close without backing up / Cancel). Turn on Settings → Backups to back up automatically without being asked.</div>
-          <div><strong>Import GPX</strong> — imports waypoints as Places and tracks or planned routes as routes, from a GPX file or GPX text you paste in (for example from an AI chat). A recorded track with complete real times arrives as a journey.</div>
+          <div><strong>Import GPX</strong> — imports waypoints as Places and tracks or planned routes as routes, from a GPX file or GPX text you paste in (for example from an AI chat). A recorded track with complete real times arrives as a journey. Tap <strong>Choose GPX file</strong>: it tells you which map the file will be added to, and nothing is added until you tap <strong>Import</strong>.</div>
         </div>
       </div>
 
@@ -6982,11 +6986,13 @@ function renderHelpPage() {
           <div><strong>Colours</strong> — bold colours for outdoor reading, or softer colours if you prefer.</div>
           <div><strong>Your Profile</strong> — name, mobile and email. Name appears on photo stamps; mobile and email on shared place reports.</div>
           <div><strong>Journeys</strong> — automatic journeys on or off, <strong>Keep journeys for</strong> (For ever unless you change it), and Finish journey now while one is recording.</div>
-          <div><strong>Photo Settings</strong> — maximum photo width to reduce storage use.</div>
+          <div><strong>Photo Settings</strong> — the maximum photo width, 200 to 4000 (1200 is usual). Photos are never kept at full size.</div>
           <div><strong>Pocket lock</strong> — optionally lock by itself after 30 seconds without a touch while recording.</div>
           <div><strong>Following a route or journey</strong> — how far off counts as “off route”, the beep and vibration switches, and a Test button.</div>
           <div><strong>Backups</strong> — back up automatically when closing a map that has changed.</div>
-          <div><strong>Backup folder</strong> — copies of photos, backups and the log in Downloads/Trekta. Trekta asks for the phone's OK only when it needs the folder.</div>
+          <div><strong>Backup folder</strong> — copies of photos, backups and the log in Downloads/Trekta. Trekta asks for the phone's OK only when it needs the folder. If photos ever go missing, open the map and tap the red <strong>Repair photos</strong> button to put them back from the copies. Any it cannot be sure about are left alone.</div>
+          <div><strong>GPS</strong> — start or stop GPS by hand.</div>
+          <div><strong>Unattached photos</strong> — photos that no longer belong to anything. Look at each one, then attach it to something or delete it.</div>
           <div><strong>Reset All Local Data</strong> — permanently deletes everything. Export first. Cannot be undone.</div>
         </div>
       </div>
