@@ -433,39 +433,39 @@ return maplibregl$1;
   /* V2.036: two proper, balanced rows of controls under the selection
      line — points/Undo/Last/Point, then Clear/Cancel/Save (Save spans
      two columns) — so Save never sits alone on an orphan row. */
-  :is(#planned-route-toolbar,#trip-toolbar) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  #planned-route-toolbar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
       align-items: stretch; gap: 4px; padding: 5px;
       background: rgba(255,255,255,0.97); border: 2px solid #15803d; border-radius: 14px;
       box-shadow: 0 3px 14px rgba(0,0,0,0.28); }
-  :is(#planned-route-toolbar,#trip-toolbar).prt-attached { margin: 6px; }
-  :is(#planned-route-toolbar,#trip-toolbar).prt-fullscreen { position: fixed; left: 6px; right: 6px;
+  #planned-route-toolbar.prt-attached { margin: 6px; }
+  #planned-route-toolbar.prt-fullscreen { position: fixed; left: 6px; right: 6px;
       bottom: calc(66px + env(safe-area-inset-bottom)); max-width: 640px;
       margin-inline: auto; z-index: 49; }
-  :is(#planned-route-toolbar,#trip-toolbar) .prt-selection { grid-column: 1 / -1; min-height: 30px; padding: 6px 9px;
+  #planned-route-toolbar .prt-selection { grid-column: 1 / -1; min-height: 30px; padding: 6px 9px;
       border-radius: 9px; background: #fff7ed; color: #7c2d12; border: 2px solid #f59e0b;
       font-size: 14px; font-weight: 800; line-height: 1.2; text-align: center; }
-  html.hc :is(#planned-route-toolbar,#trip-toolbar) .prt-selection { background: #fff; color: #000; border-color: #000; }
-  :is(#planned-route-toolbar,#trip-toolbar) .prt-status { min-width: 0; min-height: 46px; padding: 2px 1px;
+  html.hc #planned-route-toolbar .prt-selection { background: #fff; color: #000; border-color: #000; }
+  #planned-route-toolbar .prt-status { min-width: 0; min-height: 46px; padding: 2px 1px;
       border-radius: 9px; background: #f0fdf4; color: #14532d; line-height: 1.05; }
-  :is(#planned-route-toolbar,#trip-toolbar) .prt-status strong { display: block; font-size: 12px; white-space: nowrap; }
-  :is(#planned-route-toolbar,#trip-toolbar) .prt-status span { display: block; font-size: 11px; font-weight: 700; white-space: nowrap; }
-  :is(#planned-route-toolbar,#trip-toolbar) .prt-tools { display: contents; }
-  :is(#planned-route-toolbar,#trip-toolbar) .prt-tool { min-width: 0; min-height: 46px; padding: 3px 1px;
+  #planned-route-toolbar .prt-status strong { display: block; font-size: 12px; white-space: nowrap; }
+  #planned-route-toolbar .prt-status span { display: block; font-size: 11px; font-weight: 700; white-space: nowrap; }
+  #planned-route-toolbar .prt-tools { display: contents; }
+  #planned-route-toolbar .prt-tool { min-width: 0; min-height: 46px; padding: 3px 1px;
       display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
       border: 1px solid #d1d5db; border-radius: 9px; background: #fff; color: #1f2937;
       font-size: 10px; font-weight: 800; line-height: 1; white-space: nowrap; }
-  :is(#planned-route-toolbar,#trip-toolbar) .prt-tool i { font-size: 15px; }
-  :is(#planned-route-toolbar,#trip-toolbar) .prt-save { grid-column: span 2; min-width: 0; min-height: 46px; padding: 3px 2px;
+  #planned-route-toolbar .prt-tool i { font-size: 15px; }
+  #planned-route-toolbar .prt-save { grid-column: span 2; min-width: 0; min-height: 46px; padding: 3px 2px;
       display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
       border-radius: 9px; background: #16a34a; color: #fff;
       font-size: 11px; font-weight: 900; line-height: 1; }
-  :is(#planned-route-toolbar,#trip-toolbar) .prt-save:disabled { opacity: 0.4; }
-  :is(#planned-route-toolbar,#trip-toolbar).prt-collapsed .prt-status { grid-column: span 2; }
-  :is(#planned-route-toolbar,#trip-toolbar).prt-fullscreen.prt-collapsed { right: auto; }
-  html.hc :is(#planned-route-toolbar,#trip-toolbar) { background: #fff; border-color: #000; box-shadow: none; }
-  html.hc :is(#planned-route-toolbar,#trip-toolbar) .prt-status { background: #fff; color: #000; border: 2px solid #000; }
-  html.hc :is(#planned-route-toolbar,#trip-toolbar) .prt-tool { border: 2px solid #000; }
-  html.hc :is(#planned-route-toolbar,#trip-toolbar) .prt-save { background: #000; color: #fff; border: 2px solid #000; }
+  #planned-route-toolbar .prt-save:disabled { opacity: 0.4; }
+  #planned-route-toolbar.prt-collapsed .prt-status { grid-column: span 2; }
+  #planned-route-toolbar.prt-fullscreen.prt-collapsed { right: auto; }
+  html.hc #planned-route-toolbar { background: #fff; border-color: #000; box-shadow: none; }
+  html.hc #planned-route-toolbar .prt-status { background: #fff; color: #000; border: 2px solid #000; }
+  html.hc #planned-route-toolbar .prt-tool { border: 2px solid #000; }
+  html.hc #planned-route-toolbar .prt-save { background: #000; color: #fff; border: 2px solid #000; }
 
 
   /* V1.973: tidy Routes cards and Map Layers alignment */
@@ -1336,35 +1336,17 @@ function gpsDiaryAdd(t) {
 })();
 </script>
 <script>
-/* ===== V2.048 (Laurence): numbered trips, routes planned from a trip,
-   easier route editing and arrows. Brought over from Daze Out. A place is
-   on one trip only. A route's start and end get no trip number. ===== */
-let tripsPanelExpanded = true, tkTripShown = null, tkDraft = null, tkTapDown = null;
-const tkTripExpanded = new Set();
+/* ===== V2.081 (Laurence): routes, with no trips, as in Daze Out. A place is Not planned, Want to visit, or on one or more
+   routes. Trip numbers that older versions saved on places and routes (trip, alsoTrips) are left where they are and not used:
+   opening a map with this version changes nothing in it. ===== */
+let tripsPanelExpanded = true, tkTapDown = null;
 function tkPlan() { return (Array.isArray(maps) ? maps : []).find(m => m && m.status === 'Open' && !m.deleted) || null; }
-/* 0 not planned, -1 want to visit, 1.. trip number */
-function tkTripOf(t) { return t && !t.deleted && t.intendedDestination ? (Number(t.trip) || -1) : 0; }
-/* V2.055 (Laurence): a place can be on more than one trip. It stays ONE place:
-   trip holds its first trip number, alsoTrips any others. */
-function tkTripsOf(t) {
-    const first = tkTripOf(t); if (first <= 0) return first ? [-1] : [];
-    return [...new Set([first].concat((t.alsoTrips || []).map(Number).filter(n => n > 0)))].sort((a, b) => a - b);
-}
-function tkOn(t, n) { return tkTripsOf(t).includes(n); }
-function tkAddTrip(t, n) { const list = tkTripsOf(t).filter(x => x > 0); if (!list.includes(n)) list.push(n); tkSetTrips(t, list); }
-/* off one trip; off its only trip it becomes Want to visit */
-function tkLeaveTrip(t, n) { if (!tkOn(t, n)) return; const list = tkTripsOf(t).filter(x => x !== n && x > 0); if (list.length) tkSetTrips(t, list); else tkSetTrip(t, -1); }
-function tkSetTrips(t, list) { list = list.slice().sort((a, b) => a - b); tkSetTrip(t, list[0]); if (list.length > 1) t.alsoTrips = list.slice(1); }
-function tkTripName(n) { return n < 0 ? 'Want to visit' : 'Trip ' + n; }
-function tkTripNumbers(plan) { return [...new Set(((plan && plan.targets) || []).flatMap(tkTripsOf).filter(n => n > 0))].sort((a, b) => a - b); }
-function tkTripGroups(plan) { const n = tkTripNumbers(plan); if (((plan && plan.targets) || []).some(t => tkTripOf(t) < 0)) n.push(-1); return n; }
+function tkWanted(t) { return !!(t && !t.deleted && t.intendedDestination); }
 function tkName(t) { return (t && t.description) || 'Unnamed place'; }
 function tkCoords(t) { const c = t && parseLatLonStr(t.coordinates); return c && isFinite(c.lat) && isFinite(c.lon) ? { lat: Number(c.lat), lon: Number(c.lon) } : null; }
 function tkDist(a, b) { const r = Math.PI / 180, x = (b.lon - a.lon) * r * Math.cos((a.lat + b.lat) * r / 2), y = (b.lat - a.lat) * r; return Math.hypot(x, y) * 6371000; }
 function tkPlaces(plan) { return ((plan && plan.targets) || []).filter(t => t && !t.deleted && tkCoords(t)); }
 function tkById(plan, id) { return tkPlaces(plan).find(t => String(t.id) === String(id)) || null; }
-function tkTripPlaces(plan, n) { return ((plan && plan.targets) || []).filter(t => tkOn(t, n)); }
-function tkSetTrip(t, n) { t.intendedDestination = !!n; if (n) t.trip = n; else delete t.trip; delete t.alsoTrips; t.dateLastChanged = Date.now(); }
 function tkSave(plan) { if (plan) plan.dateLastChanged = Date.now(); saveMapsToLocalStorage(); }
 function tkRefresh() { try { if (currentPage === 'Compass') refreshCompassPanels(); } catch (e) {} try { refreshExploreRoutes(); } catch (e) {} tkDraw(); }
 function tkFit(list, most) {
@@ -1376,72 +1358,102 @@ function tkFit(list, most) {
 }
 function tkShowPlace(id) { const plan = tkPlan(), t = tkById(plan, id); if (t) centreMapOnPlace(t, plan); }
 
+/* ---- routes, and the places on them ---- */
+function tkRoutes(plan) { return ((plan && plan.tracks) || []).filter(r => r && !r.deleted && !r.isRecording && Array.isArray(r.points) && (r.planned || r.gpxSource === 'route')); }
+function tkRouteName(r) { return String(r.name || '').trim() || 'Route'; }
+/* place id -> S, 1, 2 or E. Remembered for a few seconds, as a route from a GPX file can have thousands of points */
+const tkMarkCache = new WeakMap();
+function tkRouteMarks(plan, r) {
+    const sig = [plan.id, r.points.length, (plan.targets || []).length, plan.dateLastChanged].join('|'), was = tkMarkCache.get(r.points);
+    if (was && was.sig === sig && Date.now() - was.at < 5000) return was.map;
+    const map = new Map(); tkStops(plan, r.points).forEach(x => { if (x.at && !map.has(String(x.at.id))) map.set(String(x.at.id), x.mark); });
+    tkMarkCache.set(r.points, { sig, at: Date.now(), map }); return map;
+}
+function tkRoutesWith(plan, t) { return tkRoutes(plan).filter(r => tkRouteMarks(plan, r).has(String(t.id))); }
+/* the mark beside each place on the map: its stop on a route that is showing. The route being followed comes first, then an opened card. */
+function tkMarks(plan) {
+    const out = new Map(); if (!showMapRoutes) return out;
+    const first = r => String(followRouteId || '') === String(r.id) ? 0 : expandedRouteCardIds.has('r:' + r.id) ? 1 : 2;
+    tkRoutes(plan).filter(r => r.isVisible !== false).sort((a, b) => first(a) - first(b)).forEach(r => tkRouteMarks(plan, r).forEach((mark, id) => { if (!out.has(id)) out.set(id, mark); }));
+    return out;
+}
+function tkNextRouteName(plan) { const used = new Set(((plan && plan.tracks) || []).map(r => String((r && r.name) || '').trim().toLowerCase())); let n = 1; while (used.has('route ' + n)) n++; return 'Route ' + n; }
+const TK_ROUTE_COLOURS = ['#4169E1', '#DC143C', '#228B22', '#9400D3', '#FF8C00', '#008080', '#8B7355'];
+function tkNextRouteColour(plan) { const r = tkRoutes(plan), used = new Set(r.map(x => String(routeDisplayColor(x)).toUpperCase())); return TK_ROUTE_COLOURS.find(c => !used.has(c.toUpperCase())) || TK_ROUTE_COLOURS[r.length % TK_ROUTE_COLOURS.length]; }
+function tkNewRoute(plan) {
+    ensureMapRoutesArray(plan);
+    const r = { id: generateId(), name: tkNextRouteName(plan), description: '', type: '', createdAt: Date.now(), isRecording: false, isVisible: true,
+        color: tkNextRouteColour(plan), colorChosen: true, planned: true, recordedTimes: false, points: [] };
+    plan.tracks.push(r); return r;
+}
+/* a place goes on the end of a route; before the end, if the route goes back to its start or ends at no place of yours */
+function tkAppendToRoute(plan, r, t) {
+    const c = tkCoords(t), pts = r.points.slice(), n = pts.length; let at = n;
+    if (n > 1 && (tkDist(pts[0], pts[n - 1]) < 3 || !tkStopAt(plan, pts[n - 1], 25))) at = n - 1;
+    pts.splice(at, 0, { time: null, lat: c.lat, lon: c.lon, accuracy: null, alt: null, place: String(t.id) }); r.points = pts;
+}
+/* takes a place off a route, with the bends that only led to it. Returns the points left, or -1 if that would take
+   a long piece of the line (a route from a GPX file): then nothing is changed. */
+const TK_MAX_BENDS = 30;
+function tkDropFromRoute(plan, r, t) {
+    const c = tkCoords(t), pts = r.points.slice(), marks = new Set(tkStops(plan, pts).filter(x => x.at).map(x => pts[x.i]));
+    const is = (p, i) => p.place ? String(p.place) === String(t.id) : tkDist(p, c) < (i === 0 || i === pts.length - 1 ? 25 : 3);
+    for (let i = pts.length - 1; i >= 0; i--) {
+        if (i >= pts.length || !is(pts[i], i)) continue;
+        let a = i, z = i;
+        while (a - 1 > 0 && !marks.has(pts[a - 1])) a--;
+        while (z + 1 < pts.length - 1 && !marks.has(pts[z + 1])) z++;
+        if (z - a > TK_MAX_BENDS) return -1;
+        pts.splice(a, z - a + 1); i = a;
+    }
+    r.points = pts; return pts.length;
+}
+
 /* ---- Plan to visit, on the place card ---- */
 function tkSelectHtml(place, mapId) {
     const plan = maps.find(m => String(m.id) === String(mapId)); if (!plan) return '';
     if (plan.master) return tkMoveHtml(place);
-    const on = tkTripsOf(place).filter(n => n > 0), cur = tkTripOf(place), nums = tkTripNumbers(plan), next = nums.length ? nums[nums.length - 1] + 1 : 1;
-    const box = 'class="w-full rounded-md p-3 font-bold" style="border:2px solid ' + (cur ? '#92400e' : '#d1d5db') + ';background:' + (cur ? '#fef3c7' : '#fff') + ';font-size:16px;"';
-    const trips = nums.filter(n => !on.includes(n)).map(n => `<option value="${n}">Trip ${n}</option>`).join('') + `<option value="${next}">New trip: Trip ${next}</option>`;
-    if (!on.length) return `<div><label class="block text-sm font-bold text-gray-800 mb-1">Plan to visit</label>
-        <select ${box} onchange="tkChooseTrip('${place.id}','${mapId}',this.value)">
-        <option value="0" ${cur ? '' : 'selected'}>Not planned</option>
-        <option value="-1" ${cur < 0 ? 'selected' : ''}>★ Want to visit</option>${trips}</select></div>`;
-    return `<div><label class="block text-sm font-bold text-gray-800 mb-1">Plan to visit</label>${on.map(n => `
-        <div class="flex items-center gap-2 mb-2"><span class="flex-1 rounded-md p-3 font-bold text-gray-800" style="border:2px solid #92400e;background:#fef3c7;">Trip ${n}</span>
-        <button type="button" class="flex-none rounded-md px-3 py-3 font-bold text-sm border border-gray-300 bg-white text-gray-800" onclick="tkTakeOff('${place.id}','${mapId}',${n})" aria-label="Take off Trip ${n}">Take off</button></div>`).join('')}
-        <select ${box} aria-label="Add to another trip" onchange="tkAddAnother('${place.id}','${mapId}',this.value)">
-        <option value="0" selected>Add to another trip...</option>${trips}</select></div>`;
+    const on = tkCoords(place) ? tkRoutesWith(plan, place) : [], want = tkWanted(place), planned = on.length || want;
+    const box = 'class="w-full rounded-md p-3 font-bold" style="border:2px solid ' + (planned ? '#92400e' : '#d1d5db') + ';background:' + (planned ? '#fef3c7' : '#fff') + ';font-size:16px;"';
+    const call = v => `tkPlanPlace('${place.id}','${mapId}',${v})`;
+    const more = tkCoords(place) ? tkRoutes(plan).filter(r => !on.includes(r)).map(r => `<option value="add:${escapeHtml(String(r.id))}">Add to ${escapeHtml(tkRouteName(r))}</option>`).join('') + '<option value="new">Add to a new route</option>' : '';
+    return `<div data-tk-plan><label class="block text-sm font-bold text-gray-800 mb-1">Plan to visit</label>${on.map(r => `
+        <div class="flex items-center gap-2 mb-2"><span class="flex-1 min-w-0 rounded-md p-3 font-bold text-gray-800" style="border:2px solid #92400e;background:#fef3c7;overflow-wrap:anywhere;">On ${escapeHtml(tkRouteName(r))}</span>
+        <button type="button" class="flex-none rounded-md px-3 py-3 font-bold text-sm border border-gray-300 bg-white text-gray-800" value="off:${escapeHtml(String(r.id))}" onclick="${call('this.value')}" aria-label="Take off ${escapeHtml(tkRouteName(r))}">Take off</button></div>`).join('')}
+        <select ${box} aria-label="${on.length ? 'Add to another route' : 'Plan to visit'}" onchange="${call('this.value')}">${on.length ? '<option value="" selected>Add to another route...</option>' : `
+        <option value="0" ${want ? '' : 'selected'}>Not planned</option>
+        <option value="-1" ${want ? 'selected' : ''}>★ Want to visit</option>`}${more}</select></div>`;
 }
-function tkCardChanged(plan, t, text) {
-    tkSave(plan); showMessage(text, 'success');
-    if (currentPage === 'Compass') refreshCompassPanels(); else render();
-    tkDraw();
-}
-function tkCardPlace(id, mapId) { const plan = maps.find(m => String(m.id) === String(mapId)); const t = plan && (plan.targets || []).find(x => String(x.id) === String(id)); return t ? { plan, t } : null; }
-function tkAddAnother(id, mapId, value) {
-    const f = tkCardPlace(id, mapId), n = Number(value) || 0; if (!f || n <= 0) return;
-    tkAddTrip(f.t, n); tkCardChanged(f.plan, f.t, tkName(f.t) + ' is on Trip ' + n + ' too.');
-}
-function tkTakeOff(id, mapId, n) {
-    const f = tkCardPlace(id, mapId); if (!f) return;
-    tkLeaveTrip(f.t, n); tkCardChanged(f.plan, f.t, tkName(f.t) + ' is off Trip ' + n + (tkTripOf(f.t) < 0 ? '. It is now Want to visit.' : '.'));
-    tkAskOffRoute(f.plan, n, [f.t]);
-}
-function tkChooseTrip(id, mapId, value) {
-    const plan = maps.find(m => String(m.id) === String(mapId)); const t = plan && (plan.targets || []).find(x => String(x.id) === String(id)); if (!t) return;
-    const n = Number(value) || 0, old = tkTripOf(t);
-    tkSetTrip(t, n); tkSave(plan);
-    showMessage(tkName(t) + (n < 0 ? ' is marked Want to visit.' : n ? ' is on Trip ' + n + '.' : ' is no longer planned.'), 'success');
-    if (currentPage === 'Compass') refreshCompassPanels(); else render();
-    tkDraw();
-    if (old > 0 && old !== n) tkAskOffRoute(plan, old, [t]);
-}
-/* a route stop that is not its start or end */
-function tkInner(route, t) { const c = tkCoords(t); return c && (route.points || []).slice(1, -1).some(p => String(p.place) === String(t.id) || tkDist(p, c) < 3); }
-function tkDropFromRoute(plan, route, t) {
-    const c = tkCoords(t), pts = route.points.slice();
-    const is = p => String(p.place) === String(t.id) || tkDist(p, c) < 3, stop = p => !!(p.place || tkStopAt(plan, p, 3));
-    for (let i = pts.length - 2; i >= 1; i--) {
-        if (i >= pts.length - 1 || !is(pts[i])) continue;
-        let a = i, z = i;
-        while (a - 1 > 0 && !stop(pts[a - 1])) a--;
-        while (z + 1 < pts.length - 1 && !stop(pts[z + 1])) z++;
-        pts.splice(a, z - a + 1); i = a;
+function tkPlanPlace(id, mapId, value) {
+    const plan = maps.find(m => String(m.id) === String(mapId)), t = plan && (plan.targets || []).find(x => String(x.id) === String(id)); if (!t || !value) return;
+    const [act, rid] = String(value).split(/:(.+)/), again = () => { if (currentPage === 'Compass') refreshCompassPanels(); else render(); tkDraw(); };
+    if (plannedRouteDesign && act !== '0' && act !== '-1') { showMessage('Save or cancel the route you are planning first.', 'warning'); again(); return; }
+    const want = on => { if (!!t.intendedDestination !== on) { t.intendedDestination = on; t.dateLastChanged = Date.now(); } };
+    let text = '';
+    if (act === '0') { want(false); text = tkName(t) + ' is no longer planned.'; }
+    else if (act === '-1') { want(true); text = tkName(t) + ' is marked Want to visit.'; }
+    else {
+        const r = act === 'new' ? null : tkRoutes(plan).find(x => String(x.id) === rid); if (act !== 'new' && !r) return;
+        if (act === 'off') {
+            const left = tkDropFromRoute(plan, r, t);
+            if (left < 0) { showMessage('That would take out a long piece of ' + tkRouteName(r) + '. Use Edit route instead, where you can see the line.', 'warning'); again(); return; }
+            want(true); text = tkName(t) + ' is off ' + tkRouteName(r) + '.';
+            if (!left) { plan.tracks = plan.tracks.filter(x => x !== r); text += ' It was the only stop, so that route has gone.'; }
+            if (!tkRoutesWith(plan, t).length) text += ' It is now Want to visit.';
+        } else {
+            const to = r || tkNewRoute(plan); want(true);
+            if (!tkRoutesWith(plan, t).includes(to)) tkAppendToRoute(plan, to, t);
+            to.isVisible = true; text = tkName(t) + ' is on ' + tkRouteName(to) + '.';
+        }
     }
-    if (pts.length < 2) return false;
-    route.points = pts; return true;
+    tkSave(plan); showMessage(text, 'success'); again(); try { refreshExploreRoutes(); } catch (e) {}
 }
-function tkTripRoutes(plan, n) { return (plan.tracks || []).filter(r => r && r.planned && !r.deleted && r.trip === n); }
-function tkAskOffRoute(plan, oldTrip, list) {
-    const on = list.filter(t => tkTripRoutes(plan, oldTrip).some(r => tkInner(r, t)));
-    if (!on.length) return;
-    showConfirmationModal('Take ' + (on.length === 1 ? 'it' : 'them') + ' off the Trip ' + oldTrip + ' route too?',
-        on.map(t => escapeHtml(tkName(t))).join(', ') + '. Yes takes ' + (on.length === 1 ? 'it' : 'them') + ' off and joins up the places either side. Cancel leaves the route as it is.',
-        () => { on.forEach(t => tkTripRoutes(plan, oldTrip).forEach(r => { if (tkInner(r, t)) tkDropFromRoute(plan, r, t); })); tkSave(plan); tkRefresh(); });
+function tkPlanWords(mapId, t) {
+    const plan = maps.find(m => String(m.id) === String(mapId)); if (!plan || !tkCoords(t)) return tkWanted(t) ? 'Want to visit' : '';
+    const on = tkRoutesWith(plan, t); return on.length ? on.map(tkRouteName).join(', ') : tkWanted(t) ? 'Want to visit' : '';
 }
 
-/* ---- the stops of a route: S, numbers, E. Start and end are never numbered on a trip ---- */
+/* ---- the stops of a route: S, numbers, E ---- */
 function tkStopAt(plan, p, near) {
     if (p.place) { const t = tkById(plan, p.place); if (t) return t; }
     let best = null, bd = near;
@@ -1498,138 +1510,31 @@ function tkDriveRouteHtml(plan, route) {
         class="w-full mt-2 inline-flex items-center justify-center px-3 py-3 rounded-md text-sm font-semibold no-underline" style="background:#1d4ed8;color:#fff;text-decoration:none;">
         <i class="fas fa-directions mr-2"></i> Google Maps this route${urls.length > 1 ? ' · Part ' + (i + 1) + ' of ' + urls.length : ''}</a>`).join('');
 }
-/* saving a trip's route keeps the places in step; start and end are left alone */
+/* places put on a route become Want to visit too; a start or end that is only a base does not */
 function tkRouteKeys(plan, pts, inner) {
     const out = new Map();
     (pts || []).forEach((p, i) => { if (inner && (i === 0 || i === pts.length - 1)) return; const t = tkStopAt(plan, p, 3); if (t) out.set(String(t.id), t); });
     return out;
 }
-function tkSyncTrip(plan, route, before) {
-    const res = { added: 0, removed: 0 }, trip = route.trip;
-    if (!(trip > 0)) return res;
-    const was = tkRouteKeys(plan, before, false), now = tkRouteKeys(plan, route.points, false);
-    tkRouteKeys(plan, route.points, true).forEach((t, id) => {
-        if (was.has(id) || tkOn(t, trip)) return;
-        tkAddTrip(t, trip); res.added++;
-    });
-    was.forEach((t, id) => { if (!now.has(id) && tkOn(t, trip)) { tkLeaveTrip(t, trip); res.removed++; } });
-    return res;
+function tkSyncRoutePlaces(plan, route, before) {
+    const was = tkRouteKeys(plan, before, false);
+    tkRouteKeys(plan, route.points, true).forEach((t, id) => { if (!was.has(id) && !t.intendedDestination) { t.intendedDestination = true; t.dateLastChanged = Date.now(); } });
 }
-/* ---- Trips panel, above Routes and Journeys ---- */
-function tkTripsPanelHtml(plan) {
-    const nums = tkTripNumbers(plan), shown = tkShownTrip();
-    const cards = tkTripGroups(plan).map(n => {
-        const list = tkTripPlaces(plan, n), open = tkTripExpanded.has(n), done = list.filter(t => t.status === 'Visited').length;
-        return `<div class="route-card border-b border-gray-100 last:border-b-0" data-tk-trip="${n}">
-            <div class="route-card-head select-none">
-                <div class="route-card-text route-card-toggle" onclick="tkToggleTrip(${n})" role="button" aria-expanded="${open}">
-                    <span class="route-card-title text-gray-700">${n < 0 ? '★ Want to visit, no trip yet' : 'Trip ' + n}</span><span class="route-card-meta text-gray-500">${list.length} place${list.length === 1 ? '' : 's'} · ${done} visited${shown === n ? ' · shown on the map' : ''}</span></div>
-                <button type="button" class="route-card-chevron" onclick="tkToggleTrip(${n})" aria-label="${open ? 'Collapse' : 'Expand'} ${tkTripName(n)}"><i class="fas ${open ? 'fa-chevron-up' : 'fa-chevron-down'}"></i></button></div>
-            ${open ? `<div class="route-card-details">${list.map(t => `<div role="button" class="route-card-toggle py-2 border-t border-gray-100" onclick="tkShowPlace('${t.id}')">${t.status === 'Visited' ? '<span class="font-bold text-green-700">✓</span> ' : ''}${escapeHtml(tkName(t))}</div>`).join('')}
-                <button type="button" class="mt-2 w-full py-3 rounded-xl text-white font-bold" style="background:#0f766e;" onclick="tkShowTrip(${shown === n ? 0 : n})">${shown === n ? 'Show all numbers on the map' : n < 0 ? 'Show only these on the map' : 'Show only this trip on the map'}</button>${n > 0 ? `
-                <button type="button" class="mt-2 w-full py-3 rounded-xl bg-green-600 text-white font-bold text-sm" onclick="tkDraftStart(${n})">Edit trip</button>
-                <button type="button" class="mt-2 w-full py-3 rounded-xl font-bold text-sm text-green-800 border-2 border-green-600 bg-green-50" onclick="tkPlanTripRoute(${n})"><i class="fas fa-draw-polygon mr-2"></i>${tkTripRoutes(plan, n).length ? 'Edit route' : 'Plan route'}</button>
-                <button type="button" class="mt-2 w-full py-3 rounded-xl font-bold text-sm text-red-700 border-2 border-red-200 bg-white" onclick="tkDeleteTrip(${n})"><i class="fas fa-trash-alt mr-2"></i>Delete trip</button>` : ''}</div>` : ''}
-        </div>`;
-    }).join('');
+/* ---- Want to visit, above Routes: only the places that are not on a route yet ---- */
+function tkWantPanelHtml(plan) {
+    const list = ((plan && plan.targets) || []).filter(t => tkWanted(t) && !(tkCoords(t) && tkRoutesWith(plan, t).length));
+    if (!list.length) return '<div id="trips-panel-details"></div>';
     return `<div id="trips-panel-details" class="bg-white rounded-xl shadow-sm border border-gray-200 mb-3 overflow-hidden">
-        <div class="px-4 py-3 ${tripsPanelExpanded ? 'border-b border-gray-100' : ''} flex items-center justify-between cursor-pointer select-none" onclick="tripsPanelExpanded=!tripsPanelExpanded;tkTripsRefresh()">
-            <h3 class="text-xl font-semibold text-gray-700 flex items-center"><i class="fas fa-star mr-2"></i> Trips</h3>
-            <div class="flex items-center gap-2 flex-shrink-0"><span class="text-xs font-semibold text-gray-500">${nums.length}</span><i class="fas ${tripsPanelExpanded ? 'fa-chevron-up' : 'fa-chevron-down'} text-gray-400"></i></div></div>
-        ${tripsPanelExpanded ? `<div class="px-4 py-2"><button type="button" class="my-2 w-full py-3 rounded-xl font-bold text-green-800 border-2 border-green-600 bg-green-50" onclick="tkDraftStart()"><i class="fas fa-plus mr-2"></i>New trip</button>${cards || '<p class="text-sm text-gray-500 py-2">No trips yet. Tap New trip, then tap the places you intend to visit.</p>'}</div>` : ''}</div>`;
+        <div class="px-4 py-3 ${tripsPanelExpanded ? 'border-b border-gray-100' : ''} flex items-center justify-between cursor-pointer select-none" onclick="tripsPanelExpanded=!tripsPanelExpanded;tkWantRefresh()">
+            <h3 class="text-xl font-semibold text-gray-700 flex items-center"><i class="fas fa-star mr-2"></i> Want to visit</h3>
+            <div class="flex items-center gap-2 flex-shrink-0"><span class="text-xs font-semibold text-gray-500">${list.length}</span><i class="fas ${tripsPanelExpanded ? 'fa-chevron-up' : 'fa-chevron-down'} text-gray-400"></i></div></div>
+        ${tripsPanelExpanded ? `<div class="px-4 py-2"><p class="text-sm text-gray-500 py-1">Not on a route yet. Tap one to see it on the map. To add it to a route, open it on the Places tab and use Plan to visit.</p>${list.map(t => `<div role="button" class="route-card-toggle py-3 border-t border-gray-100 font-semibold text-gray-800" style="overflow-wrap:anywhere;" onclick="tkShowPlace('${t.id}')">${t.status === 'Visited' ? '<span class="font-bold text-green-700">✓</span> ' : ''}${escapeHtml(tkName(t))}</div>`).join('')}</div>` : ''}</div>`;
 }
-function tkTripsRefresh() { const el = document.getElementById('trips-panel-details'), plan = tkPlan(); if (el && plan) el.outerHTML = tkTripsPanelHtml(plan); }
-function tkToggleTrip(n) { if (tkTripExpanded.has(n)) tkTripExpanded.delete(n); else tkTripExpanded.add(n); tkTripsRefresh(); }
-function tkShownTrip() {
-    const plan = tkPlan(); if (tkDraft) return 0;
-    return tkTripShown && plan && String(plan.id) === String(tkTripShown.mapId) && tkTripGroups(plan).includes(tkTripShown.n) ? tkTripShown.n : 0;
-}
-function tkShowTrip(n) {
-    const plan = tkPlan(); if (!plan) return;
-    tkTripShown = n ? { mapId: plan.id, n } : null; tkTripsRefresh();
-    if (n) { tkFit(tkTripPlaces(plan, n)); if (_mlMap) _mlMap.getContainer().scrollIntoView({ block: 'center', behavior: 'smooth' }); }
-    tkDraw();
-}
-function tkDeleteTrip(n) {
-    const plan = tkPlan(); if (!plan) return;
-    showConfirmationModal('Delete Trip ' + n + '?', 'Places on no other trip become Want to visit. Any saved route stays.', () => {
-        tkTripPlaces(plan, n).forEach(t => tkLeaveTrip(t, n));
-        (plan.tracks || []).forEach(r => { if (r && r.trip === n) delete r.trip; });
-        tkTripShown = null; tkTripExpanded.delete(n); tkSave(plan); tkRefresh(); showMessage('Trip ' + n + ' deleted.', 'success');
-    });
-}
-function tkPlanTripRoute(n) { const plan = tkPlan(); if (!plan) return; const r = tkTripRoutes(plan, n)[0]; if (r) startPlannedRouteDesign(r.id); else startPlannedRouteDesign(null, n); }
-
-/* ---- New trip / Edit trip: tap places on and off. Nothing changes until Save ---- */
-function tkDraftStart(n) {
-    const plan = tkPlan(); if (!plan) return;
-    if (plan.master) { showMessage('Open one of your maps to make a trip.', 'info'); return; }
-    if (plannedRouteDesign) { showMessage('Finish or cancel the route you are planning first.', 'warning'); return; }
-    if (tkDraft) { showMessage('Save or cancel the trip you are choosing first.', 'warning'); return; }
-    if (!tkPlaces(plan).length) { showMessage('Add some places to this map first, then make a trip of them.', 'info'); return; }
-    const nums = tkTripNumbers(plan); if (!n) n = nums.length ? nums[nums.length - 1] + 1 : 1;
-    const ids = new Set(tkTripPlaces(plan, n).map(t => String(t.id)));
-    tkDraft = { mapId: plan.id, n, ids, start: new Set(ids), undo: [], wasLocked: !!mapLocked, status: 'Tap a place to add it. Tap it again to take it off.' };
-    tkTripShown = null; mapCanvasExpanded = true; _mlUserInteracted = true; showMapPlaces = true;
-    if (mapLocked) setMapLocked(false, true);
-    fullRerenderCompass();
-    setTimeout(() => { tkDraftSync(); tkFit(ids.size ? tkTripPlaces(plan, n) : tkPlaces(plan)); tkDraw(); const box = document.getElementById('place-map-container'); if (box) box.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 200);
-    showMessage('Tap the places for Trip ' + n + ', then Save.', 'info');
-}
-function tkDraftEnd() {
-    const d = tkDraft; if (!d) return; tkDraft = null; tkDraftSync();
-    if (d.wasLocked && !mapLocked) setMapLocked(true, true);
-    refreshCompassPanels(); setTimeout(tkDraw, 150);
-}
-function tkDraftCancel() { tkDraftEnd(); showMessage('Cancelled. Nothing was changed.', 'info'); }
-function tkDraftChange(id, add) {
-    const d = tkDraft, t = d && tkById(tkPlan(), id); if (!t) return;
-    d.undo.push(new Set(d.ids)); if (add) d.ids.add(String(id)); else d.ids.delete(String(id));
-    d.status = tkName(t) + (add ? ' added.' : ' taken off.' + (d.start.has(String(id)) && tkTripsOf(t).length < 2 ? ' It becomes Want to visit when you save.' : ''));
-    tkDraftSync(); tkDraw();
-}
-function tkDraftUndo() { const d = tkDraft; if (!d || !d.undo.length) return; d.ids = d.undo.pop(); d.status = 'Undone.'; tkDraftSync(); tkDraw(); }
-function tkDraftSync() {
-    const plan = tkPlan();
-    if (tkDraft && (!plan || String(plan.id) !== String(tkDraft.mapId))) tkDraft = null;
-    const d = tkDraft; let el = document.getElementById('trip-toolbar');
-    const full = typeof isMapFullscreen !== 'undefined' && isMapFullscreen;
-    const host = d && currentPage === 'Compass' ? (full ? document.body : document.getElementById('planned-route-toolbar-slot')) : null;
-    if (!host) { if (el) el.remove(); tkListSync(); return; }
-    if (!el) { el = document.createElement('div'); el.id = 'trip-toolbar'; el.setAttribute('role', 'toolbar'); el.setAttribute('aria-label', 'Trip controls'); }
-    if (el.parentNode !== host) host.appendChild(el);
-    el.className = full ? 'prt-fullscreen' : 'prt-attached';
-    const tool = (fn, icon, label) => `<button type="button" class="prt-tool" onclick="${fn}" aria-label="${label}"><i class="fas ${icon}" aria-hidden="true"></i><span>${label}</span></button>`;
-    el.innerHTML = `<div class="prt-selection" role="status" aria-live="polite">${escapeHtml(d.status)}</div>
-        <div class="prt-status" style="display:flex;flex-direction:column;justify-content:center;text-align:center;"><strong>Trip ${d.n}</strong><span>${d.ids.size} place${d.ids.size === 1 ? '' : 's'}</span></div>
-        <div class="prt-tools">${tool('tkDraftUndo()', 'fa-undo', 'Undo') + tool('tkDraftCancel()', 'fa-times', 'Cancel')}</div>
-        <button type="button" class="prt-save" style="grid-column:span 1;" onclick="tkDraftSave()" ${d.ids.size ? '' : 'disabled'}><i class="fas fa-save" aria-hidden="true"></i><span>Save</span></button>`;
-    tkListSync();
-}
-function tkHit(mp, pt, prefer) {
+function tkWantRefresh() { const el = document.getElementById('trips-panel-details'), plan = tkPlan(); if (el && plan) el.outerHTML = tkWantPanelHtml(plan); }
+function tkHit(mp, pt) {
     let best = null, bd = 30;
-    const look = list => list.forEach(t => { const c = tkCoords(t), q = mp.project([c.lon, c.lat]), d = Math.hypot(q.x - pt.x, q.y - pt.y); if (d <= bd) { bd = d; best = t; } });
-    const plan = tkPlan();
-    if (prefer) look(tkPlaces(plan).filter(prefer));
-    if (!best) look(tkPlaces(plan));
+    tkPlaces(tkPlan()).forEach(t => { const c = tkCoords(t), q = mp.project([c.lon, c.lat]), d = Math.hypot(q.x - pt.x, q.y - pt.y); if (d <= bd) { bd = d; best = t; } });
     return best;
-}
-function tkDraftTap(mp, pt) {
-    const d = tkDraft; if (!d) return;
-    const t = tkHit(mp, pt, x => d.ids.has(String(x.id)));
-    if (!t) return;
-    const id = String(t.id);
-    if (d.ids.has(id)) { tkDraftChange(id, false); return; }
-    tkDraftChange(id, true);
-}
-function tkDraftSave() {
-    const d = tkDraft, plan = tkPlan(); if (!d || !plan || !d.ids.size) return;
-    const n = d.n, gone = [];
-    d.ids.forEach(id => { if (d.start.has(id)) return; const t = tkById(plan, id); if (!t) return; tkAddTrip(t, n); });
-    d.start.forEach(id => { if (d.ids.has(id)) return; const t = tkById(plan, id); if (t && tkOn(t, n)) { tkLeaveTrip(t, n); gone.push(t); } });
-    tkSave(plan); tripsPanelExpanded = true; tkTripExpanded.add(n); tkDraftEnd();
-    showMessage('Trip ' + n + ' saved: ' + d.ids.size + ' place' + (d.ids.size === 1 ? '' : 's') + '.', 'success');
-    if (gone.length) tkAskOffRoute(plan, n, gone);
 }
 
 /* ---- editing a route: stop list under the map ---- */
@@ -1653,10 +1558,10 @@ function tkDesignColour(c) { const d = plannedRouteDesign; if (!d) return; d.col
 const TK_SWATCHES = ['#000000', '#DC143C', '#FF8C00', '#FFD700', '#228B22', '#008080', '#4169E1', '#0000CD', '#9400D3', '#FF69B4', '#8B7355', '#808080'];
 function tkListSync() {
     let el = document.getElementById('tk-design-list');
-    const route = plannedRouteDesign, trip = tkDraft;
-    document.body.classList.toggle('tk-designing', !!(route || trip));
+    const route = plannedRouteDesign;
+    document.body.classList.toggle('tk-designing', !!route);
     const full = typeof isMapFullscreen !== 'undefined' && isMapFullscreen;
-    const host = (route || trip) && !full && currentPage === 'Compass' ? document.getElementById('planned-route-toolbar-slot') : null;
+    const host = route && !full && currentPage === 'Compass' ? document.getElementById('planned-route-toolbar-slot') : null;
     if (!host) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement('div'); el.id = 'tk-design-list'; el.className = 'px-4 pb-3'; }
     if (el.parentNode !== host || host.lastElementChild !== el) host.appendChild(el);
@@ -1670,8 +1575,6 @@ function tkListSync() {
         foot = `<div class="mt-2 pt-3" style="border-top:2px solid #9ca3af;"><input type="text" aria-label="Route name" value="${escapeHtml(route.name)}" oninput="tkDesignName(this.value)" class="block w-full border border-gray-300 rounded-md p-2 text-sm">
             <div class="flex flex-wrap items-center gap-3 mt-3 mb-1">${TK_SWATCHES.map(c => { const on = String(route.color).toLowerCase() === c.toLowerCase(), size = on ? 46 : 36;
                 return `<button type="button" aria-label="Colour ${c}" aria-pressed="${on}" onclick="tkDesignColour('${c}')" class="rounded-full flex-none inline-flex items-center justify-center" style="width:${size}px;height:${size}px;background:${c};${on ? 'border:3px solid #ffffff !important;outline:5px solid #111827;outline-offset:0;' : ''}font-size:22px;color:${getContrastIconColor(c)};">${on ? '<i class="fas fa-check" aria-hidden="true"></i>' : ''}</button>`; }).join('')}</div></div>`;
-    } else {
-        rows = [...trip.ids].map(id => { const t = tkById(tkPlan(), id); return t ? row('★', tkName(t), button(`tkDraftChange('${id}',false)`, 'fa-times', 'Take off ' + escapeHtml(tkName(t)))) : ''; }).join('');
     }
     el.innerHTML = (rows || '<p class="text-sm text-gray-600">No places yet. Tap one on the map.</p>') + foot;
 }
@@ -1697,11 +1600,7 @@ function tkInsert(c, key) {
     plannedRouteSnapshot(); d.points.splice(i, 0, key ? { lat: c.lat, lon: c.lon, place: key } : { lat: c.lat, lon: c.lon });
     d.chosen = null; d.selectedSplitter = -1; d.selected = i; d.selectionStatus = 'Added. Undo takes it off.'; plannedRouteDesignChanged();
 }
-function tkPlaceHit(mp, point) {
-    const n = plannedRouteDesign && plannedRouteDesign.trip;
-    const t = tkHit(mp, point, n ? x => tkOn(x, n) : null);
-    return t ? { c: tkCoords(t), key: String(t.id) } : null;
-}
+function tkPlaceHit(mp, point) { const t = tkHit(mp, point); return t ? { c: tkCoords(t), key: String(t.id) } : null; }
 function tkDesignTap(mp, e) {
     const d = plannedRouteDesign; if (!d) return;
     const hit = e.point ? tkPlaceHit(mp, e.point) : null;
@@ -1737,7 +1636,7 @@ function tkPointLabel(i) {
     return i === pts.length - 1 ? 'E' : (s ? s.mark : '•');
 }
 
-/* ---- drawn over the map: arrows on routes, trip numbers on places ---- */
+/* ---- drawn over the map: arrows on routes, stop numbers on places ---- */
 function tkArrows(ctx, mp) {
     const plan = tkPlan(); if (!plan) return 0;
     const d = plannedRouteDesign && String(plannedRouteDesign.mapId) === String(plan.id) ? plannedRouteDesign : null;
@@ -1753,28 +1652,21 @@ function tkArrows(ctx, mp) {
         ctx.lineWidth = 2; ctx.strokeStyle = '#ffffff'; ctx.fillStyle = colour; ctx.fill(); ctx.stroke(); ctx.restore(); n++; } });
     return n;
 }
+/* beside a place: its stop on a route (S, 1, 2, E), or a star if you want to visit it and it is on no route.
+   While a route is being planned its own points carry the numbers, so only the stars of places still to add show. */
 function tkBadges(ctx, mp) {
-    const plan = tkPlan(); if (!plan || (!showMapPlaces && !tkDraft)) return 0;
-    const shownPlaces = plan.master ? tkPlaces(plan).concat(tkOtherPlaces()) : tkPlaces(plan);
-    /* V2.058 (Laurence): planning a trip's route, its places not yet on the route show T1 (or T2...);
-       once added, the route's own S, 1, 2, E shows instead. */
-    const routeTrip = (plannedRouteDesign && plannedRouteDesign.trip) || 0;
-    const onRoute = new Set(routeTrip ? tkDesignStops().map(x => x.at && String(x.at.id)) : []);
-    const only = tkShownTrip(); let count = 0;
-    shownPlaces.forEach(t => {
-        let list = tkTripsOf(t);
-        if (tkDraft) {
-            list = list.filter(x => x !== tkDraft.n);
-            if (tkDraft.ids.has(String(t.id))) list = list.filter(x => x > 0).concat(tkDraft.n).sort((a, b) => a - b);
-        } else if (only && !routeTrip) list = list.includes(only) ? [only] : [];
-        if (routeTrip) list = list.includes(routeTrip) && !onRoute.has(String(t.id)) ? [routeTrip] : [];
-        if (!list.length) return;
-        const label = routeTrip ? 'T' + routeTrip : list[0] < 0 ? '★' : list.join(',');
-        const c = tkCoords(t), v = mp.project([c.lon, c.lat]), x = v.x + 13, y = v.y - 15, done = t.status === 'Visited';
-        ctx.font = 'bold 13px sans-serif';
-        const half = Math.max(0, (ctx.measureText(label).width - 10) / 2);
-        ctx.beginPath(); ctx.arc(x - half, y, 10, Math.PI / 2, Math.PI * 1.5); ctx.arc(x + half, y, 10, -Math.PI / 2, Math.PI / 2); ctx.closePath(); ctx.fillStyle = done ? '#16a34a' : '#f59e0b'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#451a03'; ctx.stroke();
-        ctx.fillStyle = done ? '#ffffff' : '#451a03'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, x, y + 1); count++;
+    const open = tkPlan(); if (!open || !showMapPlaces) return 0;
+    const onDesign = plannedRouteDesign ? new Set(tkDesignStops().map(x => x.at && String(x.at.id))) : null; let count = 0;
+    (open.master ? [open].concat(tkOthers()) : [open]).forEach(plan => {
+        const marks = onDesign ? new Map() : tkMarks(plan);
+        tkPlaces(plan).forEach(t => {
+            const id = String(t.id), label = marks.get(id) || (tkWanted(t) && !(onDesign && onDesign.has(id)) ? '★' : ''); if (!label) return;
+            const c = tkCoords(t), v = mp.project([c.lon, c.lat]), x = v.x + 13, y = v.y - 15, done = t.status === 'Visited';
+            ctx.font = 'bold 13px sans-serif';
+            const half = Math.max(0, (ctx.measureText(label).width - 10) / 2);
+            ctx.beginPath(); ctx.arc(x - half, y, 10, Math.PI / 2, Math.PI * 1.5); ctx.arc(x + half, y, 10, -Math.PI / 2, Math.PI / 2); ctx.closePath(); ctx.fillStyle = done ? '#16a34a' : '#f59e0b'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#451a03'; ctx.stroke();
+            ctx.fillStyle = done ? '#ffffff' : '#451a03'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, x, y + 1); count++;
+        });
     });
     return count;
 }
@@ -1790,23 +1682,13 @@ function tkPaint() {
         cv.style.width = w + 'px'; cv.style.height = h + 'px';
         const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
         window.__tkDrawn = { master: tkDrawMaster(ctx, mp), arrows: tkArrows(ctx, mp), badges: tkBadges(ctx, mp) };
-    } catch (e) { console.warn('[trips draw]', e); }
+    } catch (e) { console.warn('[routes draw]', e); }
 }
 const tkHooked = new WeakSet();
 function tkDraw() { const mp = _mlMap; if (!mp) return; if (!tkHooked.has(mp)) { tkHooked.add(mp); mp.on('render', tkPaint); } tkPaint(); }
 setInterval(() => { try { if (_mlMap && currentPage === 'Compass') tkDraw(); } catch (e) {} }, 1000);
-/* while choosing a trip, a tap on the map belongs to the trip and nothing else */
+/* where a tap began, to tell it from a drag */
 document.addEventListener('pointerdown', e => { tkTapDown = { x: e.clientX, y: e.clientY }; }, true);
-document.addEventListener('click', e => {
-    if (!tkDraft || currentPage !== 'Compass' || !_mlMap) return;
-    const t = e.target; if (!t || !t.closest || !t.closest('#place-map-container')) return;
-    if (t.closest('button, a, .maplibregl-ctrl, #trip-toolbar')) return;
-    const canvas = _mlMap.getCanvas(), r = canvas.getBoundingClientRect();
-    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
-    e.stopImmediatePropagation(); e.preventDefault();
-    if (tkTapDown && Math.hypot(e.clientX - tkTapDown.x, e.clientY - tkTapDown.y) > 12) return;
-    tkDraftTap(_mlMap, { x: (e.clientX - r.left) * (canvas.clientWidth / r.width), y: (e.clientY - r.top) * (canvas.clientHeight / r.height) });
-}, true);
 </script>
 <script>
 /* ===== V2.049 (Laurence): the Master map - every map on one. Nothing is
@@ -1835,7 +1717,7 @@ function tkMasterSync() {
 function tkOtherPlaces() { return tkOthers().reduce((a, p) => a.concat(tkPlaces(p)), []); }
 function tkContent(p) {
     const places = tkPlaces(p), lines = (p.tracks || []).filter(r => r && !r.deleted && r.points && r.points.length > 1);
-    return { places, lines, routes: lines.filter(r => r.planned), journeys: lines.filter(r => !r.planned), trips: tkTripNumbers(p) };
+    return { places, lines, routes: lines.filter(r => r.planned), journeys: lines.filter(r => !r.planned) };
 }
 function tkPoints(c) { return c.places.map(tkCoords).concat(...c.lines.map(r => r.points.map(q => ({ lat: Number(q.lat), lon: Number(q.lon) })))).filter(q => q && isFinite(q.lat) && isFinite(q.lon)); }
 function tkBounds(pts) { if (!pts.length) return null; let w = 180, s = 90, e = -180, n = -90; pts.forEach(q => { w = Math.min(w, q.lon); e = Math.max(e, q.lon); s = Math.min(s, q.lat); n = Math.max(n, q.lat); }); return { w, s, e, n }; }
@@ -1869,7 +1751,7 @@ function tkDrawMaster(ctx, mp) {
     });
     return n;
 }
-function tkSummary(c) { const n = (k, w) => k + ' ' + w + (k === 1 ? '' : 's'); return [n(c.places.length, 'place'), n(c.trips.length, 'trip'), n(c.routes.length, 'route'), n(c.journeys.length, 'journey')].join(' · '); }
+function tkSummary(c) { const n = (k, w) => k + ' ' + w + (k === 1 ? '' : 's'); return [n(c.places.length, 'place'), n(c.routes.length, 'route'), n(c.journeys.length, 'journey')].join(' · '); }
 function tkMasterTap(mp, pt) {
     const items = [], squares = [];
     const near = q => { const v = mp.project([q.lon, q.lat]); return Math.hypot(v.x - pt.x, v.y - pt.y); };
@@ -1915,7 +1797,7 @@ function tkMasterPanelHtml() {
             <button type="button" class="mt-2 w-full py-3 rounded-xl font-bold text-sm text-green-800 border-2 border-green-600 bg-green-50" onclick="tkOpenFromMaster('${escapeHtml(String(p.id))}')">Open map</button></div>`;
     }).join('');
     return `<div id="tk-master-panel" class="bg-white rounded-xl shadow-sm border border-gray-200 mb-3 px-4 py-3"><h3 class="text-xl font-semibold text-gray-700 mb-2">Your maps</h3>${cards || '<p class="text-sm text-gray-500">No other maps yet.</p>'}
-        <p class="text-xs text-gray-500 mt-2">To plan a trip or route, or record a journey, open one of your maps.</p></div>`;
+        <p class="text-xs text-gray-500 mt-2">To plan a route or record a journey, open one of your maps.</p></div>`;
 }
 /* a place saved with no map open can be moved into one */
 function tkMoveHtml(place) {
@@ -1933,7 +1815,7 @@ function tkMovePlace(placeId, mapId) {
 }
 /* a tap on another map's place or square says what it is */
 document.addEventListener('click', e => {
-    if (currentPage !== 'Compass' || !_mlMap || tkDraft || !tkMasterOpen()) return;
+    if (currentPage !== 'Compass' || !_mlMap || !tkMasterOpen()) return;
     const t = e.target; if (!t || !t.closest || !t.closest('#place-map-container')) return;
     if (t.closest('button, a, .maplibregl-ctrl, .maplibregl-popup')) return;
     const canvas = _mlMap.getCanvas(), r = canvas.getBoundingClientRect();
@@ -2059,7 +1941,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.080';         // change whenever you publish (also the header)
+const APP_VERSION = '2.081';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-30';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -6257,22 +6139,20 @@ function tourRouteSetup() {
 }
 function tourTripSetup() {
     const m = maps.find(x => x.id === '__tour'); if (!m) return;
-    ['__tp1', '__tp2', '__tp3'].forEach(id => { const t = (m.targets || []).find(x => x.id === id); if (t) { t.intendedDestination = true; t.trip = 1; } });
-    tripsPanelExpanded = true; tkTripExpanded.add(1);
-    try { refreshCompassPanels(); } catch (e) {}
+    (m.targets || []).forEach((t, i) => { if (i < 4) t.intendedDestination = true; });
+    tripsPanelExpanded = true;
+    tourRouteSetup();
 }
-TOURS.trips = { title: 'Trips and the Master map', mins: 3, icon: 'fa-star', steps: [
-    { text: "A trip is a group of places you plan to see together, such as one day of a holiday. This tour shows how to make one, plan its route, and see everything on the Master map." },
-    { page: 'Places', setup: () => { expandedPlaceIds.add('__tp1'); }, target: () => { const x = TOUR_PC('__tp1') && TOUR_PC('__tp1').querySelector('select[onchange^="tkChooseTrip"]'); return x ? x.parentElement : null; },
-      text: "Open a place and use Plan to visit. Choose Want to visit if you have not decided on a day, or put it on Trip 1, Trip 2, and so on. A place can be on more than one trip: use Add to another trip, and Take off to remove it." },
-    { page: 'Compass', setup: () => { tripsPanelExpanded = true; }, target: () => document.querySelector('[onclick="tkDraftStart()"]'),
-      text: "You can also choose a whole trip on the map. In the Trips panel, tap New trip, tap each place you want, then tap Save. Tap a place again to take it off." },
-    { page: 'Compass', setup: () => { tourTripSetup(); }, target: () => document.querySelector('[data-tk-trip="1"]'),
-      text: "Each trip is listed with its places, and the same trip number shows beside them on the map. Open a trip to show only its places, or to edit or delete it." },
-    { page: 'Compass', setup: () => { tourTripSetup(); }, target: () => document.querySelector('[onclick="tkPlanTripRoute(1)"]'),
-      text: "Tap Plan route on a trip, then tap the places in the order you will visit them. Places still to add are marked T1. S is the start and E is the end. The start and end get no trip number, so one hotel can finish one day and begin the next." },
+TOURS.trips = { title: 'Planning visits and the Master map', mins: 3, icon: 'fa-star', steps: [
+    { text: "This tour shows how to plan which places to visit, put them on a route in order, and see everything on the Master map. For a holiday, make one route for each day." },
+    { page: 'Places', setup: () => { expandedPlaceIds.add('__tp1'); }, target: () => { const x = TOUR_PC('__tp1') && TOUR_PC('__tp1').querySelector('[data-tk-plan]'); return x || null; },
+      text: "Open a place and use Plan to visit. Choose Want to visit if you have not decided when, or add it to a route. A place can be on more than one route, and Take off removes it." },
+    { page: 'Compass', setup: () => { tourTripSetup(); }, target: () => { const x = document.getElementById('trips-panel-details'); return x && x.offsetHeight ? x : document.getElementById('routes-panel-details'); },
+      text: "Want to visit lists the starred places that are not on a route yet. Once they are on a route, they leave this list." },
+    { page: 'Compass', setup: () => { tourTripSetup(); }, target: () => document.querySelector('[data-tk-route-stops]'),
+      text: "A route lists its stops in order, and the same marks show beside the places on the map. S is the start and E is the end, so one hotel can finish one day and begin the next." },
     { page: 'Home', target: () => document.querySelector('[data-tk-master-card]'),
-      text: "The Master map puts all your maps together. Tap here to see it, then tap a box or a place, and Open map. That's trips and the Master map." }
+      text: "The Master map puts all your maps together. Tap here to see it, then tap a box or a place, and Open map. That's planning visits and the Master map." }
 ] };
 TOURS.mapbtns = { title: 'The map buttons', mins: 3, icon: 'fa-map-marked-alt', steps: [
     { text: "This tour explains the buttons on the map itself, down its right-hand side, and the buttons you get when the map fills the screen." },
@@ -6920,18 +6800,18 @@ function renderHelpPage() {
 
       <div class="bg-white rounded-xl shadow border border-gray-100 p-4">
         <h3 class="text-lg font-bold text-primary mb-2 flex items-center gap-2"><i class="fas fa-map"></i> Master map</h3>
-        <p class="text-sm text-gray-700 mb-2">The <strong>Master map</strong> shows all your maps together: places, routes, journeys and trip numbers, with each map’s name on a purple box. It opens by itself when no other map is open, or tap <strong>Master map</strong> on My Maps. Archived maps are left out.</p><p class="text-sm text-gray-700 mb-2">Tap a box or a place to see what it is, then <strong>Open map</strong>. The Places tab lists everything from all your maps.</p><p class="text-sm text-gray-700 mb-2">To make a trip, plan a route or record a journey, open one of your own maps. A place saved while the Master map is open can be moved with <strong>Move to a map</strong> on its card.</p>
+        <p class="text-sm text-gray-700 mb-2">The <strong>Master map</strong> shows all your maps together: places, routes and journeys, with each map’s name on a purple box. It opens by itself when no other map is open, or tap <strong>Master map</strong> on My Maps. Archived maps are left out.</p><p class="text-sm text-gray-700 mb-2">Tap a box or a place to see what it is, then <strong>Open map</strong>. The Places tab lists everything from all your maps.</p><p class="text-sm text-gray-700 mb-2">To plan a route or record a journey, open one of your own maps. A place saved while the Master map is open can be moved with <strong>Move to a map</strong> on its card.</p>
       </div>
 
       <div class="bg-white rounded-xl shadow border border-gray-100 p-4">
-        <h3 class="text-lg font-bold text-primary mb-2 flex items-center gap-2"><i class="fas fa-star"></i> Trips</h3>
-        <p class="text-sm text-gray-700 mb-2">A trip is a group of places to see together, such as one day of a holiday. On a place card, <strong>Plan to visit</strong> offers Not planned, Want to visit, or a trip number. A place can be on more than one trip: use Add to another trip, and Take off to remove it.</p><p class="text-sm text-gray-700 mb-2">Or on the Map tab, open <strong>Trips</strong>, tap <strong>New trip</strong>, tap the places, then <strong>Save</strong>. Nothing changes until you save.</p><p class="text-sm text-gray-700 mb-2">Open a trip to show only its places on the map, edit it, plan a route for it, or delete it. Deleting a trip keeps its places, as Want to visit.</p><p class="text-sm text-gray-700 mb-2">In a route, <strong>S</strong> is the start and <strong>E</strong> the end, and neither gets a trip number, so one hotel can finish Day 1 and begin Day 2. While you plan it, places on the trip that are not yet on the route are marked <strong>T1</strong>, <strong>T2</strong> and so on. Places added in between join the trip when you save the route.</p>
+        <h3 class="text-lg font-bold text-primary mb-2 flex items-center gap-2"><i class="fas fa-star"></i> Planning visits</h3>
+        <p class="text-sm text-gray-700 mb-2">On a place card, <strong>Plan to visit</strong> offers Not planned, <strong>Want to visit</strong> (a star), or a route. Choose <strong>Add to a new route</strong> to start one. A place can be on more than one route, and <strong>Take off</strong> removes it. For a holiday, make one route for each day.</p><p class="text-sm text-gray-700 mb-2">On the Map tab, <strong>Want to visit</strong> lists the starred places that are not on a route yet. It only shows when there are some.</p><p class="text-sm text-gray-700 mb-2">Or plan a whole route at once: open <strong>Routes</strong>, then <strong>Plan a route</strong>, and tap the places in order. On the map, <strong>S</strong> is the start, <strong>E</strong> the end, and the stops between are numbered, so one hotel can finish one day and begin the next. If a place is on more than one route, its mark is from the route you are following, or the one whose card is open.</p>
       </div>
 
       <!-- MAP PAGE -->
       <div class="bg-white rounded-xl shadow border border-gray-100 p-4">
         <h3 class="text-lg font-bold text-primary mb-2 flex items-center gap-2"><i class="fas fa-compass"></i> Map Page</h3>
-        <p class="text-sm text-gray-700 mb-3">The main field screen: a map of the open map's places and routes, with your GPS position as a pulsing dot. It opens on everything in the map and stays still when the GPS finds you. Drag to move the map and pinch to zoom; the buttons in the map's corner are: <i class="fas fa-expand"></i> full screen, <i class="fas fa-crosshairs"></i> go to my position, <i class="fas fa-expand-arrows-alt"></i> fit everything, <i class="fas fa-location-arrow"></i> show or hide your position (your choice is remembered), and <i class="fas fa-lock"></i> <strong>lock</strong>, with Pocket lock under it. Under the map come Quick Log, Trips, Routes, Journeys and Map Layers: tap a heading to open or close it. Your GPS coordinates, their accuracy and GPS details are in More, under <strong>Current GPS</strong>.</p>
+        <p class="text-sm text-gray-700 mb-3">The main field screen: a map of the open map's places and routes, with your GPS position as a pulsing dot. It opens on everything in the map and stays still when the GPS finds you. Drag to move the map and pinch to zoom; the buttons in the map's corner are: <i class="fas fa-expand"></i> full screen, <i class="fas fa-crosshairs"></i> go to my position, <i class="fas fa-expand-arrows-alt"></i> fit everything, <i class="fas fa-location-arrow"></i> show or hide your position (your choice is remembered), and <i class="fas fa-lock"></i> <strong>lock</strong>, with Pocket lock under it. Under the map come Quick Log, Want to visit, Routes, Journeys and Map Layers: tap a heading to open or close it. Your GPS coordinates, their accuracy and GPS details are in More, under <strong>Current GPS</strong>.</p>
         <p class="text-sm text-gray-700 mb-3">The pale blue circle round your position shows how accurate the GPS says it is — you are probably somewhere inside it. The map switches between tabs without losing your zoom and position; <i class="fas fa-expand-arrows-alt"></i> fit everything shows the whole map again. The map's credit (OpenFreeMap / OpenStreetMap) is the small line on the map.</p>
         <p class="text-sm text-gray-700 mb-3"><strong>Lock</strong> stops touches moving or zooming the map, so it can't be knocked in a pocket or on a bike mount. Tapping a place still opens it, and a finger on the map scrolls the page. The map <strong>locks itself when you start recording a journey</strong>; tap the padlock and choose Unlock map.</p>
         <p class="text-sm font-bold text-gray-700 mb-1">Map pictures and no signal</p>
@@ -18233,10 +18113,10 @@ function renderPlaceCard(place, mapId) {
                     </span>
                     <div class="min-w-0">
                         <h3 class="text-lg font-bold text-gray-800 truncate">
-                            ${place.favourite ? '<span class="text-red-500 mr-1">♥</span>' : ''}${tkTripOf(place) && tkTripsOf(place).length === 1 ? `<span class="mr-1" style="color:#b45309;">${tkTripOf(place) < 0 ? '★' : 'Trip ' + tkTripOf(place) + ' ·'}</span>` : ''}<span data-place-title>${escapeHtml(place.description || 'Unnamed Place')}</span>
+                            ${place.favourite ? '<span class="text-red-500 mr-1">♥</span>' : ''}${tkPlanWords(mapId, place) === 'Want to visit' ? '<span class="mr-1" style="color:#b45309;">★</span>' : ''}<span data-place-title>${escapeHtml(place.description || 'Unnamed Place')}</span>
                         </h3>
                         <p class="text-xs text-gray-500">
-                            ${tkTripsOf(place).length > 1 ? `<span class="font-bold" style="color:#b45309;">Trips ${tkTripsOf(place).join(', ')}</span> · ` : ''}<span data-place-type-text>${escapeHtml(place.type || 'Unknown')}</span> · ${place.rating ? '★'.repeat(Number(place.rating)) : 'No rating'}
+                            ${(w => w && w !== 'Want to visit' ? `<span class="font-bold" style="color:#b45309;">${escapeHtml(w)}</span> · ` : '')(tkPlanWords(mapId, place))}<span data-place-type-text>${escapeHtml(place.type || 'Unknown')}</span> · ${place.rating ? '★'.repeat(Number(place.rating)) : 'No rating'}
                             ${placesFilter.mapId === 'All' && place._mapName ? ' · <span class="text-primary">' + place._mapName + '</span>' : ''}
                         </p>
                     </div>
@@ -21050,12 +20930,11 @@ function scrollPlannedRouteDesignIntoView(behavior, onlyIfNeeded) {
     window.scrollTo({ top: Math.max(0, window.scrollY + delta), behavior: behavior || 'smooth' });
     return true;
 }
-function startPlannedRouteDesign(routeId, forTrip) {
+function startPlannedRouteDesign(routeId) {
     const openMap = maps.find(m => m && m.status === 'Open');
     if (!openMap) { showMessage('You must have an open map to design a route.', 'error'); return; }
     if (isAnyRouteRecording()) { showMessage('Stop recording before designing a planned route.', 'warning'); return; }
     if (plannedRouteDesign) { showMessage('Finish or cancel the planned route you are designing first.', 'warning'); return; }
-    if (tkDraft) { showMessage('Save or cancel the trip you are choosing first.', 'warning'); return; }
     if (openMap.master) { showMessage('Open one of your maps to plan a route.', 'info'); return; }
     ensureMapRoutesArray(openMap);
     let route = null;
@@ -21074,18 +20953,15 @@ function startPlannedRouteDesign(routeId, forTrip) {
     }
     const nameEl = document.getElementById('planned-route-name');
     const colourEl = document.getElementById('planned-route-colour');
-    const nextIndex = openMap.tracks.length + 1;
     const type = route ? (route.type || '') : '';
     const chosen = route ? route.color : ((colourEl && colourEl.value) ? colourEl.value : '');
-    const trip = route ? (route.trip || 0) : (forTrip || 0);
     plannedRouteDesign = {
-        trip,
         mapId: openMap.id,
         routeId: route ? route.id : null,
-        name: route ? (route.name || 'Planned route') : forTrip ? 'Trip ' + forTrip + ' route' : ((nameEl && nameEl.value.trim()) ? nameEl.value.trim() : 'Planned route ' + nextIndex),
+        name: route ? (route.name || 'Planned route') : ((nameEl && nameEl.value.trim()) ? nameEl.value.trim() : tkNextRouteName(openMap)),
         type,
-        color: chosen || pickRouteColor(openMap.tracks.length),
-        colorChosen: route ? !!route.colorChosen : !!(colourEl && colourEl.value),
+        color: chosen || tkNextRouteColour(openMap),
+        colorChosen: route ? !!route.colorChosen : true,
         points: route ? (route.points || []).filter(p => p && isFinite(p.lat) && isFinite(p.lon)).map(p => Object.assign({ lat: Number(p.lat), lon: Number(p.lon) }, p.place ? { place: p.place } : {})) : [],
         selected: -1,
         selectedSplitter: -1,
@@ -21115,11 +20991,7 @@ function startPlannedRouteDesign(routeId, forTrip) {
         // settle it without animation if anything is still cut off.
         try { scrollPlannedRouteDesignIntoView('auto', true); } catch (e) {}
     }, 650);
-    if (trip && !route) {
-        plannedRouteDesign.selectionStatus = 'Tap your start, then the Trip ' + trip + ' places in order.';
-        setTimeout(() => { tkFit(tkTripPlaces(openMap, trip)); tkDraw(); }, 150);
-        showMessage('Tap your start, then the Trip ' + trip + ' places in order, then where you finish. To return, tap the start again.', 'info');
-    } else showMessage(route ? 'Tap a place to add it. Use the list to move or take off stops. Drag + to bend the line.' : 'Tap the map or a place to start. Drag + to bend the line.', 'info');
+    showMessage(route ? 'Tap a place to add it. Use the list to move or take off stops. Drag + to bend the line.' : 'Tap your first stop, then the other places in order. To go back to the start, tap it again. Drag + to bend the line.', 'info');
 }
 function endPlannedRouteDesign() {
     const wasLocked = plannedRouteDesign && plannedRouteDesign.wasLocked;
@@ -21171,8 +21043,7 @@ function savePlannedRouteDesign() {
         };
         map.tracks.push(route);
     }
-    if (plannedRouteDesign.trip) route.trip = plannedRouteDesign.trip;
-    const tripSync = tkSyncTrip(map, route, before);
+    tkSyncRoutePlaces(map, route, before);
     route.planned = true;
     route.recordedTimes = false;
     route.isRecording = false;
@@ -21181,8 +21052,7 @@ function savePlannedRouteDesign() {
     endPlannedRouteDesign();
     routesPanelExpanded = true;
     saveMapsToLocalStorage();
-    showMessage(`Planned route “${name}” saved in this map (${dist}). It is a plan, not a journey.`
-        + (tripSync.added ? ` ${tripSync.added} added to Trip ${route.trip}.` : '') + (tripSync.removed ? ` ${tripSync.removed} taken off Trip ${route.trip}.` : ''), 'success');
+    showMessage(`Planned route “${name}” saved in this map (${dist}). It is a plan, not a journey.`, 'success');
     refreshCompassPanels();
 }
 function confirmPlannedRouteSelection(kind, index, dragging) {
@@ -21307,7 +21177,6 @@ function togglePlannedRouteDesignToolbar() {
  *  In full screen it is fixed to the bottom of the screen (body-level,
  *  never inside the map container — see V2.038 note in the function). */
 function syncPlannedRouteDesignToolbar() {
-    try { tkDraftSync(); } catch (e) {}
     setTimeout(tkListSync, 0);
     let el = document.getElementById('planned-route-toolbar');
     const show = !!plannedRouteDesign
@@ -21864,7 +21733,7 @@ function renderRoutesPanel(openMap) {
             const _compactMeta = journey ? journeyWhenText(journey)
                 : (isJourneyLine && isFinite(_firstTime) && _firstTime > 0)
                     ? _day(_firstTime) + ' \u00b7 ' + _hm(_firstTime) + (isFinite(_lastTime) && _lastTime > _firstTime ? '\u2013' + _hm(_lastTime) : '') + (pointsCount > 1 ? ' \u00b7 ' + plannedRouteDistanceText(route.points) : '')
-                    : route.planned && pointsCount > 1 ? plannedRouteDistanceText(route.points) + ' \u00b7 ' + pointsCount + ' points'
+                    : route.planned ? (n => n + (n === 1 ? ' stop' : ' stops'))(tkStops(openMap, route.points || []).length) + (pointsCount > 1 ? ' \u00b7 ' + plannedRouteDistanceText(route.points) : '')
                     : pointsCount + ' points' + (created ? ' \u00b7 ' + created : '');
             const _extraMeta = [
                 journey ? journeyExtraText(journey) : '',
@@ -22116,7 +21985,7 @@ function renderRoutesPanel(openMap) {
     const recordingBadge = isAnyRouteRecording()
         ? '<span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-green-100 text-green-700">Recording</span>' : '';
 
-    return `${tkTripsPanelHtml(openMap)}
+    return `${tkWantPanelHtml(openMap)}
         <div id="routes-panel-details" class="bg-white rounded-xl shadow-sm border border-gray-200 mb-3 overflow-hidden">
   <div class="px-4 py-3 ${routesPanelExpanded ? 'border-b border-gray-100' : ''} flex items-center justify-between cursor-pointer select-none"
        onclick="toggleMapPanel('routes')">
