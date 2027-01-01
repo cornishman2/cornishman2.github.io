@@ -1770,6 +1770,7 @@ function tkMasterTap(mp, pt) {
 async function tkOpenFromMaster(id) {
     if (tkMasterPopup) { tkMasterPopup.remove(); tkMasterPopup = null; }
     await openMap(id);
+    if (!mapIsOpen(id)) return;
     if (tkMasterUnlocked) { tkMasterUnlocked = false; setMapLocked(true, true); }
     const p = (maps || []).find(m => String(m.id) === String(id)); if (!p) return;
     currentPage = 'Compass'; render(); fullRerenderCompass(); window.scrollTo(0, 0);
@@ -1778,6 +1779,7 @@ async function tkOpenFromMaster(id) {
 async function tkOpenMaster() {
     tkMasterEnsure(true);
     if (!tkMasterOpen()) await openMap(TK_MASTER);
+    if (!tkMasterOpen()) return;
     if (mapLocked) { tkMasterUnlocked = true; setMapLocked(false, true); }
     currentPage = 'Compass'; render(); fullRerenderCompass(); window.scrollTo(0, 0);
     setTimeout(() => { tkFitAll(); tkDraw(); }, 800);
@@ -1940,7 +1942,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.082';         // change whenever you publish (also the header)
+const APP_VERSION = '2.083';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-30';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -4859,6 +4861,7 @@ async function journeyOpenOwnMap(id, showRoute) {
     const map = journeyEnsureMap(j);
     expandedMapIds.add(map.id);
     await openMap(map.id);
+    if (!mapIsOpen(map.id)) return;
     if (showRoute) journeyShowRoute(j); else { currentPage = 'Home'; render(); try { updateActiveNavButtons(); } catch (e) {} }
 }
 function journeyShowRoute(j) {
@@ -6551,7 +6554,7 @@ function renderHelpPage() {
           <div><strong>Export as ZIP</strong> — packages map, places, routes and photos. Recommended backup method.</div>
           <div><strong>Export as GPX</strong> — standard GPX format for Google Maps, OsmAnd etc.</div>
           <div><strong>Import Map (ZIP or JSON)</strong> — restores a previously exported map, for example on a new phone. Tap <strong>Choose file</strong>, check the name, then tap <strong>Import</strong>. It arrives closed, on the My Maps tab. If that map is already on this phone, it comes in as a separate copy with “(imported)” after its name, and nothing is overwritten.</div>
-          <div><strong>Backing up when you close a map</strong> — if a map has changes that haven't been backed up, Trekta asks <em>Back up before closing?</em> (Back up then close / Close without backing up / Cancel). Turn on Settings → Backups to back up automatically without being asked.</div>
+          <div><strong>Backing up when you close a map</strong>, or open another one, which closes it — if a map has changes that haven't been backed up, Trekta asks <em>Back up before closing?</em> (Back up then close / Close without backing up / Cancel). Turn on Settings → Backups to back up automatically without being asked.</div>
           <div><strong>Import GPX</strong> — imports waypoints as Places and tracks or planned routes as routes, from a GPX file or GPX text you paste in (for example from an AI chat). A recorded track with complete real times arrives as a journey. Tap <strong>Choose GPX file</strong>: it tells you which map the file will be added to, and nothing is added until you tap <strong>Import</strong>.</div>
         </div>
       </div>
@@ -8252,7 +8255,7 @@ function _tkHash(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h <
 /** A fingerprint of a map's contents (places, routes, details, its favourites) - not when it was opened or closed. */
 function mapBackupFingerprint(map) {
     if (!map) return '';
-    const skip = new Set(['dateLastChanged', 'status', 'lastExportedAt', 'lastExportedSig', 'isRecording']);
+    const skip = new Set(['dateLastChanged', 'status', 'lastOpenedAt', 'removedPhotoIds', 'lastExportedAt', 'lastExportedSig', 'isRecording']);   // only looking at it is not a change
     const replacer = (k, v) => {
         if (skip.has(k)) return undefined;
         if (typeof v === 'string' && v.length > 300 && v.startsWith('data:')) return 'len' + v.length;
@@ -8282,14 +8285,27 @@ function mapNeedsBackup(map) {
     return mapBackupFingerprint(map) !== map.lastExportedSig;
 }
 /** V1.909: "Back up before closing?" - Back up first / Close without backing up / Cancel. */
-function askBackupBeforeClose(map, name) {
+/** V2.083: opening, making or importing another map closes the open one, so it offers the same backup as Close does.
+ *  Resolves false if you cancel, or the backup is not saved: then nothing changes. */
+async function leaveOpenMapOk(nextId) {
+    const cur = (maps || []).find(m => m && m.status === 'Open');
+    if (!cur || cur.id === '__tour' || String(cur.id) === String(nextId) || !mapNeedsBackup(cur)) return true;
+    const name = cur.name || 'this map';
+    if (!isAutoBackupOnCloseEnabled()) return new Promise(done => askBackupBeforeClose(cur, name, done));
+    showMessage(`Backing up '${name}'…`, 'info');
+    let ok = false; try { ok = (await actuallyExportOpenMap()) === true; } catch (e) { console.warn('Backup failed', e); }
+    if (!ok) showMessage(`The backup of '${name}' was not saved, so the map is still open.`, 'warning');
+    return ok;
+}
+/** With "done", another map is about to close this one: the answer goes back to it. */
+function askBackupBeforeClose(map, name, done) {
     const old = document.getElementById('backup-ask'); if (old) old.remove();
     const safe = escapeHtml(name || map.name || 'this map');
     const html = `
     <div id="backup-ask" class="fixed inset-0 z-[3000] flex items-center justify-center p-4" style="background:rgba(0,0,0,0.5);">
       <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-5">
         <h3 class="text-lg font-bold text-gray-800 mb-1"><i class="fas fa-file-archive text-green-600 mr-1"></i> Back up before closing?</h3>
-        <p class="text-sm text-gray-600 mb-4">'${safe}' has changes that haven't been backed up. A backup is a ZIP file with the map, places, routes and photos.</p>
+        <p class="text-sm text-gray-600 mb-4">${done ? `This will close '${safe}', which` : `'${safe}'`} has changes that haven't been backed up. A backup is a ZIP file with the map, places, routes and photos.</p>
         <button type="button" id="backup-ask-yes" class="w-full py-3 mb-2 rounded-xl bg-green-600 text-white font-bold">Back up, then close</button>
         <button type="button" id="backup-ask-no" class="w-full py-3 mb-2 rounded-xl bg-gray-100 text-gray-800 font-semibold border border-gray-300">Close without backing up</button>
         <button type="button" id="backup-ask-cancel" class="w-full py-2 rounded-xl text-gray-600 font-semibold">Cancel</button>
@@ -8299,16 +8315,17 @@ function askBackupBeforeClose(map, name) {
     document.body.insertAdjacentHTML('beforeend', html);
     const box = document.getElementById('backup-ask');
     const close = () => { try { box.remove(); } catch (e) {} };
-    const doClose = () => handleMapAction({ dataset: { id: map.id, action: 'close', name, skipBackup: '1' } });
-    document.getElementById('backup-ask-cancel').onclick = close;
-    box.addEventListener('click', e => { if (e.target === box) close(); });
+    const doClose = () => done ? done(true) : handleMapAction({ dataset: { id: map.id, action: 'close', name, skipBackup: '1' } });
+    const cancel = () => { close(); if (done) done(false); };
+    document.getElementById('backup-ask-cancel').onclick = cancel;
+    box.addEventListener('click', e => { if (e.target === box) cancel(); });
     document.getElementById('backup-ask-no').onclick = () => { close(); doClose(); };
     document.getElementById('backup-ask-yes').onclick = async () => {
         close();
         showMessage(`Backing up '${name}'…`, 'info');
-        const ok = await actuallyExportOpenMap();
+        let ok = false; try { ok = await actuallyExportOpenMap(); } catch (e) { console.warn('Backup failed', e); }
         if (ok === true) await doClose();
-        else showMessage(`The backup of '${name}' was not saved, so the map is still open.`, 'warning');
+        else { showMessage(`The backup of '${name}' was not saved, so the map is still open.`, 'warning'); if (done) done(false); }
     };
 }
 
@@ -9108,9 +9125,11 @@ function resetAllAppData() {
     try {
         // V2.047: remove Trekta's own keys only. Other apps share this web
         // address, so localStorage.clear() reached into their data too.
+        const lastPhoto = photoLastNumber();
         Object.keys(localStorage)
             .filter(k => k.startsWith('trekta'))
             .forEach(k => localStorage.removeItem(k));
+        photoKeepLast(lastPhoto);        // old copies stay in the backup folder, so their numbers stay used
 
         // Clear IndexedDB photo database
         indexedDB.deleteDatabase('trektaDB');
@@ -9159,20 +9178,32 @@ function openPhotoDB() {
  * Save a Blob (photo) into IndexedDB.
  * Resolves to the numeric ID.
  */
+/* V2.083, as in Detekta: a photo number is never used twice. The phone starts counting at 1 again if it loses the photos, and a
+   new photo could then turn up in place of a lost one, or be thought copied already. */
+const PHOTO_LAST_KEY = 'trekta_photo_last';
+function photoLastNumber() {
+    let n = 0; const up = v => { const k = Number(v); if (Number.isSafeInteger(k) && k > n) n = k; };
+    try { up(localStorage.getItem(PHOTO_LAST_KEY)); } catch (e) {}
+    try { collectAllPhotoIdsInUse().forEach(up); photoDeletedSet().forEach(up); bkCopiedSet().forEach(up); } catch (e) {}
+    const rem = o => { if (o && Array.isArray(o.removedPhotoIds)) o.removedPhotoIds.forEach(up); };
+    try { (maps || []).forEach(d => { rem(d); ((d && d.targets) || []).forEach(rem); }); (favourites || []).forEach(rem); } catch (e) {}
+    return n;
+}
+function photoKeepLast(n) { try { if (Number.isSafeInteger(n) && n > (Number(localStorage.getItem(PHOTO_LAST_KEY)) || 0)) localStorage.setItem(PHOTO_LAST_KEY, String(n)); } catch (e) {} }
 async function savePhotoBlob(blob) {
-    const db = await openPhotoDB();
+    const db = await openPhotoDB(), last = photoLastNumber();
     return new Promise((resolve, reject) => {
         const tx    = db.transaction(PHOTO_STORE_NAME, 'readwrite');
         const store = tx.objectStore(PHOTO_STORE_NAME);
 
-        const request = store.add({
-            blob,
-            createdAt: Date.now()
-        });
         let newId = null;
-        request.onsuccess = () => { newId = request.result; };
+        const request = store.openKeyCursor(IDBKeyRange.upperBound(Number.MAX_SAFE_INTEGER), 'prev');   // the highest number stored now
+        request.onsuccess = () => {
+            newId = Math.max(last, request.result ? Math.floor(request.result.key) : 0) + 1;
+            store.add({ id: newId, blob, createdAt: Date.now() });
+        };
         // Only report success once the photo is really written to storage
-        tx.oncomplete = () => { resolve(newId); try { bkCopySoon(); } catch (e) {} };   // and a copy in Downloads/Trekta
+        tx.oncomplete = () => { photoKeepLast(newId); resolve(newId); try { bkCopySoon(); } catch (e) {} };   // and a copy in Downloads/Trekta
         tx.onerror    = () => reject(tx.error || request.error);
         tx.onabort    = () => reject(tx.error || new Error('Photo save aborted'));
     });
@@ -9357,7 +9388,7 @@ async function bkAllow() {
 /** Photos counted as copied whose copy is not in this folder (a new folder, or copies deleted from it) are copied again. */
 async function bkRecheckCopies() {
     const d = await bkDir.getDirectoryHandle('Photos', { create: true }), here = new Set();
-    for await (const [name, h] of d.entries()) { const m = h.kind === 'file' && name.match(/\[([^\]]+)\]\.[a-z0-9]+$/i); if (m) here.add(m[1]); }
+    for await (const [name, h] of d.entries()) { const m = h.kind === 'file' && name.match(/\[([^\]]+)\]\.[a-z0-9]+$/i); if (m) { here.add(m[1]); photoKeepLast(Number(m[1])); } }
     bkSaveCopiedSet(new Set([...bkCopiedSet()].filter(id => here.has(bkFileId(id))))); bkCountPending();
 }
 /** Write a file, then read it back and check its size. A copy that silently failed is a loss postponed. */
@@ -9658,12 +9689,14 @@ function bkPhotoOwners() {
 }
 function bkCountPending() {
     const owners = bkPhotoOwners(), done = bkCopiedSet();
-    bkPending = [...owners.keys()].filter(id => !done.has(id)).length;
+    const gone = new Set(); try { (photoSafety.goneIds || []).forEach(id => gone.add(String(id)));  } catch (e) {}
+    bkPending = [...owners.keys()].filter(id => !done.has(id) && !gone.has(id)).length;   // V2.083: a missing photo has nothing to copy
     return bkPending;
 }
 /** Copy every photo not yet copied: verified, logged, remembered. Runs after photos are taken, at start, and on return. */
 async function bkCopyPending(opts = {}) {
     await _dataFresh;
+    if (!photoSafety.checked) await checkPhotoSafety();   // so missing photos are not counted as waiting
     try { lgFlush(); } catch (e) {}
     if (bkBusy) return;
     try { await bkTrackRemovals(); } catch (e) { console.warn(e); }
@@ -10258,6 +10291,8 @@ async function checkPhotoSafety() {
             if (!gone.size && photoLocked() && / missing$/.test(localStorage.getItem('trekta_photo_lock_why') || '')) setPhotoLock(false);
             try { bkSoftRender(); } catch (e) {}
         }
+        // V2.083: nothing is missing any more, and that was the only reason photos were off: switch them on again
+        if (!gone.size && photoLocked() && / missing$/.test(localStorage.getItem('trekta_photo_lock_why') || '')) setPhotoLock(false);
         // which digs lost photos
         const digs = new Map();
         const note = (digId, ids) => { const n = [...(ids || [])].filter(x => gone.has(String(x))).length; if (n) digs.set(String(digId), (digs.get(String(digId)) || 0) + n); };
@@ -10268,6 +10303,7 @@ async function checkPhotoSafety() {
         const prev = photoSafety;
         photoSafety = { checked: true, persisted, missing: gone.size, total: inUse.size, goneIds: [...gone],
             digs: [...digs.entries()].map(([id, n]) => ({ id, name: ((maps || []).find(d => String(d.id) === id) || {}).name || 'A map', n })) };
+        try { bkCountPending(); } catch (e) {}
         if (prev.missing !== photoSafety.missing || prev.persisted !== photoSafety.persisted || !prev.checked) { try { if (currentPage === 'Home' || currentPage === 'Settings') bkSoftRender(); } catch (e) {} }
     } catch (e) { console.warn('Photo safety check failed', e); }
 }
@@ -11741,6 +11777,7 @@ async function loadMapsFromDataDbAtStartup() {
     try { localStorage.removeItem('trektaFavourites'); } catch (_) {}   // old, no longer used
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().then(() => checkPhotoSafety()); } catch (_) {}
     await flushMapsSave();
+    photoKeepLast(photoLastNumber());
     setTimeout(checkPhotoSafety, 1500);
     try { lgSetupHooks(); lgDiff(); } catch (e) { console.warn('Log setup', e); }
     _mlStartWaited = true; clearTimeout(_mlStartTimer);   // V2.080: now the map may be built, once
@@ -13143,6 +13180,7 @@ async function handleGpxImport(event) {
                 }
 
                 // Close any open map
+                if (!(await leaveOpenMapOk(null))) { appendLog('Import cancelled. Nothing was changed.'); return; }   // V2.083
                 maps.forEach(s => {
                     if (s.status === 'Open') {
                         s.status = 'Active';
@@ -13823,8 +13861,6 @@ async function handleNewMapSubmit(event) {
         return;
     }
 
-    // ✅ CRITICAL: new map must start "clean" (no leftover routing/recording)
-    resetLiveRoutingAndRecordingState();
 
     // --- Photos: parse JSON array (or single string) from hidden field ---
     let photosDataUrls = [];
@@ -13857,14 +13893,6 @@ async function handleNewMapSubmit(event) {
 
     const primaryDataUrl = photosDataUrls[0] || '';
     const primaryRef     = photoRefs[0] || '';
-
-    // 1. Close any currently open map
-    maps.forEach(s => {
-        if (s.status === 'Open') {
-            s.status = 'Active';
-            s.dateLastChanged = now;
-        }
-    });
 
     // 2. Create the new map object
     
@@ -13964,6 +13992,17 @@ const permissionNotes = (document.getElementById('map-permission-notes')?.value 
     const folder = ((form.querySelector('#new-map-folder-new') || {}).value || '').trim()
         || ((form.querySelector('#new-map-folder-sel') || {}).value || '');
     if (folder) { newMap.folder = folder; mapFolderSaveList(mapFolderNames().concat([folder])); }
+
+    // V2.083: offer a backup of the open map first. The form is already read, so nothing typed can be lost
+    if (!(await leaveOpenMapOk(null))) { for (const ref of photoRefs) await deletePhotoRefIfUnused(ref); return; }
+    resetLiveRoutingAndRecordingState();   // a new map starts clean
+    // Close any currently open map
+    maps.forEach(s => {
+        if (s.status === 'Open') {
+            s.status = 'Active';
+            s.dateLastChanged = now;
+        }
+    });
 
     // 3. Add the new map to the start of the list
     maps.unshift(newMap);
@@ -15559,6 +15598,8 @@ function handleEditProfileSubmit(event) {
 // These wrappers delegate into handleMapAction() so behaviour is consistent.
 // ============================================================
 
+/** V2.083: false when opening it was cancelled at the backup question. */
+function mapIsOpen(id) { return (maps || []).some(m => m && String(m.id) === String(id) && m.status === 'Open'); }
 async function openMap(id) {
     const map = (Array.isArray(maps) ? maps : []).find(s => String(s.id) === String(id));
     if (!map) return;
@@ -15579,6 +15620,7 @@ async function closeMap(id) {
 
 async function editMap(id) {
     await openMap(id);
+    if (!mapIsOpen(id)) return;
     setTimeout(() => {
         if (typeof showEditMapModal === 'function') showEditMapModal();
     }, 50);
@@ -15907,6 +15949,10 @@ async function handleMapAction(button) {
     if (map.master && action !== 'open' && action !== 'close') { showMessage('The Master map cannot be changed or deleted.', 'info'); return; }
 
     const executeAction = async () => {
+        if (action === 'open') {                                              // V2.083
+            if (!(await leaveOpenMapOk(id))) return;
+            if (!maps.includes(map)) return handleMapAction(button);          // read again meanwhile
+        }
         const now = Date.now();
 
         switch (action) {
@@ -16093,6 +16139,7 @@ case 'edit': {
     await handleMapAction({
         dataset: { id: String(id), action: 'open', name: name || '' }
     });
+    if (!mapIsOpen(id)) return;            // you cancelled
     setTimeout(() => {
         if (typeof showEditMapModal === 'function') showEditMapModal();
     }, 50);
