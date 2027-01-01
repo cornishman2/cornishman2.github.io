@@ -2047,7 +2047,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.077';         // change whenever you publish (also the header)
+const APP_VERSION = '2.078';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-30';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -9625,6 +9625,29 @@ async function loadPhotoBlob(id) {
 /**
  * Optional: delete a photo blob by ID (for when you delete places/favourites later).
  */
+/* V2.078: photos YOU deleted are remembered, so an old list of photos (a second copy of Trekta left open,
+   say) can never report them as lost. Started from the log of deletions already made. */
+const PHOTO_DEL_KEY = 'trekta_photo_deleted';
+function photoDeletedSet() {
+    try {
+        const j = localStorage.getItem(PHOTO_DEL_KEY); if (j) return new Set(JSON.parse(j).map(String));
+        const s = new Set(); lgLines().forEach(l => { const m = l.match(/,Photo removed,[^,]*,photo (\d+),/); if (m) s.add(m[1]); });
+        localStorage.setItem(PHOTO_DEL_KEY, JSON.stringify([...s])); return s;
+    } catch (e) { return new Set(); }
+}
+function photoDeletedAdd(id, undo) {
+    try { const s = photoDeletedSet(); if (undo) s.delete(String(id)); else s.add(String(id)); localStorage.setItem(PHOTO_DEL_KEY, JSON.stringify([...s].slice(-5000))); } catch (e) {}
+}
+/** Takes photos you deleted off anything that still lists them. Returns how many. */
+function photoDropDeleted(gone) {
+    const del = photoDeletedSet(), drop = new Set([...gone].filter(id => del.has(String(id))).map(id => 'idb:' + id)); if (!drop.size) return 0;
+    const tidy = o => { if (!o) return;
+        if (Array.isArray(o.photos)) o.photos = o.photos.filter(r => !drop.has(r));
+        ['mapPhotoRef', 'placePhotoRef', 'findPhotoRef', 'photoRef'].forEach(k => { if (drop.has(o[k])) o[k] = (o.photos && o.photos[0]) || ''; }); };
+    (maps || []).forEach(d => { tidy(d); ((d && d.targets) || []).forEach(tidy); ((d && d.tracks) || []).forEach(tidy); });
+    (favourites || []).forEach(tidy);
+    return drop.size;
+}
 async function deletePhotoBlob(id) {
     const db = await openPhotoDB();
     return new Promise((resolve, reject) => {
@@ -9632,7 +9655,7 @@ async function deletePhotoBlob(id) {
         const store = tx.objectStore(PHOTO_STORE_NAME);
 
         store.delete(id);
-        tx.oncomplete = () => resolve(true);
+        tx.oncomplete = () => { photoDeletedAdd(id); resolve(true); };
         tx.onerror    = () => reject(tx.error);
         tx.onabort    = () => reject(tx.error);
     });
@@ -9676,11 +9699,16 @@ function bkSaveCopiedSet(set) { try { localStorage.setItem('trekta_bk_copied', J
 // the folder handle lives in its own tiny database
 function bkDb() { return new Promise((res, rej) => { const r = indexedDB.open('trekta-backup-folder', 1); r.onupgradeneeded = () => r.result.createObjectStore('h'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
 async function bkStoreHandle(h) { const db = await bkDb(); await new Promise((res, rej) => { const t = db.transaction('h', 'readwrite'); t.objectStore('h').put(h, 'dir'); t.oncomplete = res; t.onerror = () => rej(t.error); }); }
-async function bkLoadHandle() { try { const db = await bkDb(); return await new Promise(res => { const r = db.transaction('h', 'readonly').objectStore('h').get('dir'); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); }); } catch (e) { return null; } }
+/* V2.078: whether a folder was ever set up is remembered apart from the phone's own permission to use it,
+   so Settings can say which of the two has gone. */
+function bkWas(name) { try { if (name) localStorage.setItem('trekta_bk_was', name); return localStorage.getItem('trekta_bk_was') || ''; } catch (e) { return ''; } }
+async function bkLoadHandle() { return (await bkLoadHandle1()) || (bkWas() ? (await new Promise(r => setTimeout(r, 400)), await bkLoadHandle1()) : null); }
+async function bkLoadHandle1() { try { const db = await bkDb(); return await new Promise(res => { const r = db.transaction('h', 'readonly').objectStore('h').get('dir'); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); }); } catch (e) { return null; } }
 async function bkRefreshState() {
     if (!bkSupported()) { bkState = 'unsupported'; return bkState; }
     if (!bkDir) bkDir = await bkLoadHandle();
     if (!bkDir) { bkState = 'none'; return bkState; }
+    bkWas(bkDir.name);
     try { const p = await bkDir.queryPermission({ mode: 'readwrite' }); bkState = p === 'granted' ? 'ok' : 'prompt'; } catch (e) { bkState = 'prompt'; }
     if (bkState === 'ok') lgFlush();
     return bkState;
@@ -9696,6 +9724,7 @@ async function bkChooseFolder() {
         // the test the plan asked for: a small file written, read back and checked
         const ok = await bkWriteVerified('Log', 'folder-test.txt', new Blob(['Trekta can save here. ' + new Date().toISOString()], { type: 'text/plain' }));
         await bkLog('Test', 'Log', 'folder-test.txt', '', ok.size, ok.ok ? 'verified' : 'FAILED');
+        bkWas(dir.name); try { await bkRecheckCopies(); } catch (e) { console.warn('Copies not checked', e); }
         showMessage(ok.ok ? 'Backup folder ready.' : 'The folder was made, but Trekta could not save in it.', ok.ok ? 'success' : 'error');
         bkCopyPending();
     } catch (e) { if (e && e.name !== 'AbortError') showMessage('Could not use that folder: ' + (e.message || e.name), 'error'); }
@@ -9750,6 +9779,12 @@ async function bkAllow() {
         showMessage('Not allowed. Trekta will ask again when it needs to save a backup.', 'error');
     }
     render();
+}
+/** Photos counted as copied whose copy is not in this folder (a new folder, or copies deleted from it) are copied again. */
+async function bkRecheckCopies() {
+    const d = await bkDir.getDirectoryHandle('Photos', { create: true }), here = new Set();
+    for await (const [name, h] of d.entries()) { const m = h.kind === 'file' && name.match(/\[([^\]]+)\]\.[a-z0-9]+$/i); if (m) here.add(m[1]); }
+    bkSaveCopiedSet(new Set([...bkCopiedSet()].filter(id => here.has(bkFileId(id))))); bkCountPending();
 }
 /** Write a file, then read it back and check its size. A copy that silently failed is a loss postponed. */
 async function bkWriteVerified(sub, name, blob) {
@@ -10054,12 +10089,13 @@ function bkCountPending() {
 }
 /** Copy every photo not yet copied: verified, logged, remembered. Runs after photos are taken, at start, and on return. */
 async function bkCopyPending(opts = {}) {
+    await _dataFresh;
     try { lgFlush(); } catch (e) {}
     if (bkBusy) return;
     try { await bkTrackRemovals(); } catch (e) { console.warn(e); }
     bkCountPending();
     const was = bkState; try { await bkRefreshState(); } catch (e) {}
-    if (was === 'unknown' && bkState !== 'ok') bkLog('Backup folder', '', '', '', '', bkState === 'prompt' ? 'needs allowing' : bkState === 'none' ? 'not set up' : bkState);
+    if (was === 'unknown' && bkState !== 'ok') bkLog('Backup folder', '', '', '', '', bkState === 'prompt' ? 'needs allowing' : bkState === 'none' ? (bkWas() ? 'FORGOTTEN by the phone (it was set up before)' : 'not set up') : bkState);
     if (!bkPending) { try { if (currentPage === 'Settings') bkSoftRender(); } catch (e) {} return; }
     if ((await bkRefreshState()) !== 'ok') {
         if (bkState === 'prompt') {
@@ -10168,6 +10204,7 @@ async function bkFindCopies(ids, who) {
     return found;
 }
 async function bkPutBlobWithId(id, blob) {
+    photoDeletedAdd(id, true);
     const db = await openPhotoDB();
     await new Promise((res, rej) => { const tx = db.transaction(PHOTO_STORE_NAME, 'readwrite'); tx.objectStore(PHOTO_STORE_NAME).put({ id: isNaN(Number(id)) ? id : Number(id), blob, createdAt: Date.now() }); tx.oncomplete = res; tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error); });
 }
@@ -10260,7 +10297,7 @@ function bkMB(b) { return b == null ? '…' : b < 1048576 ? Math.max(1, Math.rou
 /** Settings: the backup folder card. */
 function bkSettingsHtml() {
     if (bkState === 'ok' && bkCopiesBytes == null) setTimeout(bkMeasure, 50);
-    const status = { unsupported: ['Not available on this phone’s browser', '#6b7280'], none: ['Not set up', '#b45309'], prompt: ['Phone needs your OK', '#b45309'], ok: ['Downloads/Trekta ✓', '#15803d'], unknown: ['Checking…', '#6b7280'] }[bkState];
+    const status = { unsupported: ['Not available on this phone’s browser', '#6b7280'], none: [bkWas() ? 'The phone has forgotten it. Choose it again' : 'Not set up', '#b45309'], prompt: ['Downloads/Trekta is set up. Phone needs your OK', '#b45309'], ok: ['Downloads/Trekta ✓', '#15803d'], unknown: ['Checking…', '#6b7280'] }[bkState];
     return `
     <div class="bg-white p-4 rounded-xl shadow-lg mb-6 border-l-4 border-emerald-600">
         <h3 class="text-lg font-bold text-emerald-700 mb-1">Backup folder</h3>
@@ -10644,14 +10681,21 @@ async function checkPhotoSafety() {
     try {
         let persisted = null;
         try { if (navigator.storage && navigator.storage.persisted) persisted = await navigator.storage.persisted(); } catch (e) {}
-        const inUse = collectAllPhotoIdsInUse({ visibleOnly: true });
+        await _dataFresh;
+        let inUse = collectAllPhotoIdsInUse({ visibleOnly: true });
         let keys = [];
         if (inUse.size) {
             const db = await openPhotoDB();
             keys = await new Promise((res, rej) => { try { const r = db.transaction(PHOTO_STORE_NAME, 'readonly').objectStore(PHOTO_STORE_NAME).getAllKeys(); r.onsuccess = () => res(r.result || []); r.onerror = () => rej(r.error); } catch (e) { rej(e); } });
         }
         const have = new Set(keys.map(String));
-        const gone = new Set([...inUse].map(String).filter(k => !have.has(k)));
+        let gone = new Set([...inUse].map(String).filter(k => !have.has(k)));
+        if (gone.size && !tourState && photoDropDeleted(gone)) {
+            saveMapsToLocalStorage(); inUse = collectAllPhotoIdsInUse({ visibleOnly: true });
+            gone = new Set([...inUse].map(String).filter(k => !have.has(k)));
+            if (!gone.size && photoLocked() && / missing$/.test(localStorage.getItem('trekta_photo_lock_why') || '')) setPhotoLock(false);
+            try { bkSoftRender(); } catch (e) {}
+        }
         // which digs lost photos
         const digs = new Map();
         const note = (digId, ids) => { const n = [...(ids || [])].filter(x => gone.has(String(x))).length; if (n) digs.set(String(digId), (digs.get(String(digId)) || 0) + n); };
@@ -11965,6 +12009,26 @@ let _mapsDirty = false;         // something has changed since the last save
 let _mapsSaveTimer = null;
 let _mapsSaveChain = Promise.resolve(true);
 let _mapsLastSaveOk = true;
+/* V2.078: two copies of Trekta (two tabs, or the app and a tab) share the same data, but each held its own list and
+   never looked again. Coming back to one called photos deleted in the other "lost", and its next save undid
+   the other's changes. Now it reads the data again on coming back. */
+let _dataSeenAt = 0, _dataFresh = Promise.resolve(false);
+async function dataReadAgain() {
+    const busy = () => !_mapsIdbReady || _mapsDirty || tourState || isRoutingActive || isRecordingRoute;
+    try {
+        if (busy()) return false;
+        await _mapsSaveChain;
+        const rec = await dataDbGet('maps');
+        if (busy() || !rec || typeof rec.json !== 'string' || !((rec.savedAt || 0) > _dataSeenAt)) return false;
+        const loaded = JSON.parse(rec.json); if (!Array.isArray(loaded)) return false;
+        maps = loaded; _dataSeenAt = rec.savedAt;
+        try { journeysEnsureMaps(); } catch (e) {}
+        try { tkMasterSync(); } catch (e) {}
+        try { render(); } catch (e) {}
+        return true;
+    } catch (e) { console.warn('Data not read again', e); return false; }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') _dataFresh = dataReadAgain(); }, true);
 
 function openDataDB() {
     if (_dataDbPromise) return _dataDbPromise;
@@ -12034,7 +12098,7 @@ function flushMapsSave() {
         let json;
         try { json = JSON.stringify(maps); } catch (e) { console.error('Could not prepare maps for saving', e); _mapsLastSaveOk = false; return false; }
         let idbOk = false, lsOk = false, problem = '';
-        try { await dataDbPut('maps', { json, savedAt }); idbOk = true; }
+        try { await dataDbPut('maps', { json, savedAt }); idbOk = true; _dataSeenAt = savedAt; }
         catch (e) { console.error('Saving maps to IndexedDB failed:', e); problem = (e && (e.name || e.message)) || 'database error'; }
         try {
             if (json.length <= MAPS_LS_MIRROR_MAX_CHARS || !idbOk) {
@@ -12087,6 +12151,7 @@ async function loadMapsFromDataDbAtStartup() {
     try {
         const rec = await dataDbGet('maps');
         const lsAt = Number(localStorage.getItem('trektaMapsSavedAt') || 0);
+        _dataSeenAt = Math.max(lsAt, (rec && rec.savedAt) || 0);
         if (rec && typeof rec.json === 'string' && (waited || !localStorage.getItem('trektaMaps') || (rec.savedAt || 0) > lsAt)) {
             const loaded = JSON.parse(rec.json);
             if (Array.isArray(loaded)) {
