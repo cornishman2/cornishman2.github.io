@@ -2047,7 +2047,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.078';         // change whenever you publish (also the header)
+const APP_VERSION = '2.079';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-30';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -6402,7 +6402,7 @@ TOURS.backup = { title: 'Keeping your photos safe', mins: 2, icon: 'fa-folder-op
     { page: 'Settings', target: () => { const h = [...document.querySelectorAll('h3')].find(e => e.textContent.trim() === 'Backup folder'); return h ? h.closest('.rounded-xl') : null; },
       text: "Your phone may ask again after Trekta has been closed. Trekta cannot allow this for you, so it asks only when it needs to copy a photo or save a backup. Tap Allow when the phone asks." },
     { page: 'Home', target: () => document.querySelector('h2'),
-      text: "If photos ever go missing, open the map: a red Repair photos button puts them back from the copies. Deleted photos only come back if you tick the box. That's the tour." }
+      text: "If photos ever go missing, open the map: a red Repair photos button puts them back from the copies. The button shows only while photos are missing. That's the tour." }
 ] };
 TOUR_ORDER.push('start', 'places', 'trips', 'mapbtns', 'navigate', 'journeys', 'routes', 'pocket', 'explore', 'sharing', 'backup', 'yours');
 
@@ -6992,7 +6992,7 @@ function renderHelpPage() {
           <div><strong>Pocket lock</strong> — optionally lock by itself after 30 seconds without a touch while recording.</div>
           <div><strong>Following a route or journey</strong> — how far off counts as “off route”, the beep and vibration switches, and a Test button.</div>
           <div><strong>Backups</strong> — back up automatically when closing a map that has changed.</div>
-          <div><strong>Backup folder</strong> — copies of photos, backups and the log in Downloads/Trekta. Trekta asks for the phone's OK only when it needs the folder. If photos ever go missing, open the map and tap the red <strong>Repair photos</strong> button to put them back from the copies. Any it cannot be sure about are left alone.</div>
+          <div><strong>Backup folder</strong> — copies of photos, backups and the log in Downloads/Trekta. Trekta asks for the phone's OK only when it needs the folder. If photos ever go missing, open the map and tap the red <strong>Repair photos</strong> button to put them back from the copies. Any it cannot be sure about are left alone. Delete those from their places, and the button goes.</div>
           <div><strong>GPS</strong> — start or stop GPS by hand.</div>
           <div><strong>Unattached photos</strong> — photos that no longer belong to anything. Look at each one, then attach it to something or delete it.</div>
           <div><strong>Reset All Local Data</strong> — permanently deletes everything. Export first. Cannot be undone.</div>
@@ -9655,7 +9655,7 @@ async function deletePhotoBlob(id) {
         const store = tx.objectStore(PHOTO_STORE_NAME);
 
         store.delete(id);
-        tx.oncomplete = () => { photoDeletedAdd(id); resolve(true); };
+        tx.oncomplete = () => { photoDeletedAdd(id); resolve(true); if (photoSafety.missing) setTimeout(checkPhotoSafety, 300); };
         tx.onerror    = () => reject(tx.error);
         tx.onabort    = () => reject(tx.error);
     });
@@ -9667,19 +9667,18 @@ async function deletePhotoBlob(id) {
 // ========================
 
 /** Every photo id used anywhere (maps, places, routes - including deleted-but-not-purged ones). */
-// Trekta: Repair photos, in an expanded map's tile (only when photos are lost, or removed ones are on record)
+// Trekta: Repair photos, in an expanded map's tile (only when photos are lost)
 let bkRepairOpenId = null;
 function mapRepairHtml(map) {
-    let lostN = 0, delN = 0; try { lostN = bkMissingInDig(map.id).length; delN = bkDigPhotoSets(map.id).removed.length; } catch (e) {}
-    if (!lostN && !delN) return '';
-    if (bkRepairOpenId !== map.id) return `<button type="button" onclick="event.stopPropagation();bkRepairOpenId='${map.id}';render()" class="w-full mt-3 py-2 rounded-xl border-2 border-red-600 text-red-700 font-bold bg-white"><i class="fas fa-tools mr-1"></i>${lostN ? `Repair photos (${lostN} lost)` : 'Repair photos'}</button>`;
+    let lostN = 0; try { lostN = bkMissingInDig(map.id).length; } catch (e) {}
+    if (!lostN) return '';   // V2.079: only while photos are lost, not for ever after one is deleted
+    if (bkRepairOpenId !== map.id) return `<button type="button" onclick="event.stopPropagation();bkRepairOpenId='${map.id}';render()" class="w-full mt-3 py-2 rounded-xl border-2 border-red-600 text-red-700 font-bold bg-white"><i class="fas fa-tools mr-1"></i>Repair photos (${lostN} lost)</button>`;
     return `<div onclick="event.stopPropagation()" class="mt-3 p-3 rounded-xl border-2 border-red-300 bg-red-50">
         <p class="font-bold text-red-700 mb-1"><i class="fas fa-tools mr-1"></i>Repair photos</p>
-        <p class="text-sm text-gray-800 mb-2">${lostN ? `${lostN} photo${lostN === 1 ? ' is' : 's are'} lost from this map. Trekta will put ${lostN === 1 ? 'it' : 'them'} back from Downloads/Trekta/Photos.` : 'No photos in this map are lost.'}</p>
-        ${delN ? `<label class="flex items-center gap-2 text-sm text-gray-800 mb-3"><input type="checkbox" id="repair-deleted-${map.id}" class="h-5 w-5"> Also bring back photos I deleted (${delN})</label>` : ''}
+        <p class="text-sm text-gray-800 mb-2">${lostN} photo${lostN === 1 ? ' is' : 's are'} lost from this map. Trekta will put ${lostN === 1 ? 'it' : 'them'} back from Downloads/Trekta/Photos.</p>
         <div class="grid grid-cols-2 gap-2">
             <button type="button" onclick="bkRepairOpenId=null;render()" class="py-2 rounded-lg bg-gray-200 font-bold text-sm">Cancel</button>
-            <button type="button" ${bkRepairing ? 'disabled' : ''} onclick="bkRepairDig('${map.id}', !!(document.getElementById('repair-deleted-${map.id}')||{}).checked)" class="py-2 rounded-lg bg-red-600 text-white font-bold text-sm"><i class="fas ${bkRepairing ? 'fa-spinner fa-spin' : 'fa-tools'} mr-1"></i>Repair</button>
+            <button type="button" ${bkRepairing ? 'disabled' : ''} onclick="bkRepairDig('${map.id}', false)" class="py-2 rounded-lg bg-red-600 text-white font-bold text-sm"><i class="fas ${bkRepairing ? 'fa-spinner fa-spin' : 'fa-tools'} mr-1"></i>Repair</button>
         </div></div>`;
 }
 // ===== Ported from Detekta V3.27: photo safety, backup folder Downloads/Trekta, Repair, the log =====
