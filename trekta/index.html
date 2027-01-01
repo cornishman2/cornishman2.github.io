@@ -411,7 +411,7 @@ return maplibregl$1;
      body.trekta-fs rule below is more specific and wins in full screen. */
   #place-map-container { height: min(calc(100vw - 32px), 480px) !important; }
   body.trekta-fs { overflow: hidden; }
-  body.trekta-fs #map-fs-btn, body.trekta-fs #map-explore-btn, body.trekta-fs #map-corner-more { display: none; }
+  body.trekta-fs #map-fs-btn, body.trekta-fs #map-me-btn, body.trekta-fs #map-corner-more { display: none; }
   body.trekta-fs #place-map-container { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important;
       height: 100dvh !important; max-height: none !important; z-index: 45 !important; border-radius: 0 !important; margin: 0 !important; border: 0 !important; }
   .fs-ctl { background: rgba(255,255,255,0.82); color: #1f2937; border: 1px solid rgba(0,0,0,0.12);
@@ -1985,7 +1985,19 @@ if ('serviceWorker' in navigator) {
   // V2.038: finishing a design (or recording) can ask for the waiting
   // update at once, instead of leaving the old page running for minutes.
   window.__trektaReloadForUpdate = () => { if (updatePending) reloadForUpdate(); };
-  if (hadController) navigator.serviceWorker.addEventListener('controllerchange', reloadForUpdate);
+  // V2.080: the page is always fetched fresh, so after an update it is usually the new version already.
+  // Reload only if the version on the screen differs from the one just installed: no needless jump at start-up.
+  async function reloadIfOlder() {
+    try {
+      // the newest saved copy: the old one is still there for a moment when this runs
+      const num = k => Number((/^trekta-cache-v(\d+)$/.exec(k) || [])[1] || 0);
+      const newest = (await caches.keys()).sort((a, b) => num(b) - num(a))[0];
+      const saved = await (await caches.open(newest)).match('./index.html'), v = saved && /const APP_VERSION = '([\d.]+)'/.exec(await saved.text());
+      if (v && v[1] === APP_VERSION) return;
+    } catch (e) {}
+    reloadForUpdate();
+  }
+  if (hadController) navigator.serviceWorker.addEventListener('controllerchange', reloadIfOlder);
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
       .then(reg => {
@@ -2047,7 +2059,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.079';         // change whenever you publish (also the header)
+const APP_VERSION = '2.080';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-30';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -2199,10 +2211,9 @@ let showMapFavouriteLabels   = true;
 let showMapRouteLabels  = true;
 
 // Map layers panel (Compass/Map page) expand/collapse state
-let mapLayersExpanded = true;
+let mapLayersExpanded = false;   // V2.080 (Laurence): rarely touched, so last on the page and closed
 let routesPanelExpanded = true;
-let journeysPanelExpanded = true; // V2.012: Journeys is its own panel, with Record a journey inside it
-let gpsInfoExpanded   = true;
+let journeysPanelExpanded = false, journeysWasRecording = false;   // V2.080: closed, and opened when a recording starts // V2.012: Journeys is its own panel, with Record a journey inside it
 
 // V1.63: the Show/Hide position choice is remembered. Shown by default.
 let showUserPosition = true;
@@ -3474,6 +3485,16 @@ document.addEventListener('fullscreenchange', () => {
         if (isMapFullscreen) exitMapFullscreen();
     }
 });
+/* V2.080: on the normal map too, now that the map stays still when the GPS finds you */
+function tkGoToMe() {
+    const go = (lat, lon) => { try { _mlUserInteracted = true; _mlMap.easeTo({ center: [lon, lat], zoom: Math.max(_mlMap.getZoom(), 14), duration: 600 }); } catch (e) {} };
+    const c = (typeof getBestLiveGpsCoordsOrNull === 'function' && getBestLiveGpsCoordsOrNull()) || smoothedUserCoords || currentUserCoords || null;
+    if (c && isFinite(c.lat)) { go(c.lat, c.lon); return; }
+    if (!navigator.geolocation) { showMessage('No GPS on this device.', 'error'); return; }
+    showMessage('Finding your position…', 'info');
+    navigator.geolocation.getCurrentPosition(p => go(p.coords.latitude, p.coords.longitude),
+        () => showMessage('Could not get your position.', 'error'), { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+}
 function fsCentreOnMe() {
     const c = (typeof getBestLiveGpsCoordsOrNull === 'function' && getBestLiveGpsCoordsOrNull()) || smoothedUserCoords || currentUserCoords || null;
     if (!c || !isFinite(c.lat)) {
@@ -3505,9 +3526,10 @@ function renderFsControls() {
         </div>
         <div style="position:fixed;right:8px;top:calc(8px + env(safe-area-inset-top));z-index:47;" class="flex flex-col gap-2">
             ${btn('exitMapFullscreen()', '<i class="fas fa-compress"></i>', 'Leave full screen')}
-            ${btn('fsCentreOnMe()', '<i class="fas fa-location-arrow"></i>', 'Centre on me')}
+            ${btn('fsCentreOnMe()', '<i class="fas fa-crosshairs"></i>', 'Go to my position')}
             ${btn('fsFitAll()', '<i class="fas fa-expand-arrows-alt"></i>', 'Show everything')}
-            ${btn('exploreFromMap()', '<i class="fas fa-binoculars"></i>', 'Explore from here')}
+            <button type="button" id="fs-gps-btn" onclick="toggleUserPositionBtn()" title="${showUserPosition ? 'Hide' : 'Show'} my position" aria-pressed="${!!showUserPosition}"
+                class="fs-ctl w-12 h-12 rounded-xl font-bold text-lg flex items-center justify-center ${showUserPosition ? 'fs-ctl-on' : ''}"><i class="fas fa-location-arrow"></i></button>
             ${mapLockBtnHtml('', true)}
         </div>
         ${qlPanelOpen === 'fs-' ? `<div class="ql-sheet-wrap" style="z-index:60;">${qlPanelHtml('fs-')}</div>` : ''}
@@ -5573,20 +5595,6 @@ function fitExploreBetweenBars() {
 window.addEventListener('resize', () => { if (currentPage === 'Explore') fitExploreBetweenBars(); });
 
 /** Binoculars on the map: open Explore looking at exactly the same place and zoom. */
-function exploreFromMap() {
-    const v = getMapViewForExplore();
-    if (typeof isMapFullscreen !== 'undefined' && isMapFullscreen) { try { exitMapFullscreen(false); } catch (e) { try { exitMapFullscreen(); } catch (_) {} } }
-    if (v && isFinite(v.lat) && isFinite(v.lon) && isFinite(v.zoom)) {
-        saveExploreView(v.lat, v.lon, v.zoom);
-        try { if (exploreMap) exploreMap.jumpTo({ center: [v.lon, v.lat], zoom: v.zoom }); } catch (e) {}
-    }
-    exploreFromPage = currentPage;
-    exploreResults = [];
-    currentPage = 'Explore';
-    render();
-    try { updateActiveNavButtons(); } catch (e) {}
-}
-
 let exploreSelectedPlace = null;   // id of a tapped place (V1.895)
 function exploreSelectedPlaceObj() {
     const open = maps.find(s => s.status === 'Open');
@@ -5883,7 +5891,7 @@ function renderExplorePage() {
         </div>
         <div style="position:absolute;right:8px;top:45%;transform:translateY(-50%);z-index:5;" class="flex flex-col gap-2">
             <button type="button" onclick="toggleExploreFullscreen()" title="${exploreFullscreen ? 'Leave full screen' : 'Full screen'}" class="fs-ctl w-12 h-12 rounded-xl flex items-center justify-center ${exploreFullscreen ? 'fs-ctl-on' : ''}"><i class="fas ${exploreFullscreen ? 'fa-compress' : 'fa-expand'}"></i></button>
-            <button type="button" onclick="exploreGoToMe()" title="Go to my position" class="fs-ctl w-12 h-12 rounded-xl flex items-center justify-center"><i class="fas fa-location-arrow"></i></button>
+            <button type="button" onclick="exploreGoToMe()" title="Go to my position" class="fs-ctl w-12 h-12 rounded-xl flex items-center justify-center"><i class="fas fa-crosshairs"></i></button>
             ${mapLockBtnHtml('', true)}
         </div>
         <div style="position:absolute;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:5;">
@@ -6081,7 +6089,7 @@ TOURS.routes = { title: 'Routes & Journeys', mins: 3, icon: 'fa-route', steps: [
       text: "While a journey is recording, Pocket lock shows the live map and journey line, and ignores touches so nothing gets pressed in your pocket. It can come on by itself, after a ten-second countdown you can cancel." },
     { page: 'Compass', setup: () => { journeysPanelExpanded = true; expandedRouteCardIds.add('r:__tr1'); }, target: () => { const b = document.querySelector('[onclick="tidyRoute(\'__tr1\')"]'); return b ? (b.closest('.border-b') || b.parentElement.parentElement) : null; },
       text: "Routes and journeys have separate panels on the Map screen. Tidy removes any jumps afterwards and shows the gaps as dashed lines. Undo tidy puts it back as it was." },
-    { page: 'Compass', target: () => document.getElementById('map-layers-details'),
+    { page: 'Compass', setup: () => { mapLayersExpanded = true; refreshCompassPanels(); }, target: () => document.getElementById('map-layers-details'),
       text: "Map layers lets you show or hide routes, journeys, places and their labels." },
     { page: 'Settings', target: () => TOUR_H('h3', /^\s*Journeys\s*$/),
       text: "Journeys are recorded by themselves whenever you travel with Trekta open: walks, runs, bike rides, car and train trips, and flights. They are drawn in purple unless you pick another colour. Their settings are here in More, then Settings, as in Detekta." },
@@ -6270,24 +6278,26 @@ TOURS.mapbtns = { title: 'The map buttons', mins: 3, icon: 'fa-map-marked-alt', 
     { text: "This tour explains the buttons on the map itself, down its right-hand side, and the buttons you get when the map fills the screen." },
     { page: 'Compass', target: () => document.getElementById('map-fs-btn'),
       text: "Tap this button to make the map fill the whole screen. It's the best way to look around, or to keep an eye on where you are on a walk or a train." },
-    { page: 'Compass', target: () => document.getElementById('map-explore-btn'),
-      text: "The binoculars open Explore at the same spot. Explore lets you look anywhere, search for places, and save areas to use with no internet connection." },
+    { page: 'Compass', target: () => document.getElementById('map-me-btn'),
+      text: "This one moves the map to where you are." },
     { page: 'Compass', target: () => document.querySelector('[onclick="resetMapView(event)"]'),
-      text: "Tap this to show everything: the map zooms out to fit all your places and routes on the screen. Useful when you've zoomed in and lost your bearings." },
+      text: "Tap this to show everything: the map fits all your places, routes and journeys on the screen. Useful when you've zoomed in and lost your bearings." },
     { page: 'Compass', target: () => document.getElementById('toggle-gps-btn'),
-      text: "The arrow shows or hides your position, the blue dot. When it's dark, your position is shown and the map can centre on you. Trekta remembers your choice." },
+      text: "The arrow shows or hides your position, the blue dot. When it's dark, your position is shown. The map itself stays where it is. Trekta remembers your choice." },
     { page: 'Compass', target: () => tourVisible('#lock-ctl-btn'),
-      text: "The padlock gives two choices, as in Detekta: Lock map, so it can't be moved or zoomed by accident, or Pocket lock, which locks the whole screen. The map starts locked." },
+      text: "The padlock locks the map, so it can't be moved or zoomed by accident. Tap it again to unlock. The map starts locked. The button under it, a phone with a padlock, is Pocket lock, which locks the whole screen." },
     { page: 'Compass', setup: () => { try { if (!isMapFullscreen) enterMapFullscreen(); } catch (e) {} }, target: () => tourVisible('[onclick="exitMapFullscreen()"]'),
       text: "This is the full-screen map. The button at the top of the right-hand column, where the full-screen button was, takes you back to the normal screen." },
     { page: 'Compass', target: () => tourVisible('[onclick="fsCentreOnMe()"]'),
-      text: "Centre on me moves the map to where you are." },
+      text: "The cross-hairs move the map to where you are." },
     { page: 'Compass', target: () => tourVisible('[onclick="fsFitAll()"]'),
       text: "Show everything fits all your places and routes on the screen." },
+    { page: 'Compass', target: () => tourVisible('#fs-gps-btn'),
+      text: "The arrow shows or hides your position, the blue dot, as on the normal map." },
     { page: 'Compass', target: () => tourVisible('[onclick="openQlPanel(\'fs-\')"]'),
       text: "Quick Log a Place Here opens the Quick Log panel, so you can save a place without leaving the full-screen map. It closes again once the place is saved." },
-    { page: 'Compass', setup: () => { try { if (isMapFullscreen) exitMapFullscreen(); } catch (e) {} }, target: () => document.getElementById('map-layers-details'),
-      text: "Back on the normal screen, Map Layers lets you choose what the map shows: routes, journeys, places, favourites and their labels. Turn things off when the map gets busy. That's the map buttons." }
+    { page: 'Compass', setup: () => { try { if (isMapFullscreen) exitMapFullscreen(); } catch (e) {} mapLayersExpanded = true; refreshCompassPanels(); }, target: () => document.getElementById('map-layers-details'),
+      text: "Back on the normal screen, Map Layers, at the bottom of the page, lets you choose what the map shows: routes, journeys, places, favourites and their labels. Turn things off when the map gets busy. That's the map buttons." }
 ] };
 TOURS.navigate = { title: 'Navigate & Google Maps', mins: 3, icon: 'fa-location-arrow', steps: [
     { text: "This tour shows two ways to get back to a place you've saved: Trekta's own Navigate, which works with no internet connection, and Google Maps, which gives directions along roads." },
@@ -6335,7 +6345,7 @@ TOURS.routes = { title: 'Routes', mins: 3, icon: 'fa-draw-polygon', steps: [
 TOURS.pocket = { title: 'Pocket lock', mins: 2, icon: 'fa-lock', steps: [
     { text: "Pocket lock stops your phone pressing buttons by itself in a pocket or bag, while Trekta keeps saving your journey. It also keeps the screen awake, so the phone can't pause Trekta." },
     { page: 'Compass', target: () => document.getElementById('lock-ctl-btn'),
-      text: "While you're recording, a Pocket button appears next to Stop or Finish journey, as in Detekta. The padlock on the map also gives Lock map and Pocket lock choices. Tap Pocket lock before you put the phone away." },
+      text: "While you're recording, a Pocket button appears next to Stop or Finish journey, as in Detekta. There is also a Pocket lock button on the map, under the padlock. Tap Pocket lock before you put the phone away." },
     { page: 'Compass', setup: () => { try { pocketLock(true); } catch (e) {} }, target: () => document.getElementById('pocket-lock-info'),
       text: "The screen shows a live map with the journey being drawn, and ignores every touch. It shows the time, how long you've been going, and the distance, so you can check without unlocking." },
     { page: 'Compass', target: () => document.getElementById('pocket-unlock'),
@@ -6428,7 +6438,7 @@ function tourStart(id, auto, queue) {
     maps.push(tourMakePracticeMap());
     tourAddPracticeJourneys();
     tourState = { id, i: 0, auto: !!auto, queue: queue || [], prevOpenId: prevOpen ? prevOpen.id : null, timer: 0, prevPage: currentPage, prevExpanded: new Set(expandedMapIds),
-        ui: { mapRoutingExpanded, mapPlanRouteExpanded, routesPanelExpanded, journeysPanelExpanded, quickLogMin, placesFilterExpanded, expandedPlaceIds: new Set(expandedPlaceIds) } };
+        ui: { mapRoutingExpanded, mapPlanRouteExpanded, routesPanelExpanded, journeysPanelExpanded, mapLayersExpanded, quickLogMin, placesFilterExpanded, expandedPlaceIds: new Set(expandedPlaceIds) } };
     offlineSheetOpen = false;
     expandedMapIds.delete('__tour'); expandedMapIds.add('__seen___tour');
     render();
@@ -6444,7 +6454,7 @@ function tourEnd(finished) {
     tourCleanUp(st);
     if (st.prevOpenId) { const m = maps.find(x => x.id === st.prevOpenId); if (m) m.status = 'Open'; }
     expandedMapIds = st.prevExpanded || expandedMapIds;
-    if (st.ui) { mapRoutingExpanded = st.ui.mapRoutingExpanded; mapPlanRouteExpanded = st.ui.mapPlanRouteExpanded; routesPanelExpanded = st.ui.routesPanelExpanded; journeysPanelExpanded = st.ui.journeysPanelExpanded; quickLogMin = st.ui.quickLogMin; placesFilterExpanded = st.ui.placesFilterExpanded; expandedPlaceIds = st.ui.expandedPlaceIds; }
+    if (st.ui) { mapRoutingExpanded = st.ui.mapRoutingExpanded; mapPlanRouteExpanded = st.ui.mapPlanRouteExpanded; routesPanelExpanded = st.ui.routesPanelExpanded; journeysPanelExpanded = st.ui.journeysPanelExpanded; mapLayersExpanded = st.ui.mapLayersExpanded; quickLogMin = st.ui.quickLogMin; placesFilterExpanded = st.ui.placesFilterExpanded; expandedPlaceIds = st.ui.expandedPlaceIds; }
     offlineSheetOpen = false;
     const el = document.getElementById('tour-layer'); if (el) el.remove();
     window.removeEventListener('resize', tourPlace); window.removeEventListener('scroll', tourPlace, true);
@@ -6749,6 +6759,56 @@ function renderContactPage() {
     </div>`;
 }
 
+/* V2.080 (Laurence), as in Daze Out: Current GPS, moved here from the foot of the Map page. Only the numbers: showing or hiding the blue dot
+   is the arrow on the map. It looks for your position while it is open, and follows it. */
+function gpsPageBodyHtml() {
+    return `    ${(() => {
+      const c = getBestLiveGpsCoordsOrNull() || lastKnownMapCoords;
+      const acc = (typeof currentUserAccuracy === 'number' && isFinite(currentUserAccuracy)) ? currentUserAccuracy : 0;
+      const accClass = acc <= 5 ? 'text-green-600' : acc <= 15 ? 'text-amber-600' : 'text-red-600';
+      if (!c) return (
+        '<div class="flex items-center gap-2 text-gray-500 text-sm mb-3">' +
+        '<i class="fas fa-satellite-dish text-gray-400 mr-1"></i>' +
+        '<span>No GPS fix yet</span>' +
+        '</div>' + (gpsStillNoFix() ? '<p class="text-sm text-amber-800 bg-amber-50 border border-amber-300 rounded-lg p-2 mb-3">' + GPS_NO_FIX_HELP + '</p>' : '')
+      );
+      const accBadge = showUserPosition
+        ? '<span class="' + accClass + ' font-medium">±' + acc.toFixed(1) + 'm</span>'
+        : '<span class="text-gray-500 italic">last known</span>';
+      return (
+        '<div class="mb-1">' +
+        renderCopyCoordsHtml(c.lat, c.lon) +
+        '</div>' +
+        '<div class="text-xs text-gray-500 mb-3"><i class="fas fa-satellite-dish ' + accClass + ' mr-1"></i>Accuracy: ' + accBadge + '</div>'
+      );
+    })()}`;
+}
+let gpsPageTimer = null, gpsPageWas = '';
+function gpsPageStart() {
+    if (gpsPageTimer) return;
+    gpsPageWas = '';
+    try { if (liveMapWatchId === null) startLiveMapLocationWatch(); } catch (e) { console.warn('[gps page]', e); }
+    gpsPageTimer = setInterval(() => {
+        const el = document.getElementById('gps-page-now');
+        if (currentPage !== 'GPS' || !el) { clearInterval(gpsPageTimer); gpsPageTimer = null;
+            try { if (!needsGpsNow()) stopLiveMapLocationWatch(); } catch (e) {} return; }
+        const h = gpsPageBodyHtml(); if (h !== gpsPageWas) { gpsPageWas = h; el.innerHTML = h; }
+    }, 1000);
+}
+function renderGpsPage() {
+    setTimeout(gpsPageStart, 0);
+    return `
+    <div class="p-4 space-y-3 pb-24">
+        <h2 class="text-3xl font-bold text-primary mb-2">Current GPS</h2>
+        <div class="bg-white rounded-xl shadow border border-gray-100 p-4" id="gps-page-now">${gpsPageBodyHtml()}</div>
+        <div class="bg-white rounded-xl shadow border border-gray-100 p-4">
+            <h3 class="text-xl font-semibold text-gray-700">GPS details</h3>
+            <p class="text-sm text-gray-600 mt-1">What the phone has said about your position, newest first. Useful if GPS isn't working: send a screenshot to support.</p>
+        <pre id="gps-diary" style="white-space:pre-wrap;font-size:11px;line-height:1.35;background:#f3f4f6;border:1px solid #d1d5db;border-radius:8px;padding:8px;margin-top:4px;max-height:16rem;overflow:auto;">${(window.gpsDiary || []).slice(0, 15).join('\n') || '(nothing yet)'}</pre>
+        </div>
+    </div>`;
+}
+
 function renderMorePage() {
     const item = (page, icon, title, sub, colour) => `
         <button type="button" onclick="currentPage='${page}';render();window.scrollTo(0,0);"
@@ -6770,6 +6830,7 @@ function renderMorePage() {
         ${item('Settings', 'fa-cog', 'Settings', 'Colours, profile, journeys, pocket lock, following, backups, photos, about', 'bg-slate-600')}
         ${item('Export', 'fa-file-export', 'Export &amp; Import', 'Backups, sharing, GPX, reports', 'bg-emerald-600')}
         ${item('Help', 'fa-question-circle', 'Help', 'How to use Trekta', 'bg-sky-600')}
+        ${item('GPS', 'fa-satellite-dish', 'Current GPS', 'Where you are, how accurate it is, and GPS details', 'bg-teal-600')}
         ${item('Contact', 'fa-envelope', 'Contact us', 'Problem, idea or question — write to us', 'bg-indigo-600')}
         <!-- V1.946: the other apps in the family -->
         <h3 class="text-sm font-semibold text-gray-500 uppercase tracking-wide pt-3 px-1">Our other apps</h3>
@@ -6817,7 +6878,7 @@ function renderHelpPage() {
       <!-- FULL SCREEN, COPY, EXPLORE -->
       <div class="bg-white rounded-xl shadow border border-gray-100 p-4">
         <h3 class="text-lg font-bold text-primary mb-2 flex items-center gap-2"><i class="fas fa-expand"></i> Full-screen map</h3>
-        <p class="text-sm text-gray-700">On the Map tab, tap the <i class="fas fa-expand"></i> button in the top-right corner of the map. The map fills the screen with a few buttons over it: leave full screen, Sunlight, centre on me, show everything, Explore from here, lock, <strong>Log place here</strong> (at your GPS position) and, while a journey is recording, <strong>Stop journey</strong>. The phone's Back gesture also leaves full screen.</p>
+        <p class="text-sm text-gray-700">On the Map tab, tap the <i class="fas fa-expand"></i> button in the top-right corner of the map. The map fills the screen with a few buttons over it: leave full screen, Sunlight, go to my position, show everything, show or hide my position, lock, Pocket lock, <strong>Log place here</strong> (at your GPS position) and, while a journey is recording, <strong>Stop journey</strong>. The phone's Back gesture also leaves full screen.</p>
       </div>
       <div class="bg-white rounded-xl shadow border border-gray-100 p-4">
         <h3 class="text-lg font-bold text-primary mb-2 flex items-center gap-2"><i class="fas fa-copy"></i> Copying a position</h3>
@@ -6825,7 +6886,7 @@ function renderHelpPage() {
       </div>
       <div class="bg-white rounded-xl shadow border border-gray-100 p-4">
         <h3 class="text-lg font-bold text-primary mb-2 flex items-center gap-2"><i class="fas fa-binoculars"></i> Explore — plan ahead</h3>
-        <p class="text-sm text-gray-700">The <strong>Explore</strong> tab is a map for planning. It reopens where you last left it. To explore from the area you are looking at on the Map tab, tap the <i class="fas fa-binoculars"></i> button on the map (also in full screen): Explore opens on exactly the same place and zoom. Search for a place name (needs signal), an OS grid reference such as <em>SW 7654 4321</em>, or coordinates such as <em>50.3388, -5.1425</em> (these two work without signal). Move the map so the red cross is on a spot and tap <strong>Add place here</strong> to add it to the open map as “Not visited”.</p>
+        <p class="text-sm text-gray-700">The <strong>Explore</strong> tab is a map for planning. It reopens where you last left it. Search for a place name (needs signal), an OS grid reference such as <em>SW 7654 4321</em>, or coordinates such as <em>50.3388, -5.1425</em> (these two work without signal). Move the map so the red cross is on a spot and tap <strong>Add place here</strong> to add it to the open map as “Not visited”.</p>
         <p class="text-sm text-gray-700 mt-2">Explore also shows the open map's places, routes and journeys, apart from any you have hidden with their tick boxes. <strong>Tap a place</strong> to see its name, coordinates and Google Maps button; <strong>Open in Places</strong> takes you to it, ready to edit. Tap <i class="fas fa-chevron-down"></i> on the bottom panel to shrink it to a thin bar with just the coordinates, and <i class="fas fa-chevron-up"></i> to bring it back. Pinch, or double-tap, to zoom. <i class="fas fa-expand"></i> makes Explore <strong>full screen</strong> (no tabs); tap <i class="fas fa-compress"></i> or use the phone's Back gesture to leave it.</p>
       </div>
 
@@ -6870,7 +6931,7 @@ function renderHelpPage() {
       <!-- MAP PAGE -->
       <div class="bg-white rounded-xl shadow border border-gray-100 p-4">
         <h3 class="text-lg font-bold text-primary mb-2 flex items-center gap-2"><i class="fas fa-compass"></i> Map Page</h3>
-        <p class="text-sm text-gray-700 mb-3">The main field screen: a map of the open map's places and routes, with your GPS position as a pulsing dot. Drag to move the map and pinch to zoom; the buttons in the map's corner are: <i class="fas fa-expand"></i> full screen, <i class="fas fa-binoculars"></i> Explore from here, <i class="fas fa-expand-arrows-alt"></i> fit everything, <i class="fas fa-location-arrow"></i> show or hide your position (your choice is remembered), and <i class="fas fa-lock"></i> <strong>lock</strong>.</p>
+        <p class="text-sm text-gray-700 mb-3">The main field screen: a map of the open map's places and routes, with your GPS position as a pulsing dot. It opens on everything in the map and stays still when the GPS finds you. Drag to move the map and pinch to zoom; the buttons in the map's corner are: <i class="fas fa-expand"></i> full screen, <i class="fas fa-crosshairs"></i> go to my position, <i class="fas fa-expand-arrows-alt"></i> fit everything, <i class="fas fa-location-arrow"></i> show or hide your position (your choice is remembered), and <i class="fas fa-lock"></i> <strong>lock</strong>, with Pocket lock under it. Under the map come Quick Log, Trips, Routes, Journeys and Map Layers: tap a heading to open or close it. Your GPS coordinates, their accuracy and GPS details are in More, under <strong>Current GPS</strong>.</p>
         <p class="text-sm text-gray-700 mb-3">The pale blue circle round your position shows how accurate the GPS says it is — you are probably somewhere inside it. The map switches between tabs without losing your zoom and position; <i class="fas fa-expand-arrows-alt"></i> fit everything shows the whole map again. The map's credit (OpenFreeMap / OpenStreetMap) is the small line on the map.</p>
         <p class="text-sm text-gray-700 mb-3"><strong>Lock</strong> stops touches moving or zooming the map, so it can't be knocked in a pocket or on a bike mount. Tapping a place still opens it, and a finger on the map scrolls the page. The map <strong>locks itself when you start recording a journey</strong>; tap the padlock and choose Unlock map.</p>
         <p class="text-sm font-bold text-gray-700 mb-1">Map pictures and no signal</p>
@@ -6913,7 +6974,7 @@ function renderHelpPage() {
           <div>Open <strong>Journeys</strong>, expand <strong>Record a journey</strong> and tap <strong>Record journey</strong>. Set a name and optionally pick a colour. To change its colour later, tap its <i class="fas fa-pen"></i> in the Journeys list.</div>
           <div>Tap <strong>Stop recording</strong> to finish.</div>
           <div>Journeys are also recorded automatically while you travel with Trekta open, unless you are recording a journey yourself. If you refresh Trekta while an automatic journey is recording and you are still moving, the same journey carries on. Starting to record a journey yourself finishes the automatic journey first, so the two never merge. To end an automatic journey yourself, tap <strong>Finish journey now</strong> in More → Settings → Journeys or in Record a journey, or hold the Finish journey button on the pocket lock for 3 seconds. Otherwise it ends by itself after about 5 minutes without moving, and is then saved. A short walk on its own is kept from about 200 metres and 3 minutes, so a walk into the village is saved even though it is under a kilometre. Each finished journey appears in a map's Journeys panel. It goes into the open map when it starts near that map, otherwise into a recent nearby journey map from the same outing, otherwise into a new map named for the place and date.</div>
-          <div><i class="fas fa-lock"></i> <strong>Pocket lock</strong> (the black Pocket button next to Stop or Finish journey while recording, or the Pocket lock choice from the map padlock, as in Detekta) shows a live map with the journey being drawn, and makes the screen ignore every touch while recording continues — handy in a pocket, on a lanyard or on a bike mount. It shows the time, the journey's time and distance. To unlock, <strong>hold the padlock for 3 seconds</strong>, touching nothing else (any other touch starts the count again). The green <strong>Photo</strong> button takes a photo without unlocking and saves it as a Place on the journey map, or the open map if no journey is recording. While a journey is recording there is also a <strong>Finish journey</strong> button: hold it for 3 seconds to finish and save the journey and unlock the screen. In Settings you can make it lock itself after 30 seconds without a touch.</div>
+          <div><i class="fas fa-lock"></i> <strong>Pocket lock</strong> (the black Pocket button next to Stop or Finish journey while recording, or the Pocket lock button under the map’s padlock) shows a live map with the journey being drawn, and makes the screen ignore every touch while recording continues — handy in a pocket, on a lanyard or on a bike mount. It shows the time, the journey's time and distance. To unlock, <strong>hold the padlock for 3 seconds</strong>, touching nothing else (any other touch starts the count again). The green <strong>Photo</strong> button takes a photo without unlocking and saves it as a Place on the journey map, or the open map if no journey is recording. While a journey is recording there is also a <strong>Finish journey</strong> button: hold it for 3 seconds to finish and save the journey and unlock the screen. In Settings you can make it lock itself after 30 seconds without a touch.</div>
           <div class="text-xs text-gray-500 mt-1">If the phone screen locks during recording, the journey is automatically split at the gap point to avoid a straight line across the map.</div>
         </div>
 
@@ -12145,6 +12206,8 @@ function tkRemoveDemo() {
     });
 }
 async function loadMapsFromDataDbAtStartup() {
+    // V2.080: the maps can be read before the last of the app's own code has loaded, and this needs all of it
+    if (document.readyState === 'loading') await new Promise(r => document.addEventListener('DOMContentLoaded', r, { once: true }));
     const waited = localStorage.getItem('trektaMapsInIdb') === '1';
     let readFailed = false;
     try {
@@ -12178,6 +12241,7 @@ async function loadMapsFromDataDbAtStartup() {
     await flushMapsSave();
     setTimeout(checkPhotoSafety, 1500);
     try { lgSetupHooks(); lgDiff(); } catch (e) { console.warn('Log setup', e); }
+    _mlStartWaited = true; clearTimeout(_mlStartTimer);   // V2.080: now the map may be built, once
     try { render(); } catch (_) {}
 }
 
@@ -12418,6 +12482,9 @@ switch (currentPage) {
     case 'Help':
         contentHtml = renderHelpPage();
         break;
+    case 'GPS':
+        contentHtml = renderGpsPage();
+        break;
     case 'Contact':
         contentHtml = renderContactPage();
         break;
@@ -12435,7 +12502,7 @@ switch (currentPage) {
         contentHtml = `<div class="p-4 text-center">Page Not Found</div>`;
 }
             // Sub-pages reached from More get a "back to More" bar
-            if (['Settings', 'Export', 'Help', 'Contact', 'Tours'].includes(currentPage)) {
+            if (['Settings', 'Export', 'Help', 'GPS', 'Contact', 'Tours'].includes(currentPage)) {
                 contentHtml = `
                     <div class="px-4 pt-3">
                         <button type="button" onclick="currentPage='More';render();"
@@ -16329,11 +16396,6 @@ function toggleMapPanel(panel) {
         }
         return;
     }
-    if (panel === 'gps') {
-        gpsInfoExpanded = !gpsInfoExpanded;
-        fullRerenderCompass();
-        return;
-    }
     if (panel === 'routes')   { routesPanelExpanded = !routesPanelExpanded; }
     if (panel === 'journeys') { journeysPanelExpanded = !journeysPanelExpanded; }
     fullRerenderCompass();
@@ -18421,16 +18483,25 @@ function setMapLibreStyle(style) {
 }
 let _mlMap = null;          // MapLibre map instance
 let _mlMapReady = false;    // true once the map has loaded its style
-let _mlPendingBounds = null; // bounds to fit once map is ready
 let _mlLastBounds = null;   // last fitBounds call — used for reset
-let _mlDataBounds = null;
-/* V2.056 (Laurence): hiding your position zooms back in to the places and routes. */
-function tkZoomToData() {
-    _mlSavedView = null; _mlUserInteracted = false;
-    _mlDataBounds = null;
-    rerenderCompassIfActive();   // works the bounds out again, now without you
-    if (_mlMap && _mlMapReady && _mlDataBounds) { _mlLastBounds = _mlDataBounds; _mlMap.fitBounds(_mlDataBounds, { padding: 30, maxZoom: 16, duration: 600 }); }
+let _mlStartWaited = false, _mlStartTimer = null, _mlFramedFor = null;
+/* V2.080 (Laurence), as in Daze Out: what "everything" is: the open map's places, every route and journey that is ticked to
+   show, and all your maps in the Master map. Worked out fresh each time. Not your position: the cross-hairs button is for that. */
+function tkEverythingBox() {
+    let b = null; const plan = tkPlan(); if (!plan) return null;
+    const add = (lat, lon) => { lat = Number(lat); lon = Number(lon); if (!isFinite(lat) || !isFinite(lon)) return;
+        if (!b) b = [[lon, lat], [lon, lat]]; else b = [[Math.min(b[0][0], lon), Math.min(b[0][1], lat)], [Math.max(b[1][0], lon), Math.max(b[1][1], lat)]]; };
+    (plan.master ? tkOthers().concat([plan]) : [plan]).forEach(p => {
+        if (showMapPlaces) tkPlaces(p).forEach(t => { const c = tkCoords(t); add(c.lat, c.lon); });
+        (p.tracks || []).forEach(r => { if (!r || r.deleted || r.isVisible === false || !Array.isArray(r.points)) return;
+            if ((r.journeyRoute || r.journeyId || r.recordedTimes === true) && !r.planned ? !showJourneys : !showMapRoutes) return;
+            r.points.forEach(q => { if (q) add(q.lat, q.lon); }); });
+    });
+    try { if (plannedRouteDesign) plannedRouteDesignAllPoints().forEach(q => add(q.lat, q.lon)); } catch (e) {}
+    return b;
 }
+/* Where the map opens: everything, once. The blue dot arriving never moves it. With nothing on the map, the spot the page worked out. */
+const ML_OPENING_FIT = { padding: { top: 35, left: 35, right: 80, bottom: 40 }, maxZoom: 15, duration: 0 };
 let _mlSkipInit = false;    // true during inner-layer-only updates
 let _mlUserInteracted = false; // true once user has manually panned/zoomed
 let _mlBaseZoom = null;     // MapLibre zoom level when mapZoom === 1 (after fitBounds)
@@ -18873,6 +18944,8 @@ function keepUserOnMap(userCoord) {
         // V2.033: while designing/editing a route, never pull the view back
         // to the GPS dot. That refit fought one-finger panning and changed zoom.
         if (!_mlMap || !_mlMapReady || _mlUserInteracted) return;
+        // V2.080 (Laurence): only while you are navigating, following a route or recording. Otherwise the map stays still.
+        if (!navigationPlaceId && !followRouteId && !isAnyRouteRecording()) return;
         try { if (typeof plannedRouteDesign !== 'undefined' && plannedRouteDesign) return; } catch (e) {}
         if (!userCoord || !isFinite(userCoord.lat) || !isFinite(userCoord.lon)) return;
         const b = _mlMap.getBounds();
@@ -18919,17 +18992,11 @@ function setMapLocked(on, quiet) {
     mapLocked = !!on;
     try { localStorage.setItem('trekta_map_locked', mapLocked ? '1' : '0'); } catch (e) {}
     applyMapLock();
-    // V1.987: the choice has been made, so the Lock/Unlock + Pocket lock buttons
-    // must disappear. Detekta gets this from a full render() in setMapLocked();
-    // Trekta's quick Map refresh doesn't redraw the corner buttons (to keep the
-    // live map), so remove the panel explicitly, wherever it is showing.
-    lockPick = false;
-    document.querySelectorAll('.lock-pick-panel').forEach(el => el.remove());
-    // Update the padlock(s) here for the same reason
+    // Trekta's quick Map refresh doesn't redraw the corner buttons, so update the padlock here
     document.querySelectorAll('button.lock-ctl-btn').forEach(b => {
-        b.title = mapLocked ? 'Map locked' : 'Lock';
-        b.setAttribute('aria-expanded', String(!!lockPick));
-        b.classList.toggle('fs-ctl-on', mapLocked || !!lockPick);
+        b.title = mapLocked ? 'Unlock map' : 'Lock map';
+        b.setAttribute('aria-pressed', String(mapLocked));
+        b.classList.toggle('fs-ctl-on', mapLocked);
         b.innerHTML = `<i class="fas ${mapLocked ? 'fa-lock' : 'fa-lock-open'}"></i>`;
     });
     if (!quiet) showMessage(mapLocked ? 'Map locked — touches can’t move it. Tap a place to see it.' : 'Map unlocked — drag to move, pinch to zoom.', 'info');
@@ -18942,15 +19009,6 @@ function setMapLocked(on, quiet) {
 // ---------------------------------------------------------------------
 function mapLockIco() { return `<span class="ico-badged"><i class="fas fa-map"></i><i class="fas ${mapLocked ? 'fa-lock' : 'fa-lock-open'} ico-badge"></i></span>`; }
 const POCKET_ICO = '<span class="ico-badged"><i class="fas fa-mobile-alt"></i><i class="fas fa-lock ico-badge"></i></span>';
-let lockPick = false;   // the lock button's two choices are showing, as in Detekta
-function ctlRerender() {
-    try {
-        if (typeof isMapFullscreen !== 'undefined' && isMapFullscreen) renderFsControls();
-        else if (typeof currentPage !== 'undefined' && (currentPage === 'Explore' || currentPage === 'PlaceMap')) render();
-        else if (typeof fullRerenderCompass === 'function') fullRerenderCompass();
-        else render();
-    } catch (e) { try { render(); } catch (_) {} }
-}
 /** The Pocket lock button (shown while recording), as in Detekta. */
 function pocketLockBtnHtml(cls, compact) {
     if (compact) return `<button type="button" onclick="pocketLock(true, true)" title="Pocket lock: lock the screen (hold the padlock 3 seconds to unlock)" aria-label="Pocket lock"
@@ -18966,15 +19024,13 @@ function buttonTipText(b) {
     const oc = b.getAttribute('onclick') || '', id = b.id || '';
     const T = [
         [/pocketLock\(true/, () => "Pocket lock: the screen shows the live map and journey line, and ignores touches. Hold the padlock for 3 seconds to unlock."],
-        [/^lock-ctl-btn$|lockPick/, () => "Lock: stop the map moving, or pocket lock the whole screen."],
         [/toggleMapLock/, () => mapLocked ? "The map is locked. Tap to unlock it, so you can move and zoom." : "Lock the map, so it can't be moved or zoomed by accident."],
         [/toggleExploreFullscreen/, () => (typeof exploreFullscreen !== 'undefined' && exploreFullscreen) ? "Leave full screen." : "Full screen: hide the bars, to see more of the map."],
         [/enterMapFullscreen|^map-fs-btn$/, () => "Full screen: the map fills the whole screen."],
         [/exitMapFullscreen/, () => "Leave full screen."],
-        [/exploreFromMap|^map-explore-btn$/, () => 'Explore: look anywhere, search, and save areas to use with no internet connection.'],
         [/resetMapView|fsFitAll/, () => "Show everything: zoom out to fit your places and routes."],
         [/^toggle-gps-btn$|toggleGps|toggleUserPosition/, () => "Show or hide your position, the blue dot."],
-        [/exploreGoToMe|fsCentreOnMe|centreOnMe/, () => "Go to my position."],
+        [/exploreGoToMe|tkGoToMe|fsCentreOnMe|centreOnMe/, () => "Go to my position."],
         [/setShowMonuments/, () => "Scheduled Monuments: show or hide them. Red means they are showing."],
         [/^explore-base-btn$|exploreBasePick/, () => "Map background: Outdoor, Satellite or Old map."],
         [/^explore-stake-btn$/, () => "Stake here: tap to put a stake at the cross. Hold for more choices."],
@@ -18993,7 +19049,7 @@ function buttonTipText(b) {
     return b.getAttribute('title') || b.getAttribute('aria-label') || '';
 }
 (function () {
-    const SEL = 'button.fs-ctl, button.pocket-btn, #explore-stake-btn, button#map-fs-btn, button#map-explore-btn, button#toggle-gps-btn, button[onclick="toggleMapLock()"]';   // buttons only: a long press in the search box still pastes
+    const SEL = 'button.fs-ctl, button.pocket-btn, #explore-stake-btn, button#map-fs-btn, button#map-me-btn, button#toggle-gps-btn, button[onclick="toggleMapLock()"]';   // buttons only: a long press in the search box still pastes
     let timer = null, held = false, src = null, x0 = 0, y0 = 0, hideT = null;
     const hide = () => { const t = document.getElementById('btn-tip'); if (t) t.classList.remove('show'); };
     const show = (b, text) => {
@@ -19068,40 +19124,47 @@ function toggleMapLock() { setMapLocked(!mapLocked); }
     }, { passive: true, capture: true });
 })();
 
+/* V2.080: the arrow button, on the map and in full screen. It switches the blue dot and nothing else: the map stays where it is. */
+function toggleUserPositionBtn() {
+        showUserPosition = !showUserPosition;
+        tkSaveShowPosition();
+        // Update button text immediately without waiting for re-render
+        const gpsBtn = document.getElementById('toggle-gps-btn');
+        if (gpsBtn) updateGpsBtnLook(gpsBtn);
+        if (showUserPosition) {
+            if (!liveMapWatchId) {
+                startLiveMapLocationWatch();
+                if (smoothedUserCoords || currentUserCoords) {
+                    if (typeof rerenderCompassIfActive === 'function') rerenderCompassIfActive();
+                }
+            } else {
+                if (typeof rerenderCompassIfActive === 'function') rerenderCompassIfActive();
+            }
+        } else {
+            if (!needsGpsNow()) {
+                if (typeof stopLiveMapLocationWatch === 'function') stopLiveMapLocationWatch();
+            }
+            if (typeof rerenderCompassIfActive === 'function') rerenderCompassIfActive();
+        }
+        if (isMapFullscreen) renderFsControls();
+        showMessage(showUserPosition ? 'Showing your position.' : 'Hiding your position.', 'info');
+}
 /** The position button in the map's corner: highlighted while your position is shown. */
 function updateGpsBtnLook(btn) {
     btn.innerHTML = '<i class="fas fa-location-arrow"></i>';
     btn.title = (showUserPosition ? 'Hide' : 'Show') + ' my position';
     btn.classList.toggle('fs-ctl-on', !!showUserPosition);
 }
-/** The lock: a plain padlock. Tap for two choices: lock the map (touches can't move it), or pocket lock (the whole screen), as in Detekta. */
+/** V2.080 (Laurence), as in Daze Out: two buttons, one tap each. The padlock locks or unlocks the map; the one under it locks the whole screen. */
 function mapLockBtnHtml(extraStyle, big) {
-    const b = 'class="rounded-lg flex flex-col items-center justify-center" style="width:78px;height:56px;font-size:11px;font-weight:700;line-height:1.15;';
-    return `<div class="lock-pick-wrap" style="${extraStyle ? 'position:absolute;' + extraStyle + 'z-index:8;' : 'position:relative;'}">
-        <button type="button" id="lock-ctl-btn" onclick="lockPick=!lockPick;ctlRerender()" title="${mapLocked ? 'Map locked' : 'Lock'}" aria-label="Lock" aria-expanded="${lockPick}"
-            class="fs-ctl lock-ctl-btn ${big ? 'w-12 h-12' : 'w-11 h-11'} rounded-xl flex items-center justify-center flex-none ${mapLocked || lockPick ? 'fs-ctl-on' : ''}"><i class="fas ${mapLocked ? 'fa-lock' : 'fa-lock-open'}"></i></button>
-        ${lockPick ? `<div class="lock-pick-panel fs-panel rounded-xl p-1 flex gap-1" style="position:absolute;right:calc(100% + 8px);top:50%;transform:translateY(-50%);z-index:8;">
-            <button type="button" onclick="lockPick=false;toggleMapLock()" ${b}${mapLocked ? 'background-color: rgb(var(--color-primary));color:#fff;' : 'color:#374151;'}">
-                <i class="fas ${mapLocked ? 'fa-lock-open' : 'fa-lock'}" style="font-size:18px;margin-bottom:3px;"></i>${mapLocked ? 'Unlock map' : 'Lock map'}</button>
-            <button type="button" onclick="lockPick=false;ctlRerender();pocketLock(true, true)" ${b}background:#111827;color:#fff;">
-                <span style="font-size:18px;margin-bottom:3px;">${POCKET_ICO}</span>Pocket lock</button>
-        </div>` : ''}
+    const size = big ? 'w-12 h-12' : 'w-11 h-11';
+    return `<div class="flex flex-col gap-2" style="${extraStyle ? 'position:absolute;' + extraStyle : ''}">
+        <button type="button" id="lock-ctl-btn" onclick="toggleMapLock()" title="${mapLocked ? 'Unlock map' : 'Lock map'}" aria-label="Lock map" aria-pressed="${mapLocked}"
+            class="fs-ctl lock-ctl-btn ${size} rounded-xl flex items-center justify-center flex-none ${mapLocked ? 'fs-ctl-on' : ''}"><i class="fas ${mapLocked ? 'fa-lock' : 'fa-lock-open'}"></i></button>
+        <button type="button" id="pocket-ctl-btn" onclick="pocketLock(true, true)" title="Pocket lock" aria-label="Pocket lock"
+            class="fs-ctl ${size} rounded-xl flex items-center justify-center flex-none" style="font-size:18px;">${POCKET_ICO}</button>
     </div>`;
 }
-
-// V1.987: tapping anywhere else puts the lock choices away at once, without
-// swallowing that tap (the map or button tapped still gets it). Taps on the
-// padlock or on the choices themselves are left to their own handlers.
-document.addEventListener('pointerdown', e => {
-    if (!lockPick) return;
-    if (e.target && e.target.closest && e.target.closest('.lock-pick-wrap')) return;
-    lockPick = false;
-    document.querySelectorAll('.lock-pick-panel').forEach(el => el.remove());
-    document.querySelectorAll('button.lock-ctl-btn').forEach(b => {
-        b.setAttribute('aria-expanded', 'false');
-        b.classList.toggle('fs-ctl-on', mapLocked);
-    });
-}, true);
 
 // No-op placeholder kept for compatibility
 function repositionPinsForMapLibre() {}
@@ -19131,14 +19194,10 @@ function initOrSyncMapLibre(centerLon, centerLat, minLon, minLat, maxLon, maxLat
         if (_mlMapReady) {
             try {
                 _mlMap.resize();
-                if (!_mlUserInteracted) {
-                    const bounds = [[minLon, minLat], [maxLon, maxLat]];
-                    _mlLastBounds = bounds;
-                    _mlMap.fitBounds(bounds, { animate: false, padding: 0 });
-                }
+                // another map opened while this page is on the screen: show that one, once
+                const now = tkPlan(), id = now ? String(now.id) : null;
+                if (_mlFramedFor !== id) { _mlFramedFor = id; const box = tkEverythingBox(); if (box && !_mlUserInteracted) { _mlLastBounds = box; _mlMap.fitBounds(box, ML_OPENING_FIT); } }
             } catch(e) {}
-        } else {
-            _mlPendingBounds = [[minLon, minLat], [maxLon, maxLat]];
         }
         return;
     }
@@ -19154,11 +19213,13 @@ function initOrSyncMapLibre(centerLon, centerLat, minLon, minLat, maxLon, maxLat
 
     // Create new MapLibre instance
     try {
+        const openNow = tkPlan(), kept = _mlSavedView && openNow && _mlSavedView.mapId === openNow.id ? _mlSavedView : null;
+        const empty = [[minLon, minLat], [maxLon, maxLat]];
+        _mlFramedFor = openNow ? String(openNow.id) : null;
         _mlMap = new maplibregl.Map({
             container: mlContainer,
             style: getMaptilerStyleUrl(mapTilerStyle),
-            center: [centerLon, centerLat],
-            zoom: 14,
+            ...(kept ? { center: kept.center, zoom: kept.zoom, bearing: kept.bearing || 0 } : { bounds: tkEverythingBox() || empty, fitBoundsOptions: ML_OPENING_FIT }),
             interactive: true,   // native touch: drag to pan, pinch to zoom, double-tap to zoom in
             attributionControl: false
         });
@@ -19169,11 +19230,9 @@ function initOrSyncMapLibre(centerLon, centerLat, minLon, minLat, maxLon, maxLat
 
         _mlMap.on('load', () => {
             _mlMapReady = true;
-            const bounds = _mlPendingBounds || [[minLon, minLat], [maxLon, maxLat]];
-            _mlLastBounds = bounds;
+            _mlLastBounds = tkEverythingBox() || empty;
             _mlMap.resize();
-            _mlMap.fitBounds(bounds, { animate: false, padding: 0 });
-            _mlPendingBounds = null;
+            if (!kept && !_mlUserInteracted) _mlMap.fitBounds(_mlLastBounds, ML_OPENING_FIT);
             // Mark user interaction on any native gesture so GPS refresh doesn't reset view
             _mlMap.on('dragstart', () => { _mlUserInteracted = true; });
             _mlMap.on('dragend', () => { _mlUserInteracted = true; });
@@ -19760,7 +19819,6 @@ function destroyMapLibre() {
         _mlMap.remove();
         _mlMap = null;
         _mlMapReady = false;
-        _mlPendingBounds = null;
     }
 }
 
@@ -19784,11 +19842,14 @@ function resetMapView(event) {
         document.body.classList.remove('trekta-fs');
     }
 
-    // Reset MapLibre to fit all data
+    // V2.080: worked out fresh each tap, clear of the buttons down the right and along the bottom in full screen
     _mlSavedView = null;
-    if (_mlMap && _mlMapReady && _mlLastBounds) {
-        _mlUserInteracted = false;
-        _mlMap.fitBounds(_mlLastBounds, { animate: true, padding: 20 });
+    if (_mlMap && _mlMapReady) {
+        let b = tkEverythingBox();
+        if (!b) { const c = smoothedUserCoords || currentUserCoords || lastKnownMapCoords; if (!c || !isFinite(c.lat)) { showMessage('This map has nothing on it yet.', 'info'); return; } b = [[c.lon, c.lat], [c.lon, c.lat]]; }
+        _mlUserInteracted = true; _mlLastBounds = b;
+        const full = typeof isMapFullscreen !== 'undefined' && isMapFullscreen;
+        try { _mlMap.resize(); _mlMap.fitBounds(b, { padding: { top: 35, left: 35, right: 80, bottom: full ? 145 : 40 }, maxZoom: 15, duration: 500 }); } catch (e) { console.warn('[fit]', e); }
         return;
     }
 
@@ -20335,7 +20396,6 @@ const toPercent = (x, y) => {
     const _mlMaxLon = maxX / mPerDegLon;
     const _mlCenterLat = centerLat;
     const _mlCenterLon = allCoords.reduce((s, c) => s + c.lon, 0) / allCoords.length;
-    _mlDataBounds = [[_mlMinLon, _mlMinLat], [_mlMaxLon, _mlMaxLat]];   // what "everything" covers right now
 
     const mapSize = Math.min(window.innerWidth - 32, 480);
     const heightStyle = mapSize + 'px';   // V2.037: always the normal height; CSS makes it fill the screen in full screen
@@ -21746,6 +21806,7 @@ function altitudeCardHtml(points, color) {
 }
 
 function renderRoutesPanel(openMap) {
+    const recNow = isAnyRouteRecording(); if (recNow && !journeysWasRecording) journeysPanelExpanded = true; journeysWasRecording = recNow;
     if (!openMap) return '';
     if (openMap.master) return tkMasterPanelHtml();
 
@@ -22101,6 +22162,12 @@ function renderRoutesPanel(openMap) {
 }
 
 function renderCompassPage(isAutoRefresh = false) {
+    // V2.080 (Laurence): nothing is drawn until your maps have been read, so the page appears once, complete.
+    // (If they cannot be read within 4 seconds, it is drawn anyway.)
+    if (!_mlStartWaited) {
+        if (!_mlStartTimer) _mlStartTimer = setTimeout(() => { _mlStartWaited = true; if (currentPage === 'Compass') render(); }, 4000);
+        return '<div class="p-4"><h2 class="text-3xl font-bold text-primary mb-2">Map</h2></div>';
+    }
     tkMasterSync();
     const openMap = maps.find(s => s.status === 'Open');
 
@@ -22291,9 +22358,9 @@ if (!openMap) {
                     <button type="button" onclick="enterMapFullscreen()" title="Full screen map" id="map-fs-btn"
                             class="fs-ctl absolute w-11 h-11 rounded-xl flex items-center justify-center" style="top:8px;right:8px;z-index:3;">
                         <i class="fas fa-expand"></i></button>
-                    <button type="button" onclick="exploreFromMap()" title="Explore from here" id="map-explore-btn"
+                    <button type="button" onclick="tkGoToMe()" title="Go to my position" id="map-me-btn"
                             class="fs-ctl absolute w-11 h-11 rounded-xl flex items-center justify-center" style="top:60px;right:8px;z-index:3;">
-                        <i class="fas fa-binoculars"></i></button>
+                        <i class="fas fa-crosshairs"></i></button>
                     <span id="map-corner-more">
                     <button type="button" onclick="resetMapView(event)" title="Fit everything"
                             class="fs-ctl absolute w-11 h-11 rounded-xl flex items-center justify-center" style="top:112px;right:8px;z-index:3;">
@@ -22317,6 +22384,9 @@ if (!openMap) {
 
             <!-- Quick Log: its own panel below the Map card, as in Detekta (V2.021) -->
             ${buildQuickFormHtml(openMap)}
+
+            <!-- Routes and Journeys panels (V2.012: separate, creation control in each) -->
+            ${renderRoutesPanel(openMap)}
 
 <!-- Map Layers -->
 <div id="map-layers-details" class="bg-white rounded-xl shadow-sm border border-gray-200 mb-3 overflow-hidden">
@@ -22359,59 +22429,7 @@ if (!openMap) {
   </div>
 </div>
 
-
-            <!-- Routes and Journeys panels (V2.012: separate, creation control in each) -->
-            ${renderRoutesPanel(openMap)}
-
             <!-- V2.015: no separate elevation panel; altitude lives in the expanded card. -->
-
-            <!-- Current GPS: demoted to the bottom of the Map screen (V2.013) -->
-<div class="bg-white rounded-xl shadow-sm border border-gray-200 mb-3 overflow-hidden">
-  <div class="px-4 py-3 ${gpsInfoExpanded ? 'border-b border-gray-100' : ''} flex items-center justify-between cursor-pointer select-none"
-       onclick="toggleMapPanel('gps')">
-    <h3 class="text-xl font-semibold text-gray-700 flex items-center">
-      <i class="fas fa-satellite-dish mr-2"></i> Current GPS
-    </h3>
-    <div class="flex items-center gap-2 flex-shrink-0">
-      <span class="text-xs font-semibold px-2 py-0.5 rounded-full ${showUserPosition ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'}">
-        ${showUserPosition ? 'Showing' : 'Hidden'}
-      </span>
-      <i class="fas ${gpsInfoExpanded ? 'fa-chevron-up' : 'fa-chevron-down'} text-gray-400"></i>
-    </div>
-  </div>
-  ${gpsInfoExpanded ? `
-  <div class="px-4 py-3">
-    ${(() => {
-      const c = getBestLiveGpsCoordsOrNull() || lastKnownMapCoords;
-      const acc = (typeof currentUserAccuracy === 'number' && isFinite(currentUserAccuracy)) ? currentUserAccuracy : 0;
-      const accClass = acc <= 5 ? 'text-green-600' : acc <= 15 ? 'text-amber-600' : 'text-red-600';
-      if (!c) return (
-        '<div class="flex items-center gap-2 text-gray-500 text-sm mb-3">' +
-        '<i class="fas fa-satellite-dish text-gray-400 mr-1"></i>' +
-        '<span>No GPS fix yet</span>' +
-        '</div>' + (gpsStillNoFix() ? '<p class="text-sm text-amber-800 bg-amber-50 border border-amber-300 rounded-lg p-2 mb-3">' + GPS_NO_FIX_HELP + '</p>' : '')
-      );
-      const accBadge = showUserPosition
-        ? '<span class="' + accClass + ' font-medium">±' + acc.toFixed(1) + 'm</span>'
-        : '<span class="text-gray-500 italic">last known</span>';
-      return (
-        '<div class="mb-1">' +
-        renderCopyCoordsHtml(c.lat, c.lon) +
-        '</div>' +
-        '<div class="text-xs text-gray-500 mb-3"><i class="fas fa-satellite-dish ' + accClass + ' mr-1"></i>Accuracy: ' + accBadge + '</div>'
-      );
-    })()}
-    <button type="button"
-            onclick="showUserPosition=!showUserPosition;tkSaveShowPosition();if(showUserPosition)rerenderCompassIfActive();else tkZoomToData()"
-            class="w-full py-2 rounded-lg text-sm font-semibold transition duration-150 ${showUserPosition ? 'bg-red-500 text-white hover:bg-red-600' : 'bg-green-600 text-white hover:bg-green-700'}">
-      <i class="fas ${showUserPosition ? 'fa-eye-slash' : 'fa-eye'} mr-2"></i>
-      ${showUserPosition ? 'Hide my position' : 'Show my position'}
-    </button>
-    <button type="button" onclick="window.gpsDiaryOpen=!window.gpsDiaryOpen;(typeof fullRerenderCompass==='function'?fullRerenderCompass():render())" class="mt-3 text-xs text-gray-600 underline">${window.gpsDiaryOpen ? 'Hide GPS details' : 'GPS details'}</button>
-    ${window.gpsDiaryOpen ? `<p class="text-xs text-gray-500 mt-1">What the phone has said about your position, newest first. Useful if GPS isn't working: send a screenshot to support.</p>
-    <pre id="gps-diary" style="white-space:pre-wrap;font-size:11px;line-height:1.35;background:#f3f4f6;border:1px solid #d1d5db;border-radius:8px;padding:8px;margin-top:4px;max-height:16rem;overflow:auto;">${(window.gpsDiary || []).slice(0, 15).join('\n') || '(nothing yet)'}</pre>` : ''}
-  </div>` : ''}
-</div>
 
 
         </div>
@@ -22551,7 +22569,7 @@ return `
             <!-- Pocket lock -->
 <div class="bg-white p-4 rounded-xl shadow-lg mb-6 border-l-4 border-gray-800">
   <h3 class="text-lg font-semibold text-gray-700 mb-2"><i class="fas fa-lock mr-1"></i> Pocket lock</h3>
-  <p class="text-sm text-gray-600 mb-3">The black <strong>Pocket</strong> button next to Stop or Finish journey while recording — or <strong>Pocket lock</strong> from the map padlock choices, as in Detekta — shows a live map with the journey being drawn, and makes the screen ignore every touch, so a phone in a pocket, on a lanyard or on a bike mount can't press anything. The journey keeps recording and the screen shows the time, date, distance, how long it has been recording and the journey map. While a journey is recording, the big Photo button still works: the photo becomes a Place on the journey map. To unlock, hold the padlock for 3 seconds, touching nothing else. While a journey is recording, hold <strong>Finish journey</strong> for 3 seconds to finish and save the journey and unlock the screen.</p>
+  <p class="text-sm text-gray-600 mb-3">The black <strong>Pocket</strong> button next to Stop or Finish journey while recording — or the <strong>Pocket lock</strong> button under the map’s padlock — shows a live map with the journey being drawn, and makes the screen ignore every touch, so a phone in a pocket, on a lanyard or on a bike mount can't press anything. The journey keeps recording and the screen shows the time, date, distance, how long it has been recording and the journey map. While a journey is recording, the big Photo button still works: the photo becomes a Place on the journey map. To unlock, hold the padlock for 3 seconds, touching nothing else. While a journey is recording, hold <strong>Finish journey</strong> for 3 seconds to finish and save the journey and unlock the screen.</p>
   <label class="flex items-start gap-3 cursor-pointer">
     <input type="checkbox" class="mt-1 h-5 w-5" ${isPocketAutoLockEnabled() ? 'checked' : ''} onchange="setPocketAutoLockEnabled(this.checked)">
     <span><span class="font-semibold text-gray-800">Lock automatically after 30 seconds without a touch</span>
@@ -24695,28 +24713,7 @@ function attachPageEventListeners() {
 
     const gpsBtn = document.getElementById('toggle-gps-btn');
 if (gpsBtn) {
-    gpsBtn.onclick = () => {
-        showUserPosition = !showUserPosition;
-        tkSaveShowPosition();
-        // Update button text immediately without waiting for re-render
-        updateGpsBtnLook(gpsBtn);
-        if (showUserPosition) {
-            if (!liveMapWatchId) {
-                startLiveMapLocationWatch();
-                if (smoothedUserCoords || currentUserCoords) {
-                    if (typeof rerenderCompassIfActive === 'function') rerenderCompassIfActive();
-                }
-            } else {
-                if (typeof rerenderCompassIfActive === 'function') rerenderCompassIfActive();
-            }
-        } else {
-            if (!needsGpsNow()) {
-                if (typeof stopLiveMapLocationWatch === 'function') stopLiveMapLocationWatch();
-            }
-            tkZoomToData();
-        }
-        showMessage(showUserPosition ? 'Showing your position.' : 'Hiding your position.', 'info');
-    };
+    gpsBtn.onclick = toggleUserPositionBtn;
 }
 
     
