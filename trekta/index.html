@@ -1942,7 +1942,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.083';         // change whenever you publish (also the header)
+const APP_VERSION = '2.084';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-30';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -5796,7 +5796,7 @@ TOURS.mapbtns = { title: 'The map buttons', mins: 3, icon: 'fa-map-marked-alt', 
     { page: 'Compass', target: () => document.getElementById('map-me-btn'),
       text: "This one moves the map to where you are." },
     { page: 'Compass', target: () => document.querySelector('[onclick="resetMapView(event)"]'),
-      text: "Tap this to show everything: the map fits all your places, routes and journeys on the screen. Useful when you've zoomed in and lost your bearings." },
+      text: "Tap this to show everything: the map fits all your places, routes and journeys on the screen, and you too if your blue dot is showing. Useful when you've zoomed in and lost your bearings." },
     { page: 'Compass', target: () => document.getElementById('toggle-gps-btn'),
       text: "The arrow shows or hides your position, the blue dot. When it's dark, your position is shown. The map itself stays where it is. Trekta remembers your choice." },
     { page: 'Compass', target: () => tourVisible('#lock-ctl-btn'),
@@ -5806,7 +5806,7 @@ TOURS.mapbtns = { title: 'The map buttons', mins: 3, icon: 'fa-map-marked-alt', 
     { page: 'Compass', target: () => tourVisible('[onclick="fsCentreOnMe()"]'),
       text: "The cross-hairs move the map to where you are." },
     { page: 'Compass', target: () => tourVisible('[onclick="fsFitAll()"]'),
-      text: "Show everything fits all your places and routes on the screen." },
+      text: "Show everything fits all your places and routes on the screen, and you too if your blue dot is showing." },
     { page: 'Compass', target: () => tourVisible('#fs-gps-btn'),
       text: "The arrow shows or hides your position, the blue dot, as on the normal map." },
     { page: 'Compass', target: () => tourVisible('[onclick="openQlPanel(\'fs-\')"]'),
@@ -6449,7 +6449,7 @@ function renderHelpPage() {
       <div class="bg-white rounded-xl shadow border border-gray-100 p-4">
         <h3 class="text-lg font-bold text-primary mb-2 flex items-center gap-2"><i class="fas fa-compass"></i> Map Page</h3>
         <p class="text-sm text-gray-700 mb-3">The main field screen: a map of the open map's places and routes, with your GPS position as a pulsing dot. It opens on everything in the map and stays still when the GPS finds you. Drag to move the map and pinch to zoom; the buttons in the map's corner are: <i class="fas fa-expand"></i> full screen, <i class="fas fa-crosshairs"></i> go to my position, <i class="fas fa-expand-arrows-alt"></i> fit everything, <i class="fas fa-location-arrow"></i> show or hide your position (your choice is remembered), and <i class="fas fa-lock"></i> <strong>lock</strong>, with Pocket lock under it. Under the map come Quick Log, Want to visit, Routes, Journeys and Map Layers: tap a heading to open or close it. Your GPS coordinates, their accuracy and GPS details are in More, under <strong>Current GPS</strong>.</p>
-        <p class="text-sm text-gray-700 mb-3">The pale blue circle round your position shows how accurate the GPS says it is — you are probably somewhere inside it. The map switches between tabs without losing your zoom and position; <i class="fas fa-expand-arrows-alt"></i> fit everything shows the whole map again. The map's credit (OpenFreeMap / OpenStreetMap) is the small line on the map.</p>
+        <p class="text-sm text-gray-700 mb-3">The pale blue circle round your position shows how accurate the GPS says it is — you are probably somewhere inside it. The map switches between tabs without losing your zoom and position; <i class="fas fa-expand-arrows-alt"></i> fit everything shows the whole map again, and you too if your blue dot is showing. The map's credit (OpenFreeMap / OpenStreetMap) is the small line on the map.</p>
         <p class="text-sm text-gray-700 mb-3"><strong>Lock</strong> stops touches moving or zooming the map, so it can't be knocked in a pocket or on a bike mount. Tapping a place still opens it, and a finger on the map scrolls the page. The map <strong>locks itself when you start recording a journey</strong>; tap the padlock and choose Unlock map.</p>
         <p class="text-sm font-bold text-gray-700 mb-1">Map pictures and no signal</p>
         <p class="text-sm text-gray-700 mb-3">The map pictures come from <strong>OpenFreeMap</strong> (free, built from OpenStreetMap). They are downloaded when you view an area and kept on your phone, so areas you have already looked at still show without signal. Before a trip to somewhere with poor signal, open the map at home and look around the area at the zoom levels you will use. Your places, routes and photos never need signal.</p>
@@ -18029,7 +18029,7 @@ let _mlMapReady = false;    // true once the map has loaded its style
 let _mlLastBounds = null;   // last fitBounds call — used for reset
 let _mlStartWaited = false, _mlStartTimer = null, _mlFramedFor = null;
 /* V2.080 (Laurence), as in Daze Out: what "everything" is: the open map's places, every route and journey that is ticked to
-   show, and all your maps in the Master map. Worked out fresh each time. Not your position: the cross-hairs button is for that. */
+   show, and all your maps in the Master map. Worked out fresh each time. Not your position, as the map opens on this; the Show everything button adds it. */
 function tkEverythingBox() {
     let b = null; const plan = tkPlan(); if (!plan) return null;
     const add = (lat, lon) => { lat = Number(lat); lon = Number(lon); if (!isFinite(lat) || !isFinite(lon)) return;
@@ -18569,7 +18569,7 @@ function buttonTipText(b) {
         [/toggleMapLock/, () => mapLocked ? "The map is locked. Tap to unlock it, so you can move and zoom." : "Lock the map, so it can't be moved or zoomed by accident."],
         [/enterMapFullscreen|^map-fs-btn$/, () => "Full screen: the map fills the whole screen."],
         [/exitMapFullscreen/, () => "Leave full screen."],
-        [/resetMapView|fsFitAll/, () => "Show everything: zoom out to fit your places and routes."],
+        [/resetMapView|fsFitAll/, () => "Show everything: your places and routes, and you if your blue dot is showing."],
         [/^toggle-gps-btn$|toggleGps|toggleUserPosition/, () => "Show or hide your position, the blue dot."],
         [/tkGoToMe|fsCentreOnMe|centreOnMe/, () => "Go to my position."],
         [/setShowMonuments/, () => "Scheduled Monuments: show or hide them. Red means they are showing."],
@@ -19366,6 +19366,12 @@ const ML_ZOOM_FACTOR = 0.5 / MAP_ZOOM_STEP;
 
 
 
+/** V2.084: where you are, for Show everything: only while your blue dot is showing. */
+function fitMyPosition() {
+    if (!showUserPosition) return null;
+    const c = (typeof getBestLiveGpsCoordsOrNull === 'function' && getBestLiveGpsCoordsOrNull()) || smoothedUserCoords || currentUserCoords || null;
+    return c && isFinite(c.lat) && isFinite(c.lon) ? { lat: Number(c.lat), lon: Number(c.lon) } : null;
+}
 function resetMapView(event) {
     if (event) { event.preventDefault(); event.stopPropagation(); }
 
@@ -19385,6 +19391,7 @@ function resetMapView(event) {
     if (_mlMap && _mlMapReady) {
         let b = tkEverythingBox();
         if (!b) { const c = smoothedUserCoords || currentUserCoords || lastKnownMapCoords; if (!c || !isFinite(c.lat)) { showMessage('This map has nothing on it yet.', 'info'); return; } b = [[c.lon, c.lat], [c.lon, c.lat]]; }
+        const me = fitMyPosition(); if (me) b = [[Math.min(b[0][0], me.lon), Math.min(b[0][1], me.lat)], [Math.max(b[1][0], me.lon), Math.max(b[1][1], me.lat)]];
         _mlUserInteracted = true; _mlLastBounds = b;
         const full = typeof isMapFullscreen !== 'undefined' && isMapFullscreen;
         try { _mlMap.resize(); _mlMap.fitBounds(b, { padding: { top: 35, left: 35, right: 80, bottom: full ? (tkCross ? 290 : 145) : 40 }, maxZoom: 15, duration: 500 }); } catch (e) { console.warn('[fit]', e); }
