@@ -1714,7 +1714,7 @@ function tkPaint() {
         if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
         cv.style.width = w + 'px'; cv.style.height = h + 'px';
         const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
-        tkCrossReadout(); window.__tkDrawn = { master: tkDrawMaster(ctx, mp), arrows: tkArrows(ctx, mp), dots: tkStopDots(ctx, mp), badges: tkBadges(ctx, mp) };
+        tkCrossReadout(); window.__tkDrawn = { master: tkDrawMaster(ctx, mp), arrows: tkArrows(ctx, mp), names: mapDrawNames(ctx, mp), dots: tkStopDots(ctx, mp), badges: tkBadges(ctx, mp) };
     } catch (e) { console.warn('[routes draw]', e); }
 }
 const tkHooked = new WeakSet();
@@ -1976,7 +1976,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.094';         // change whenever you publish (also the header)
+const APP_VERSION = '2.095';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-30';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -2124,13 +2124,10 @@ function showMessageLong(text, type = 'info', ms = 4500) {
 // Map layer toggles (UI checkboxes on Compass/Map page)
 // These affect what is DRAWN, but NOT the bounds/auto-zoom calculation.
 let showMapPlaces = true;
-let showMapFavourites   = true;
 let showMapRoutes  = true;
 
 // Map label toggles (Compass/Map page)
 let showMapPlaceLabels = true;
-let showMapFavouriteLabels   = true;
-let showMapRouteLabels  = true;
 
 // V1.63: the Show/Hide position choice is remembered. Shown by default.
 let showUserPosition = true;
@@ -3529,14 +3526,73 @@ function mapBigHtml(open) {
     return `<div id="map-page" data-screen="big">${mapHeadHtml('fa-th-large', 'Map buttons', escapeHtml(open.name || 'Unnamed map'), 'right')}
         <div id="map-btns-panel" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">${h}</div></div>`;
 }
+/** V2.095 (Laurence): the names of routes and journeys, written beside their lines. Drawn by the app, not the map, so they work with
+ *  no signal. A name shows only where its line does, and where there is room for it clear of your places and other names. */
+let showRouteNames = true, showJourneyNames = false;
+try { showRouteNames = localStorage.getItem('trekta_show_route_labels') !== '0'; showJourneyNames = localStorage.getItem('trekta_show_journey_labels') === '1'; } catch (e) {}
+function mapNamesSet(kind, on) {
+    if (kind === 'journey') showJourneyNames = !!on; else showRouteNames = !!on;
+    try { localStorage.setItem('trekta_show_' + kind + '_labels', on ? '1' : '0'); } catch (e) {}
+    try { if (_mlMap) { tkDraw(); _mlMap.triggerRepaint(); } } catch (e) {}
+}
+function mapIsJourney(r) { return !!r && !r.planned && !!(r.journeyRoute || r.journeyId || r.recordedTimes === true); }
+function mapNameOn(r) { return mapIsJourney(r) ? showJourneyNames : showRouteNames; }
+const mapNamePts = new WeakMap();
+function mapNameThin(pts, get) {   // a long recording is thinned: a name needs no more
+    const k = mapNamePts.get(pts); if (k && k.n === pts.length && Date.now() - k.at < 5000) return k.list;
+    const step = Math.max(1, Math.ceil(pts.length / 250)), list = [];
+    pts.forEach((p, i) => { if (i % step && i !== pts.length - 1) return; const q = get(p); if (q && isFinite(q[0]) && isFinite(q[1])) list.push(q); });
+    mapNamePts.set(pts, { n: pts.length, at: Date.now(), list }); return list;
+}
+function mapNameLines(mp) {
+    const open = tkPlan(), out = []; if (!open) return out;
+    const B = mp.getBounds(), w = B.getWest(), e = B.getEast(), s = B.getSouth(), n = B.getNorth();
+    const see = (name, colour, pts, get, journey) => { if (name && pts && pts.length > 1) { const list = mapNameThin(pts, get); let a = 180, b = -180, c = 90, d = -90; list.forEach(q => { a = Math.min(a, q[0]); b = Math.max(b, q[0]); c = Math.min(c, q[1]); d = Math.max(d, q[1]); }); if (b >= w && a <= e && d >= s && c <= n) out.push({ name: String(name).trim(), colour, list, journey }); } };
+    const track = r => { if (r && !r.deleted && r.isVisible !== false && !r.isRecording && mapNameOn(r)) see(r.name, routeDisplayColor(r), r.points, p => p && [Number(p.lon), Number(p.lat)], mapIsJourney(r)); };
+    if (showMapRoutes) (open.tracks || []).forEach(track);
+    if (open.master) { tkOthers().forEach(p => (p.tracks || []).forEach(r => { if (r && (r.planned ? showMapRoutes : showJourneys)) track(r); })); }
+    if (showJourneys && showJourneyNames) {
+        const drawn = new Set((open.master ? [open].concat(tkOthers()) : [open]).flatMap(m => (m.tracks || []).filter(r => r && r.journeyId).map(r => String(r.journeyId))));
+        journeys.forEach(j => { if (!j || drawn.has(String(j.id)) || hiddenOtherJourneys.has(String(j.id))) return; see(journeyName(j), journeyColour(j), j.pts, p => p && [Number(p[2]), Number(p[1])], true); });
+    }
+    return out.sort((x, y) => x.journey - y.journey);   // your planned routes get the best spots
+}
+function mapDrawNames(ctx, mp) {
+    if (plannedRouteDesign || !(showRouteNames || showJourneyNames)) return [];
+    const W = mp.getContainer().clientWidth, H = mp.getContainer().clientHeight, L = 62, R = W - 62, T = 14, D = H - 34, done = [], shown = [];
+    const pins = (showMapPlaces ? (tkMasterOpen() ? tkOtherPlaces() : []).concat(tkPlaces(tkPlan())).map(t => { const c = tkCoords(t); return mp.project([c.lon, c.lat]); }) : []).flatMap(p => showMapPlaceLabels ? [p, { x: p.x + 42, y: p.y }, { x: p.x + 78, y: p.y }] : [p]);   // its name is to its right
+    ctx.save(); ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    const write = (o, most) => {   // a long name is shortened until it fits
+        const name = o.name.length > most ? o.name.slice(0, most - 1).trim() + '\u2026' : o.name, tw = ctx.measureText(name).width, px = o.list.map(q => mp.project(q)), at = [0];
+        for (let i = 1; i < px.length; i++) at.push(at[i - 1] + Math.hypot(px[i].x - px[i - 1].x, px[i].y - px[i - 1].y));
+        const all = at[at.length - 1]; if (all < tw * 0.6) return false;   // too far out to have room
+        const spot = d => { d = Math.max(0, Math.min(all, d)); let lo = 0, hi = at.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (at[m] <= d) lo = m; else hi = m; } const f = (d - at[lo]) / ((at[hi] - at[lo]) || 1); return { x: px[lo].x + (px[hi].x - px[lo].x) * f, y: px[lo].y + (px[hi].y - px[lo].y) * f }; };
+        const place = (d, side) => {   // side: -1 above the line, 1 below it
+            const a = spot(d - tw / 2), b = spot(d + tw / 2), c = spot(d); let g = Math.atan2(b.y - a.y, b.x - a.x); if (g > Math.PI / 2) g -= Math.PI; if (g <= -Math.PI / 2) g += Math.PI;
+            const u = { x: Math.cos(g), y: Math.sin(g) }; let up = 0;   // just clear of the line, even where it bends
+            for (let k = -4; k <= 4; k++) { const q = spot(d + tw * k / 8); up = Math.max(up, side * (-(q.x - c.x) * u.y + (q.y - c.y) * u.x)); }
+            const bend = up; up = side * (up + 13); const x = c.x - u.y * up, y = c.y + u.x * up, dots = [];
+            for (let k = -4; k <= 4; k++) dots.push({ x: x + u.x * tw * k / 8, y: y + u.y * tw * k / 8 });
+            return { x, y, g, dots, bend, fits: dots.every(q => q.x > L && q.x < R && q.y > T && q.y < D), clash: dots.some(q => done.some(z => Math.hypot(z.x - q.x, z.y - q.y) < 17)), pin: dots.some(q => pins.some(z => Math.hypot(z.x - q.x, z.y - q.y) < 26)) };
+        };
+        const tries = [0.5, 0.35, 0.65, 0.2, 0.8, 0.42, 0.58, 0.28, 0.72, 0.12, 0.88].map(f => f * all);
+        if (all > Math.max(W, H)) { const seen = []; for (let k = 1; k < 120; k++) { const q = spot(all * k / 120); if (q.x > L + 30 && q.x < R - 30 && q.y > T && q.y < D) seen.push(all * k / 120); } if (seen.length) [0.5, 0.25, 0.75].forEach(f => tries.push(seen[Math.floor(f * (seen.length - 1))])); }   // close in: the part you can see
+        let pick = null; const spots = tries.flatMap(d => [place(d, -1), place(d, 1)]).filter(p => p.fits && !p.clash && !p.pin);
+        for (const most of [7, 14, 24]) { pick = spots.find(p => p.bend <= most); if (pick) break; }   // a straight stretch first; never across a corner
+        if (!pick) return false;
+        done.push(...pick.dots); shown.push(o.name);
+        ctx.save(); ctx.translate(pick.x, pick.y); ctx.rotate(pick.g); ctx.lineWidth = 4; ctx.strokeStyle = '#ffffff'; ctx.strokeText(name, 0, 0); ctx.fillStyle = o.colour || '#111827'; ctx.fillText(name, 0, 0); ctx.restore(); return true;
+    };
+    mapNameLines(mp).forEach(o => { if (!write(o, 34) && o.name.length > 24 && !write(o, 24)) write(o, 16); });
+    ctx.restore(); return shown;
+}
 function mapLayersHtml() {
     const tick = (id, on, change, name, cls) => `<label class="map-layer-option select-none"><input ${id ? `id="${id}" ` : ''}type="checkbox" class="${cls || ''} h-4 w-4 flex-none" onchange="${change}" ${on ? 'checked' : ''}><span>${name}</span></label>`;
     const set = v => `${v}=this.checked;syncMapLibreLayerVisibility();rerenderCompassIfActive();`;
     return `<div id="map-layers-details" class="bg-white rounded-xl shadow-sm border border-gray-200 px-4 py-3 mb-3"><p class="text-lg font-semibold text-gray-700">Show on the map</p><div class="map-layer-grid text-sm">
         ${tick('map-show-places-cb', showMapPlaces, set('showMapPlaces'), 'Places')}${tick('map-show-place-labels-cb', showMapPlaceLabels, set('showMapPlaceLabels'), 'Place labels')}
-        ${tick('map-show-favourites-cb', showMapFavourites, set('showMapFavourites'), 'Favourites')}${tick('map-show-find-labels-cb', showMapFavouriteLabels, set('showMapFavouriteLabels'), 'Favourite labels')}
-        ${tick('map-show-routes-cb', showMapRoutes, set('showMapRoutes'), 'Routes')}${tick('', showJourneys, 'journeysSetShow(this.checked)', 'Journeys', 'journeys-show-cb')}
-        ${tick('map-show-route-labels-cb', showMapRouteLabels, set('showMapRouteLabels'), 'Route and journey labels')}</div></div>`;
+        ${tick('map-show-routes-cb', showMapRoutes, set('showMapRoutes'), 'Routes')}${tick('map-show-route-labels-cb', showRouteNames, "mapNamesSet('route',this.checked)", 'Route labels')}
+        ${tick('', showJourneys, 'journeysSetShow(this.checked)', 'Journeys', 'journeys-show-cb')}${tick('map-show-journey-labels-cb', showJourneyNames, "mapNamesSet('journey',this.checked)", 'Journey labels')}</div></div>`;
 }
 function mapPanelHtml(open) {
     const k = mapPanelKey(); let h = '', under = '';
@@ -19743,7 +19799,6 @@ const toPercent = (x, y) => {
     if (t.type === 'Route') return false;
     if (t.type === 'Bound') return false;
     // draw-only toggles (bounds still includes all coords)
-    if (t.isFavourite) return !!showMapFavourites;
     return !!showMapPlaces;
 }) // only pins here
         .map(t => {
@@ -19865,7 +19920,7 @@ const toPercent = (x, y) => {
             const _rtWidth = getRouteTypeWidth(route.type) || 1;
             const routeStrokeWidth = 0.2 * _rtWidth;
             let routeLabelHtml = '';
-            if (showMapRouteLabels && route.name && !route.isRecording) {
+            if (mapNameOn(route) && route.name && !route.isRecording) {
                 const midPts = route.points.filter(p => p && isFinite(p.lat) && isFinite(p.lon));
                 if (midPts.length > 0) {
                     const mid = midPts[Math.floor(midPts.length / 2)];
@@ -20055,7 +20110,7 @@ const toPercent = (x, y) => {
             const _rtW = getRouteTypeWidth(route.type) || 1;
             const routeStrokeWidth = 0.2 * _rtW;
             let routeLabelHtml = '';
-            if (showMapRouteLabels && route.name && !route.isRecording) {
+            if (mapNameOn(route) && route.name && !route.isRecording) {
                 const midPts = route.points.filter(p => p && isFinite(p.lat) && isFinite(p.lon));
                 if (midPts.length > 0) {
                     const mid = midPts[Math.floor(midPts.length / 2)];
@@ -20176,8 +20231,12 @@ const toPercent = (x, y) => {
             <span>Journeys</span>
         </label>
         <label class="map-layer-option select-none">
-            <input id="map-show-route-labels-cb" type="checkbox" class="h-4 w-4" onchange="(function(cb){showMapRouteLabels=cb.checked;rerenderCompassIfActive();})(this)" ${showMapRouteLabels ? 'checked' : ''}>
-            <span>Route and journey labels</span>
+            <input type="checkbox" class="h-4 w-4" onchange="mapNamesSet('route',this.checked);rerenderCompassIfActive()" ${showRouteNames ? 'checked' : ''}>
+            <span>Route labels</span>
+        </label>
+        <label class="map-layer-option select-none">
+            <input type="checkbox" class="h-4 w-4" onchange="mapNamesSet('journey',this.checked);rerenderCompassIfActive()" ${showJourneyNames ? 'checked' : ''}>
+            <span>Journey labels</span>
         </label>
         <label class="map-layer-option select-none">
             <input id="map-show-places-cb" type="checkbox" class="h-4 w-4" onchange="(function(cb){showMapPlaces=cb.checked;syncMapLibreLayerVisibility();rerenderCompassIfActive();})(this)" ${showMapPlaces ? 'checked' : ''}>
@@ -20186,14 +20245,6 @@ const toPercent = (x, y) => {
         <label class="map-layer-option select-none">
             <input id="map-show-place-labels-cb" type="checkbox" class="h-4 w-4" onchange="(function(cb){showMapPlaceLabels=cb.checked;syncMapLibreLayerVisibility();rerenderCompassIfActive();})(this)" ${showMapPlaceLabels ? 'checked' : ''}>
             <span>Place Labels</span>
-        </label>
-        <label class="map-layer-option select-none">
-            <input id="map-show-favourites-cb" type="checkbox" class="h-4 w-4" onchange="(function(cb){showMapFavourites=cb.checked;syncMapLibreLayerVisibility();rerenderCompassIfActive();})(this)" ${showMapFavourites ? 'checked' : ''}>
-            <span>Favourites</span>
-        </label>
-        <label class="map-layer-option select-none">
-            <input id="map-show-find-labels-cb" type="checkbox" class="h-4 w-4" onchange="(function(cb){showMapFavouriteLabels=cb.checked;rerenderCompassIfActive();})(this)" ${showMapFavouriteLabels ? 'checked' : ''}>
-            <span>Favourite Labels</span>
         </label>
   </div>
 </div>
