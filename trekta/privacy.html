@@ -46,12 +46,12 @@
 <body>
 
     <h1>Privacy Policy</h1>
-    <p class="subtitle">Trekta – Map Your World &nbsp;·&nbsp; Last updated: December 2026</p>
+    <p class="subtitle">Trekta – Map Your World &nbsp;·&nbsp; Last updated: January 2027</p>
 
     <div class="highlight">
         <strong>Summary:</strong> Trekta has no accounts, no servers of its own, no analytics and no advertising. The developer does not collect any of your data.
         Your maps, places, planned routes, journeys, photos and GPS positions are stored only on your device.
-        To show the map, the app downloads map pictures from OpenFreeMap, and place-name searches on the Map tab go to OpenStreetMap (see section 7).
+        To show the map, the app downloads map pictures from OpenFreeMap, and place names are looked up from OpenStreetMap, which sometimes means sending it a position (see section 7).
         Like any website, those services can see your device's internet address and which area or place is being looked up.
     </div>
 
@@ -69,7 +69,7 @@
         <li>App settings and preferences, such as bold colours, pocket lock and journey settings</li>
         <li>Map pictures you have viewed, kept so the map works without signal</li>
     </ul>
-    <p>This data is stored in your browser's <strong>localStorage</strong>, <strong>IndexedDB</strong> and <strong>Cache Storage</strong>, which are standard on-device storage. It never leaves your device unless you choose to export or share it.</p>
+    <p>This data is stored in your browser's <strong>localStorage</strong>, <strong>IndexedDB</strong> and <strong>Cache Storage</strong>, which are standard on-device storage. It does not leave your device unless you choose to export or share it, apart from the few positions listed in section 7.</p>
 
     <h2>3. Data We Do Not Collect</h2>
     <p>The developer does not collect, receive or have access to:</p>
@@ -82,7 +82,7 @@
     </ul>
 
     <h2>4. GPS and Location Data</h2>
-    <p>Trekta uses your device's GPS to show your position on the map, plan routes, record journeys and log the position of places. Your GPS coordinates are processed on your device and are never sent to the developer or to any other service.</p>
+    <p>Trekta uses your device's GPS to show your position on the map, plan routes, record journeys and log the position of places. Your GPS coordinates are processed on your device and are never sent to the developer. A few positions are sent to OpenStreetMap to look up place names, as listed in section 7. You can stop this by turning off automatic journeys in Settings and automatic saving of map areas, and by not making PDF reports while you have a signal.</p>
     <p>However, to draw the map the app downloads the map pictures for the area on screen. On the Map tab this is usually the area around you, so the map service could tell roughly which area you are viewing. Map pictures you have already viewed are reused from your device without being downloaded again.</p>
     <p>You can use the app without granting location permission, but GPS features (live position, journey recording, logging coordinates) will not be available.</p>
 
@@ -102,8 +102,10 @@
         <tr><th>Service</th><th>Used for</th><th>What it receives</th></tr>
         <tr><td><strong>OpenFreeMap</strong> (openfreemap.org)</td><td>The map on the Map tab</td><td>Requests for map pictures of the area shown, and your internet address</td></tr>
         <tr><td><strong>OpenStreetMap Nominatim</strong> (nominatim.openstreetmap.org)</td><td>Place-name search on the Map tab</td><td>The words you type into the search box, and your internet address. Grid reference and coordinate searches are worked out on your device and are not sent.</td></tr>
+        <tr><td><strong>OpenStreetMap Nominatim</strong></td><td>Naming the towns on an automatic journey, and the groups of places in a PDF report</td><td>The position where an automatic journey started and ended, or the middle of each group of places, and your internet address.</td></tr>
+        <tr><td><strong>OpenStreetMap Overpass</strong> (overpass-api.de)</td><td>Saving place names for offline areas</td><td>The edges of the area being saved, and your internet address. With automatic saving switched on, this is the area around you.</td></tr>
     </table>
-    <p>Map data © OpenStreetMap contributors; map styles © OpenMapTiles. None of your maps, places, photos, routes, journeys or GPS positions are sent to these services. Each service is responsible for its own handling of the requests it receives under its own privacy policy.</p>
+    <p>Map data © OpenStreetMap contributors; map styles © OpenMapTiles. Your photos, notes, whole routes and whole journeys are never sent to these services. Only the positions listed in the table are. Each service is responsible for its own handling of the requests it receives under its own privacy policy.</p>
     <p>The app does not use Google Analytics, advertising networks or any tracking services.</p>
 
     <h2>8. Children's Privacy</h2>

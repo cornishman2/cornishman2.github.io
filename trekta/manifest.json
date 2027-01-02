@@ -27,5 +27,56 @@
       "type": "image/png",
       "purpose": "any"
     }
+  ],
+  "screenshots": [
+    {
+      "src": "store/1-map.png",
+      "sizes": "1080x1920",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Your places and routes on one map"
+    },
+    {
+      "src": "store/2-routes.png",
+      "sizes": "1080x1920",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Plan a route, stop by stop"
+    },
+    {
+      "src": "store/3-place.png",
+      "sizes": "1080x1920",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Everything about a place on one card"
+    },
+    {
+      "src": "store/4-places.png",
+      "sizes": "1080x1920",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "All your places in a list"
+    },
+    {
+      "src": "store/5-large-buttons.png",
+      "sizes": "1080x1920",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Large buttons, easy to tap"
+    },
+    {
+      "src": "store/6-my-maps.png",
+      "sizes": "1080x1920",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "A map for every trip"
+    },
+    {
+      "src": "store/7-layers.png",
+      "sizes": "1080x1920",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Save maps for when there is no signal"
+    }
   ]
 }

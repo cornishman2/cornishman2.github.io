@@ -1976,7 +1976,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.098';         // change whenever you publish (also the header)
+const APP_VERSION = '2.099';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-30';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -6755,7 +6755,7 @@ function renderHelpPage() {
           </div>
           <div class="flex gap-3 items-start">
             <span class="flex-none w-6 h-6 rounded-full bg-green-700 text-white text-xs font-bold flex items-center justify-center mt-0.5">5</span>
-            <div><strong>Edit places.</strong> On the Places page, tap any place to expand it and edit all fields directly. Collapse to save.</div>
+            <div><strong>Edit places.</strong> On the Places page, tap any place to expand it and change what you like. Each change saves itself.</div>
           </div>
           <div class="flex gap-3 items-start">
             <span class="flex-none w-6 h-6 rounded-full bg-green-700 text-white text-xs font-bold flex items-center justify-center mt-0.5">6</span>
@@ -6767,7 +6767,7 @@ function renderHelpPage() {
       <!-- PRIVACY -->
       <div class="bg-white rounded-xl shadow border border-gray-100 p-4">
         <h3 class="text-lg font-bold text-primary mb-2 flex items-center gap-2"><i class="fas fa-shield-alt"></i> Privacy &amp; Data</h3>
-        <p class="text-sm text-gray-700 mb-3">Trekta has no accounts, no analytics and no servers of its own. Your maps, places, routes and photos are stored only on your device and are never sent anywhere. If you set up the backup folder, copies of your photos, backups and Trekta's log are kept in Downloads/Trekta on your phone. The log records what you do in Trekta, including map names, places and their descriptions. It stays on your phone unless you send it. To show the map, Trekta downloads map pictures from OpenFreeMap; place-name searches on the Map tab go to OpenStreetMap. Like any website, those services see your internet address and the area or words you look up. Full details: Settings → Privacy &amp; Legal.</p>
+        <p class="text-sm text-gray-700 mb-3">Trekta has no accounts, no analytics and no servers of its own. Your maps, places, routes and photos are stored only on your device. They are never sent to the developer, and photos and notes never leave your phone unless you share them. If you set up the backup folder, copies of your photos, backups and Trekta's log are kept in Downloads/Trekta on your phone. The log records what you do in Trekta, including map names, places and their descriptions. It stays on your phone unless you send it. To show the map, Trekta downloads map pictures from OpenFreeMap; A few things are sent to OpenStreetMap to look up names: the words you search for; the start and end of an automatic journey, to name the towns; the middle of each group of places, when you make a PDF report; and the edges of an area when its map is saved for offline use, including the area around you if saving automatically is switched on. Like any website, those services see your internet address too. Turn off automatic journeys in Settings, and automatic saving under Map areas saved on this phone, to stop those two. Full details: Settings → Privacy &amp; Legal.</p>
         <div class="bg-amber-50 border border-amber-200 rounded-lg p-3">
           <p class="text-sm font-bold text-amber-800 mb-1"><i class="fas fa-exclamation-triangle mr-1"></i> Sharing discloses your location</p>
           <p class="text-sm text-amber-900">Exported maps and shared photos contain GPS coordinates. Only share with people you trust.</p>
@@ -25747,7 +25747,7 @@ try { localStorage.removeItem('trekta_app_limits_v1'); localStorage.removeItem('
             </div>
 
             <p style="font-size:0.75rem; color:#6b7280; margin-bottom:1rem;">
-                Trekta stores all your data locally on your device. Map pictures are downloaded from a map service when you view the map; your places, routes, journeys and photos are never sent anywhere. The developers accept no liability for how the app is used. By tapping <strong>I Understand</strong> you confirm you have read this notice and agree to use the app responsibly and within the law.
+                Trekta stores all your data locally on your device. Map pictures are downloaded from a map service when you view the map; your photos and notes are never sent anywhere unless you share them. To look up place names, a few positions, such as the start and end of an automatic journey, are sent to OpenStreetMap. The developers accept no liability for how the app is used. By tapping <strong>I Understand</strong> you confirm you have read this notice and agree to use the app responsibly and within the law.
             </p>
 
             <button id="first-use-dismiss-btn"
