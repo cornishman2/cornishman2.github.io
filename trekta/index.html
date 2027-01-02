@@ -1633,8 +1633,16 @@ function tkMarkerTap(meta) {
     d.chosen = null;
     const pts = d.points, p = pts[meta.index], a = pts[0], z = pts[pts.length - 1];
     const plan = tkPlan();
+    // V2.091 (Laurence): the start, tapped again, always finishes the route there. If it already does, that takes off the return.
+    const ends = tkDesignStops().length;
+    if (ends > 1 && pts.length > 2 && tkDist(a, z) < 3 && (meta.index === 0 || meta.index === pts.length - 1)) {
+        plannedRouteSnapshot(); d.points.pop(); d.selected = -1; d.selectedSplitter = -1; d.selectionStatus = 'Return taken off. Undo puts it back.'; plannedRouteDesignChanged(); return true;
+    }
+    if (ends > 1 && meta.index === 0) {
+        plannedRouteSnapshot(); d.points.push(a.place ? { lat: a.lat, lon: a.lon, place: a.place } : { lat: a.lat, lon: a.lon });
+        d.selected = d.points.length - 1; d.selectedSplitter = -1; d.selectionStatus = 'Back to the start. Undo takes it off.'; plannedRouteDesignChanged(); return true;
+    }
     if (!p || !(p.place || (plan && tkStopAt(plan, p, 3)))) return false;   // a bend: just select it
-    if (!d.routeId && meta.index === 0 && pts.length > 2 && tkDist(a, z) >= 3) { addPlannedRoutePoint(a.lat, a.lon, a.place); d.selectionStatus = 'Back to the start.'; syncPlannedRouteDesignToolbar(); return true; }
     const k = tkDesignStops().findIndex(s => s.i === meta.index); if (k < 0) return false;
     tkStopRemove(k); return true;
 }
@@ -1952,7 +1960,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.090';         // change whenever you publish (also the header)
+const APP_VERSION = '2.091';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-30';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -6511,7 +6519,7 @@ function renderHelpPage() {
         <hr class="border-t border-gray-100 my-3">
         <p class="text-sm font-bold text-gray-700 mb-1">Routes and journeys</p>
         <div class="text-sm text-gray-700 space-y-1 mb-3">
-          <div>To plan a route before you go, open <strong>Routes</strong>, expand <strong>Plan a route</strong>, tap <strong>Design planned route</strong>, then tap places or points on the map. Straight lines join them; drag a point to move it, or drag a middle <strong>+</strong> to bend a line. The tools are above the map. Tap <strong>Stops</strong> for the list of stops (<strong>S</strong> start, numbers, <strong>E</strong> end), with arrows to change the order and a cross to take one off, then the route’s name and colour. Arrows on the line show which way it goes. Tap the points-and-distance button to hide or show the tools. Save puts the planned route in that map. It is not a journey. To change it later, expand its card in <strong>Routes</strong> and tap <strong>Edit route</strong>: that goes straight to the map. A journey keeps the line as travelled; its <strong>Edit name and colour</strong> button changes only those.</div>
+          <div>To plan a route before you go, open <strong>Routes</strong>, expand <strong>Plan a route</strong>, tap <strong>Design planned route</strong>, then tap places or points on the map. Straight lines join them; drag a point to move it, or drag a middle <strong>+</strong> to bend a line. To finish where you began, tap the start again. The tools are above the map. Tap <strong>Stops</strong> for the list of stops (<strong>S</strong> start, numbers, <strong>E</strong> end), with arrows to change the order and a cross to take one off, then the route’s name and colour. Arrows on the line show which way it goes. Tap the points-and-distance button to hide or show the tools. Save puts the planned route in that map. It is not a journey. To change it later, expand its card in <strong>Routes</strong> and tap <strong>Edit route</strong>: that goes straight to the map. A journey keeps the line as travelled; its <strong>Edit name and colour</strong> button changes only those.</div>
           <div><strong>Google Maps this route</strong> — on an open planned route; opens Google Maps with directions from the start, through the stops in order, to the end. It starts with driving; tap walking or cycling in Google Maps to change it. Google chooses the roads: points that only bend the line are left out. A route with more than 9 stops between start and end is split into parts. Needs an internet connection.</div>
           <div>To record a journey, tap the green <i class="fas fa-play"></i> button on the map. To choose its name and colour first, open <strong>Journeys</strong>, then <strong>Record a journey</strong>. To change its colour later, tap its <i class="fas fa-pen"></i> in the Journeys list.</div>
           <div>Tap the red <i class="fas fa-stop"></i> button to finish.</div>
@@ -20545,7 +20553,7 @@ function startPlannedRouteDesign(routeId) {
         try { attachPlannedRouteDesignHandlers(_mlMap); syncPlannedRouteDesignOverlay(); } catch (e) {}
         try { syncPlannedRouteDesignToolbar(); } catch (e) {}
     }, 80);
-    showMessage(route ? 'Tap a place to add it. Stops lists them in order. Drag + to bend the line.' : 'Tap your first stop, then the other places in order. To go back to the start, tap it again. Drag + to bend the line.', 'info');
+    showMessage(route ? 'Tap a place to add it. To finish at the start, tap it again. Drag + to bend the line.' : 'Tap your first stop, then the other places in order. To go back to the start, tap it again. Drag + to bend the line.', 'info');
 }
 function endPlannedRouteDesign() {
     const wasLocked = plannedRouteDesign && plannedRouteDesign.wasLocked;
