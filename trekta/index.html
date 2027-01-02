@@ -1411,7 +1411,7 @@ function tkAppendToRoute(plan, r, t) {
    a long piece of the line (a route from a GPX file): then nothing is changed. */
 const TK_MAX_BENDS = 30;
 function tkDropFromRoute(plan, r, t) {
-    const c = tkCoords(t), pts = r.points.slice(), marks = new Set(tkStops(plan, pts).filter(x => x.at).map(x => pts[x.i]));
+    const c = tkCoords(t), pts = r.points.slice(), marks = new Set(tkStops(plan, pts).filter(x => x.at || pts[x.i].stop).map(x => pts[x.i]));
     const is = (p, i) => p.place ? String(p.place) === String(t.id) : tkDist(p, c) < (i === 0 || i === pts.length - 1 ? 25 : 3);
     for (let i = pts.length - 1; i >= 0; i--) {
         if (i >= pts.length || !is(pts[i], i)) continue;
@@ -1480,11 +1480,11 @@ function tkStops(plan, pts) {
     pts.forEach((p, i) => {
         const first = i === 0, last = i === pts.length - 1 && pts.length > 1;
         const at = tkStopAt(plan, p, first || last ? 25 : 3);
-        if (!at && !first && !last) return;
+        if (!at && !first && !last && !p.stop) return;   // a + that was dragged only bends the line
         let mark;
         if (first) mark = 'S';
         else if (last) mark = 'E';
-        else { const k = String(at.id); if (!seen.has(k)) seen.set(k, ++count); mark = String(seen.get(k)); }
+        else { const k = at ? String(at.id) : '#' + i; if (!seen.has(k)) seen.set(k, ++count); mark = String(seen.get(k)); }
         out.push({ mark, at, i });
     });
     return out;
@@ -1556,7 +1556,7 @@ function tkRebuild(order) {
     order.forEach((j, k) => {
         const prev = order[k - 1], s = stops[j];
         if (k && j === prev + 1) out.push(...pts.slice(stops[prev].i + 1, s.i));   // a leg keeps its bends
-        const p = Object.assign({}, pts[s.i]); if (!p.place && s.at) p.place = String(s.at.id);
+        const p = Object.assign({}, pts[s.i]); if (!p.place && s.at) { p.place = String(s.at.id); delete p.stop; } else if (!p.place) p.stop = true;
         out.push(p);
     });
     d.points = out; d.selected = -1; d.selectedSplitter = -1; d.chosen = null;
@@ -1606,7 +1606,7 @@ function tkInsertIndex(c) {
 }
 function tkInsert(c, key) {
     const d = plannedRouteDesign, i = tkInsertIndex(c);
-    plannedRouteSnapshot(); d.points.splice(i, 0, key ? { lat: c.lat, lon: c.lon, place: key } : { lat: c.lat, lon: c.lon });
+    plannedRouteSnapshot(); d.points.splice(i, 0, key ? { lat: c.lat, lon: c.lon, place: key } : { lat: c.lat, lon: c.lon, stop: true });
     d.chosen = null; d.selectedSplitter = -1; d.selected = i; d.selectionStatus = 'Added. Undo takes it off.'; plannedRouteDesignChanged();
 }
 function tkPlaceHit(mp, point) { const t = tkHit(mp, point); return t ? { c: tkCoords(t), key: String(t.id) } : null; }
@@ -1639,7 +1639,7 @@ function tkMarkerTap(meta) {
         plannedRouteSnapshot(); d.points.pop(); d.selected = -1; d.selectedSplitter = -1; d.selectionStatus = 'Return taken off. Undo puts it back.'; plannedRouteDesignChanged(); return true;
     }
     if (ends > 1 && meta.index === 0) {
-        plannedRouteSnapshot(); d.points.push(a.place ? { lat: a.lat, lon: a.lon, place: a.place } : { lat: a.lat, lon: a.lon });
+        plannedRouteSnapshot(); d.points.push(a.place ? { lat: a.lat, lon: a.lon, place: a.place } : { lat: a.lat, lon: a.lon, stop: true });
         d.selected = d.points.length - 1; d.selectedSplitter = -1; d.selectionStatus = 'Back to the start. Undo takes it off.'; plannedRouteDesignChanged(); return true;
     }
     if (!p || !(p.place || (plan && tkStopAt(plan, p, 3)))) return false;   // a bend: just select it
@@ -1687,6 +1687,22 @@ function tkBadges(ctx, mp) {
     });
     return count;
 }
+/* a stop tapped on bare map has no pin of its own: its mark is drawn where it is */
+function tkStopDot(ctx, mp, p, mark) {
+    const v = mp.project([p.lon, p.lat]);
+    ctx.beginPath(); ctx.arc(v.x, v.y, 11, 0, Math.PI * 2); ctx.fillStyle = '#f59e0b'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#451a03'; ctx.stroke();
+    ctx.fillStyle = '#451a03'; ctx.font = 'bold ' + (mark.length > 1 ? 11 : 13) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(mark, v.x, v.y + 1);
+}
+const tkDotsAt = new WeakMap();
+function tkStopDots(ctx, mp) {
+    const plan = tkPlan(); if (!plan || plan.master || plannedRouteDesign || !showMapRoutes) return 0;
+    let n = 0;
+    tkRoutes(plan).filter(r => r.isVisible !== false).forEach(r => {
+        let o = tkDotsAt.get(r.points); if (!o || Date.now() - o.at > 2000) { o = { at: Date.now(), list: tkStops(plan, r.points).filter(x => !x.at).reverse() }; tkDotsAt.set(r.points, o); }
+        o.list.forEach(x => { tkStopDot(ctx, mp, r.points[x.i], x.mark); n++; });
+    });
+    return n;
+}
 function tkPaint() {
     const mp = _mlMap; if (!mp) return;
     try {
@@ -1698,7 +1714,7 @@ function tkPaint() {
         if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
         cv.style.width = w + 'px'; cv.style.height = h + 'px';
         const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
-        tkCrossReadout(); window.__tkDrawn = { master: tkDrawMaster(ctx, mp), arrows: tkArrows(ctx, mp), badges: tkBadges(ctx, mp) };
+        tkCrossReadout(); window.__tkDrawn = { master: tkDrawMaster(ctx, mp), arrows: tkArrows(ctx, mp), dots: tkStopDots(ctx, mp), badges: tkBadges(ctx, mp) };
     } catch (e) { console.warn('[routes draw]', e); }
 }
 const tkHooked = new WeakSet();
@@ -1960,7 +1976,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.092';         // change whenever you publish (also the header)
+const APP_VERSION = '2.093';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-30';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -3495,7 +3511,7 @@ const MAP_WHY = {
         '<strong>Save the area the map shows</strong> keeps that part of the map on your phone. The map, street names and place names there then work with no signal.'],
     routes: () => ['A route is planned before you go. Tick it to show it, or tap its name to open it.',
         '<strong>Follow</strong> shows how far is left and tells you if you wander off it. <strong>Edit route</strong> changes its stops, name and colour.',
-        '<strong>Google Maps this route</strong> gives directions by road, through the stops in order. It needs a signal.'],
+        '<strong>Google Maps this route</strong> gives directions by road, through the stops in order. A stop away from a road takes you to the nearest one. It needs a signal.'],
     journeys: () => ['A journey has been travelled. Trekta records them by itself while it is open and you are moving. You can also start one with the green button on the map.',
         '<strong>Tidy</strong> removes GPS jumps, such as in a tunnel. <strong>Follow</strong> takes you along the same way again.',
         '<strong>Other maps</strong> are journeys near here that belong to your other maps.'],
@@ -3504,7 +3520,7 @@ const MAP_WHY = {
     maps: () => ['Routes and journeys belong to your own maps, so open one of them first.',
         'The Master map shows all your maps together. A place saved while it is open can be moved into a map later, on its card on the Places tab.'],
     stops: () => ['<strong>S</strong> is the start and <strong>E</strong> the end. The arrows move a stop up or down, and the cross takes it off the route. The place itself stays in your map.',
-        'To add a stop, go back to the map and tap a place. Tap <strong>Save</strong> there when the route is ready.']
+        'To add a stop, go back to the map and tap a place, or any point. Dragging a <strong>+</strong> only bends the line, so it is not listed. Tap <strong>Save</strong> there when the route is ready.']
 };
 function mapWhyHtml(k) { return MAP_WHY[k] ? `<div class="map-why">${MAP_WHY[k]().map(t => `<p>${t}</p>`).join('')}</div>` : ''; }
 function mapBigHtml(open) {
@@ -8048,13 +8064,13 @@ function buildEmptyStateHtml(icon, heading, message) {
         + '</div>';
 }
 
-/** V1.906: the colour a route is drawn in. A colour you picked for this route wins; otherwise its type's colour
- *  (Settings), as before. */
+/** V1.906: the colour a route is drawn in. A colour you picked for this route wins; otherwise the colour saved with the route,
+ *  which its list shows. */
 function routeDisplayColor(r) {
     if (!r) return '#2563eb';
     if (r.colorChosen && r.color) return r.color;
     if (r.journeyRoute) return JOURNEY_COLOUR;
-    return getRouteTypeColor(r.type) || r.color || '#2563eb';
+    return r.color || getRouteTypeColor(r.type) || '#2563eb';   // V2.093: the colour its list shows, chosen or not
 }
 function getRouteTypeColor(type) {
     return (routeTypeSettings[type] && routeTypeSettings[type].color) || '#000000';
@@ -20536,7 +20552,7 @@ function startPlannedRouteDesign(routeId) {
         type,
         color: chosen || tkNextRouteColour(openMap),
         colorChosen: route ? !!route.colorChosen : true,
-        points: route ? (route.points || []).filter(p => p && isFinite(p.lat) && isFinite(p.lon)).map(p => Object.assign({ lat: Number(p.lat), lon: Number(p.lon) }, p.place ? { place: p.place } : {})) : [],
+        points: route ? (route.points || []).filter(p => p && isFinite(p.lat) && isFinite(p.lon)).map(p => Object.assign({ lat: Number(p.lat), lon: Number(p.lon) }, p.place ? { place: p.place } : p.stop ? { stop: true } : {})) : [],
         selected: -1,
         selectedSplitter: -1,
         selectionStatus: 'Tap a point or splitter to select it.',
@@ -20587,7 +20603,7 @@ function savePlannedRouteDesign() {
     const map = maps.find(m => m && String(m.id) === String(plannedRouteDesign.mapId));
     if (!map) { showMessage('That map is no longer there, so the planned route was not saved.', 'error'); return; }
     ensureMapRoutesArray(map);
-    const points = plannedRouteDesign.points.map(p => Object.assign({ time: null, lat: p.lat, lon: p.lon, accuracy: null, alt: null }, p.place ? { place: p.place } : {}));
+    const points = plannedRouteDesign.points.map(p => Object.assign({ time: null, lat: p.lat, lon: p.lon, accuracy: null, alt: null }, p.place ? { place: p.place } : p.stop ? { stop: true } : {}));
     let route = plannedRouteDesign.routeId
         ? map.tracks.find(t => t && String(t.id) === String(plannedRouteDesign.routeId)) : null;
     const before = route && Array.isArray(route.points) ? route.points.slice() : [];
@@ -20643,7 +20659,7 @@ function plannedRouteDesignChanged() {
 function addPlannedRoutePoint(lat, lon, place) {
     if (!plannedRouteDesign || !isFinite(lat) || !isFinite(lon)) return;
     plannedRouteSnapshot();
-    plannedRouteDesign.points.push(place ? { lat, lon, place } : { lat, lon });
+    plannedRouteDesign.points.push(place ? { lat, lon, place } : { lat, lon, stop: true });
     confirmPlannedRouteSelection('point', plannedRouteDesign.points.length - 1, false);
     plannedRouteDesign.selectionStatus = 'Point ' + plannedRouteDesign.points.length + ' added and selected — drag to move it.';
     plannedRouteDesignChanged();
@@ -20876,7 +20892,8 @@ function plannedRouteDesignPointerMove(ev) {
         ev.clientX - gesture.offsetX - mapRect.left,
         ev.clientY - gesture.offsetY - mapRect.top
     ]);
-    plannedRouteDesign.points[gesture.dragIndex] = { lat: ll.lat, lon: ll.lng };
+    const was = plannedRouteDesign.points[gesture.dragIndex];   // a stop that is dragged is still a stop
+    plannedRouteDesign.points[gesture.dragIndex] = Object.assign({ lat: ll.lat, lon: ll.lng }, was.place || was.stop ? { stop: true } : {});
     tkDraw();
     gesture.meta.marker.setLngLat([ll.lng, ll.lat]);
     updatePlannedRouteDesignLine();
@@ -21411,7 +21428,7 @@ function renderRoutesPanel(openMap, which) {
                                 onchange="toggleRouteVisibility('${route.id}', this.checked)"
                                 aria-label="Show on map"
                             >
-                            <span class="route-colour-dot" style="background:${route.color || 'rgba(59,130,246,0.9)'}" aria-hidden="true"></span>
+                            <span class="route-colour-dot" style="background:${routeDisplayColor(route)}" aria-hidden="true"></span>
                             <div class="route-card-text route-card-toggle" onclick="toggleRouteCard('r:${route.id}')"
                                  role="button" aria-expanded="${cardExpanded}" title="${cardExpanded ? 'Collapse' : 'Expand'}">
                                 <span class="route-card-title text-gray-700">
