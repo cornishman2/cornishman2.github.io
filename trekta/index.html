@@ -1976,7 +1976,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.095';         // change whenever you publish (also the header)
+const APP_VERSION = '2.096';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-30';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -3455,7 +3455,7 @@ function mapShowLine(pts) {
     const q = (pts || []).map(p => Array.isArray(p) ? { lat: Number(p[1]), lon: Number(p[2]) } : { lat: Number(p.lat), lon: Number(p.lon) }).filter(p => isFinite(p.lat) && isFinite(p.lon));
     mapBack(); setTimeout(() => { try { _mlMap.resize(); tkFitBounds(tkBounds(q), 16); } catch (e) {} }, 80);
 }
-function mapShowRoute(id) { const t = ((tkPlan() || {}).tracks || []).find(x => String(x.id) === String(id)); if (!t) return; if (t.isVisible === false) toggleRouteVisibility(id, true); mapShowLine(t.points); }
+function mapShowRoute(id) { const t = ((tkPlan() || {}).tracks || []).find(x => String(x.id) === String(id)); if (!t) return; if (t.isVisible === false) toggleRouteVisibility(id, true); if (!mapLineOn(t)) { if (mapIsJourney(t)) journeysSetShow(true); else { showMapRoutes = true; rerenderCompassIfActive(); } } mapShowLine(t.points); }
 function mapShowJourney(id) { const j = journeys.find(x => String(x.id) === String(id)); if (!j) return; if (hiddenOtherJourneys.has(String(id))) toggleOtherJourneyVisibility(String(id), true); if (!showJourneys) journeysSetShow(true); mapShowLine(j.pts); }
 
 /* ---- Photo and Place: one tap saves a place where you are. Name it and Undo are offered afterwards. ---- */
@@ -3536,6 +3536,8 @@ function mapNamesSet(kind, on) {
     try { if (_mlMap) { tkDraw(); _mlMap.triggerRepaint(); } } catch (e) {}
 }
 function mapIsJourney(r) { return !!r && !r.planned && !!(r.journeyRoute || r.journeyId || r.recordedTimes === true); }
+/** V2.096: the Routes box shows and hides routes, the Journeys box journeys. What is being recorded now always shows. */
+function mapLineOn(r) { return !!r && (r.isRecording || (mapIsJourney(r) ? showJourneys : showMapRoutes)); }
 function mapNameOn(r) { return mapIsJourney(r) ? showJourneyNames : showRouteNames; }
 const mapNamePts = new WeakMap();
 function mapNameThin(pts, get) {   // a long recording is thinned: a name needs no more
@@ -3549,7 +3551,7 @@ function mapNameLines(mp) {
     const B = mp.getBounds(), w = B.getWest(), e = B.getEast(), s = B.getSouth(), n = B.getNorth();
     const see = (name, colour, pts, get, journey) => { if (name && pts && pts.length > 1) { const list = mapNameThin(pts, get); let a = 180, b = -180, c = 90, d = -90; list.forEach(q => { a = Math.min(a, q[0]); b = Math.max(b, q[0]); c = Math.min(c, q[1]); d = Math.max(d, q[1]); }); if (b >= w && a <= e && d >= s && c <= n) out.push({ name: String(name).trim(), colour, list, journey }); } };
     const track = r => { if (r && !r.deleted && r.isVisible !== false && !r.isRecording && mapNameOn(r)) see(r.name, routeDisplayColor(r), r.points, p => p && [Number(p.lon), Number(p.lat)], mapIsJourney(r)); };
-    if (showMapRoutes) (open.tracks || []).forEach(track);
+    (open.tracks || []).filter(mapLineOn).forEach(track);
     if (open.master) { tkOthers().forEach(p => (p.tracks || []).forEach(r => { if (r && (r.planned ? showMapRoutes : showJourneys)) track(r); })); }
     if (showJourneys && showJourneyNames) {
         const drawn = new Set((open.master ? [open].concat(tkOthers()) : [open]).flatMap(m => (m.tracks || []).filter(r => r && r.journeyId).map(r => String(r.journeyId))));
@@ -3963,6 +3965,7 @@ function journeysSetShow(on) {
     showJourneys = !!on; try { localStorage.setItem('trekta_show_journeys', on ? '1' : '0'); } catch (e) {}
     refreshJourneyLayers();
     document.querySelectorAll('.journeys-show-cb').forEach(cb => { cb.checked = showJourneys; });
+    rerenderCompassIfActive();   // the journeys in the open map too
 }
 function jDist(a, b, c, d) { const R = 6371000, r = Math.PI / 180, x = (d - b) * r * Math.cos((a + c) / 2 * r), y = (c - a) * r; return Math.sqrt(x * x + y * y) * R; }
 function jLength(pts) { let m = 0; for (let i = 1; i < pts.length; i++) m += jDist(pts[i - 1][1], pts[i - 1][2], pts[i][1], pts[i][2]); return m; }
@@ -18383,7 +18386,6 @@ function regeneratePinImagesWhenFontsReady() {
 function syncMapLibreLayerVisibility() {
     if (!_mlMap || !_mlMapReady) return;
     const layers = {
-        'trekta-routes-layer':   showMapRoutes,
         'trekta-places-icons':   showMapPlaces,
         'trekta-places-ring':    showMapPlaces,
         'trekta-places-labels':  showMapPlaces && showMapPlaceLabels,
@@ -19678,7 +19680,7 @@ function renderPlacePlot(places, userCoordsOrNull = null) {
 
 
 // Apply user toggle for drawing routes only (bounds still calculated from visibleRoutes)
-const drawRoutes = showMapRoutes ? visibleRoutes.filter(r => !isRouteHiddenForDesign(r)) : [];
+const drawRoutes = visibleRoutes.filter(r => mapLineOn(r) && !isRouteHiddenForDesign(r));
 
 
     // 2. Convert lat/lon to metres for local mapping
@@ -21649,7 +21651,7 @@ function renderRoutesPanel(openMap, which) {
     const box = h => `<div id="${which}-panel-details" class="bg-white rounded-xl shadow-sm border border-gray-200 mb-3 px-4 py-2">${h}</div>`, head = t => `<div class="text-xs font-bold text-gray-500 uppercase tracking-wide pt-1">${t}</div>`;
     if (routesPanelExpanded) return { under: mapCount(thisRoutes.length, 'route'), html: createPanels.planHtml + box(head('This map (' + thisRoutes.length + ')') + routesListHtml) };
     return { under: mapCount(thisJourneys.length, 'journey'), html: createPanels.recordHtml
-        + box(head('This map (' + thisJourneys.length + ')') + journeysListHtml)
+        + box(head('This map (' + thisJourneys.length + ')') + (showJourneys ? '' : '<p class="text-xs text-gray-500">Journeys is unticked in Layers, so these lines are hidden.</p>') + journeysListHtml)
         + `<div class="bg-white rounded-xl shadow-sm border border-gray-200 mb-3 px-4 py-2">${head('Other maps (' + otherJourneys.length + ')')}${showJourneys ? '' : '<p class="text-xs text-gray-500">Journeys is unticked in Layers, so these lines are hidden.</p>'}${otherListHtml}</div>` };
 }
 
