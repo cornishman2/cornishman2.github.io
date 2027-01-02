@@ -1816,7 +1816,7 @@ function tkMasterPanelHtml() {
             <div class="text-xs text-gray-500">${tkPoints(c).length ? tkSummary(c) : 'Nothing on the map yet'}</div>
             <button type="button" class="mt-2 w-full py-3 rounded-xl font-bold text-sm text-green-800 border-2 border-green-600 bg-green-50" onclick="tkOpenFromMaster('${escapeHtml(String(p.id))}')">Open map</button></div>`;
     }).join('');
-    return `<div id="tk-master-panel" class="bg-white rounded-xl shadow-sm border border-gray-200 mb-3 px-4 py-1">${cards || '<p class="text-sm text-gray-500">No other maps yet.</p>'}</div>`;
+    return `<div id="tk-master-panel" class="bg-white rounded-xl shadow-sm border border-gray-200 mb-3 px-4 pt-3 pb-1"><p class="text-lg font-semibold text-gray-700 mb-2">Your maps</p>${cards || '<p class="text-sm text-gray-500">No other maps yet.</p>'}</div>`;
 }
 /* a place saved with no map open can be moved into one */
 function tkMoveHtml(place) {
@@ -1960,7 +1960,7 @@ document.addEventListener('visibilitychange', function() {
 //  APP META
 // =====================
 const APP_NAME = 'Trekta – Map Your World';
-const APP_VERSION = '2.091';         // change whenever you publish (also the header)
+const APP_VERSION = '2.092';         // change whenever you publish (also the header)
 const APP_BUILD = '2026-12-30';      // optional, you can keep as a date string
 const appVersion = APP_VERSION;      // legacy alias used by older export/report code
 
@@ -2015,8 +2015,8 @@ let expandedFavouriteEditId      = null;    // find ID currently open for inline
     // find ID currently open for inline delete confirm
 // V2.090: three screens side by side - 'big' (the large buttons), 'map', and 'panel' (the one named in mapPanel)
 let mapScreen = 'map';
-const MAP_PANELS = { search: 'Search', layers: 'Layers', routes: 'Routes', journeys: 'Journeys', want: 'Want to visit', maps: 'Your maps', stops: 'Stops' };
-const MAP_PANEL_ICONS = { search: 'fa-search', layers: 'fa-layer-group', routes: 'fa-draw-polygon', journeys: 'fa-route', want: 'fa-star', maps: 'fa-map', stops: 'fa-list-ol' };
+const MAP_PANELS = { search: 'Search', layers: 'Layers', routes: 'Routes', journeys: 'Journeys', want: 'Want to visit', maps: 'Routes', stops: 'Stops' };
+const MAP_PANEL_ICONS = { search: 'fa-search', layers: 'fa-layer-group', routes: 'fa-draw-polygon', journeys: 'fa-route', want: 'fa-star', maps: 'fa-draw-polygon', stops: 'fa-list-ol' };
 let mapPanel = (() => { try { const v = localStorage.getItem('trekta_map_panel'); return ['search', 'layers', 'routes', 'journeys', 'want'].includes(v) ? v : ''; } catch (e) { return ''; } })();
 let mapTemp = '';                // a panel shown for now and not remembered: the stops of a route being edited, or a tour's
 let mapSaved = null;             // the place just saved, while Name it and Undo are offered
@@ -3259,7 +3259,7 @@ window.addEventListener('popstate', () => {
     if (currentPage === 'Compass' && mapScreen !== 'map') mapShow('map');
 });
 
-/** The panel on the right-hand screen. The Master map has Your maps in place of Routes, Journeys and Want to visit. */
+/** The panel on the right-hand screen. With the Master map open, Routes lists your maps, to open one first. */
 function mapPanelKey() {
     const k = mapTemp || mapPanel, master = tkMasterOpen();
     if (k === 'stops') return plannedRouteDesign ? k : '';
@@ -3337,7 +3337,7 @@ function mapButtons() {
         { id: 'map-place-btn', ico: fa('fa-map-pin'), name: 'Place', title: 'Place: save where you are', act: 'mapLogPlace()', cls: 'ico-place' },
         { id: 'map-coords-btn', ico: MAP_PLUS_ICO(tkCross), name: 'Coordinates', act: tkCross ? 'tkCrossClose()' : 'tkShowCoords()', big: 'tkShowCoords()', cls: tkCross ? 'fs-ctl-on' : '' }, me],
         [P('search', fa('fa-search'), 'Search'), layers,
-         ...(master ? [P('maps', fa('fa-map'), 'Your maps')] : [P('routes', fa('fa-draw-polygon'), 'Routes'), P('journeys', fa('fa-route'), 'Journeys'), P('want', fa('fa-star', key === 'want' ? '' : '#d97706'), 'Want to visit')]), gps, fit]];
+         ...(master ? [P('maps', fa('fa-draw-polygon'), 'Routes')] : [P('routes', fa('fa-draw-polygon'), 'Routes'), P('journeys', fa('fa-route'), 'Journeys'), P('want', fa('fa-star', key === 'want' ? '' : '#d97706'), 'Want to visit')]), gps, fit]];
 }
 function mapColumnsHtml() {
     const col = (side, a) => `<div class="map-col ${side}" style="${side}:8px;">${a.map(b => `<button type="button" id="${b.id}" class="fs-ctl ${b.cls || ''}" ${b.act ? `onclick="${b.act}"` : ''} title="${b.title || b.name}" aria-label="${b.title || b.name}">${b.ico}</button>`).join('')}</div>`;
@@ -3501,8 +3501,8 @@ const MAP_WHY = {
         '<strong>Other maps</strong> are journeys near here that belong to your other maps.'],
     want: () => ['These are the starred places that are not on a route yet. Tap one to see it on the map.',
         'To add one here, open a place on the Places tab, and under <strong>Plan to visit</strong> choose Want to visit. To put it on a route, choose the route there.'],
-    maps: () => ['The Master map shows all your maps together. Open one of them to plan a route or record a journey in it.',
-        'A place saved while the Master map is open can be moved into a map later, on its card on the Places tab.'],
+    maps: () => ['Routes and journeys belong to your own maps, so open one of them first.',
+        'The Master map shows all your maps together. A place saved while it is open can be moved into a map later, on its card on the Places tab.'],
     stops: () => ['<strong>S</strong> is the start and <strong>E</strong> the end. The arrows move a stop up or down, and the cross takes it off the route. The place itself stays in your map.',
         'To add a stop, go back to the map and tap a place. Tap <strong>Save</strong> there when the route is ready.']
 };
@@ -3528,7 +3528,7 @@ function mapPanelHtml(open) {
     else if (k === 'layers') { h = mapLayersHtml() + `<div id="tk-offline">${offlineSheetHtml()}</div>`; under = 'What the map shows'; }
     else if (k === 'routes' || k === 'journeys') { const o = renderRoutesPanel(open, k); h = o.html; under = o.under; }
     else if (k === 'want') { h = tkWantPanelHtml(open); under = mapCount(tkWantList(open).length, 'place') + ' not on a route'; }
-    else if (k === 'maps') { h = tkMasterPanelHtml(); under = mapCount(tkOthers().length, 'map'); }
+    else if (k === 'maps') { h = tkMasterPanelHtml(); under = 'Open one of your maps first'; }
     else if (k === 'stops') { h = '<div id="tk-design-host" class="bg-white rounded-xl shadow-sm border border-gray-200 py-2"></div>'; under = escapeHtml(plannedRouteDesign.name || 'Planned route'); }
     return `<div id="map-page" data-screen="panel" data-panel="${k}">${mapHeadHtml(MAP_PANEL_ICONS[k], MAP_PANELS[k], under, 'left')}${h}${mapWhyHtml(k)}</div>`;
 }
@@ -6048,7 +6048,10 @@ function tourShowStep() {
         const t = step.target ? step.target() : null;
         tourState.el = t || null; tourState.resolve = step.target || null;   // found again if the page redraws
         if (t) t.scrollIntoView({ block: 'center', behavior: 'instant' });
-        setTimeout(() => { tourPlace(); tourDrawCard(); tourSpeak(step.say || step.text); tourStartCycle(step, step.say || step.text); tourArmAuto(step.say || step.text); }, 260);
+        setTimeout(() => {
+            const e = step.target && tourState ? step.target() : null, q = e && e.getBoundingClientRect();   // the page may have redrawn since
+            if (q && (q.top > window.innerHeight - 80 || q.bottom < 0)) { tourState.el = e; e.scrollIntoView({ block: 'center', behavior: 'instant' }); }
+            tourPlace(); tourDrawCard(); tourSpeak(step.say || step.text); tourStartCycle(step, step.say || step.text); tourArmAuto(step.say || step.text); }, 260);
     }, step.page ? 450 : 50);
 }
 function tourPlace() {
